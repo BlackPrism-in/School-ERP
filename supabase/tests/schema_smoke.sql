@@ -252,6 +252,17 @@ begin
   raise notice 'ALL SCHEMA ASSERTIONS PASSED';
 end $$;
 
+-- Every view in public must run as the caller, or it silently bypasses RLS.
+do $$
+declare v_bad text;
+begin
+  select string_agg(c.relname, ', ') into v_bad
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'v'
+     and not coalesce(c.reloptions @> array['security_invoker=true'], false);
+  assert v_bad is null, format('views without security_invoker: %s', v_bad);
+end $$;
+
 -- ==================================================== 13. tenant isolation
 -- Exercised as the real application role, which cannot bypass RLS.
 set role erp_app;
@@ -274,6 +285,10 @@ begin
 
   select count(*) into v_count from payment;
   assert v_count = 0, format('tenant B must not see tenant A payments, saw %s', v_count);
+
+  -- views must not become a way around RLS (migration 0015)
+  select count(*) into v_count from invoice_balance;
+  assert v_count = 0, format('tenant B must not see tenant A invoice balances, saw %s', v_count);
 
   -- and must not be able to write into another tenant
   begin
