@@ -11,7 +11,7 @@ API, PostgreSQL (Supabase).
 >
 > **Before a school's live data goes in:** email delivery, automated backups
 > with a tested restore, monitoring, and UAT with real staff. Those are
-> Phases 4–6 in [docs/PRODUCTION-PLAN.md](docs/PRODUCTION-PLAN.md).
+> tracked in the live checklist in [docs/MASTER-PLAN.md](docs/MASTER-PLAN.md).
 
 ## What works today
 

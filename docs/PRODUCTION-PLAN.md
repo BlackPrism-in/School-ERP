@@ -1,3 +1,5 @@
+> **Superseded (15 Dec 2026):** the current plan and live checklist are in [MASTER-PLAN.md](MASTER-PLAN.md). This file is kept for history.
+
 # EduNova School ERP — Production Readiness Plan
 
 _Assessment date: 13 Aug 2026 · Branch `main` @ `3267da3`_
