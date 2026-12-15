@@ -61,6 +61,22 @@ export type Paginated<T> = {
 }
 
 export type DashboardSummary = {
+  /** The school's calendar day, YYYY-MM-DD. */
+  today: string
+  attendance: {
+    sectionsTotal: number
+    sectionsMarked: number
+    present: number
+    absent: number
+    other: number
+  } | null
+  /** Money as strings; never parse into floats for arithmetic. */
+  fees: {
+    collectedToday: string
+    paymentsToday: number
+    outstanding: string
+    overdueStudents: number
+  } | null
   school: { name: string } | null
   session: { name: string; startDate: string; endDate: string } | null
   students: { total: number; active: number } | null

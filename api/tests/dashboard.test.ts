@@ -86,6 +86,24 @@ describe('dashboard summary', () => {
     expect(asBursar.json().students).not.toBeNull()
   })
 
+  it('reports today in the school timezone with attendance and fee figures', async () => {
+    const cookie = await login(app, 'admin@test.school')
+    const body = (await app.inject({ method: 'GET', url: '/dashboard/summary', headers: { cookie } })).json()
+
+    expect(body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(body.attendance).toEqual({ sectionsTotal: 2, sectionsMarked: 0, present: 0, absent: 0, other: 0 })
+    // Money stays a decimal string.
+    expect(body.fees).toEqual({ collectedToday: '0.00', paymentsToday: 0, outstanding: '0.00', overdueStudents: 0 })
+  })
+
+  it('never shows a teacher school-wide money, and scopes their attendance', async () => {
+    const cookie = await login(app, 'teacher@test.school')
+    const body = (await app.inject({ method: 'GET', url: '/dashboard/summary', headers: { cookie } })).json()
+
+    expect(body.fees).toBeNull()
+    expect(body.attendance.sectionsTotal).toBe(1)
+  })
+
   it('requires authentication', async () => {
     const res = await app.inject({ method: 'GET', url: '/dashboard/summary' })
     expect(res.statusCode).toBe(401)

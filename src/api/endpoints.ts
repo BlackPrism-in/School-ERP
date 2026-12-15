@@ -166,7 +166,7 @@ export type NoticeSummary = {
 }
 
 export const notices = {
-  list: (query: { status?: string; unreadOnly?: boolean; page?: number } = {}) =>
+  list: (query: { status?: string; unreadOnly?: boolean; page?: number; pageSize?: number } = {}) =>
     api.get<Paginated<NoticeSummary>>('/notices', query as Record<string, string | number | undefined>),
   get: (id: string) => api.get<Record<string, unknown>>(`/notices/${id}`),
   create: (input: Record<string, unknown>) => api.post<{ id: string }>('/notices', input),

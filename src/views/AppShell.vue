@@ -6,6 +6,7 @@ import { ChevronDown, LockKeyhole, LogOut, Menu, Search, ShieldAlert, Sparkles, 
 import { auth, dashboard } from '../api/endpoints'
 import { clearSession, currentUser, initials, primaryRoleLabel } from '../session'
 import { navigationFor, type NavItem } from '../navigation'
+import BrandMark from '../components/BrandMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,8 +80,7 @@ async function signOut() {
   <div class="app-shell">
     <aside class="sidebar mighty-sidebar" :class="{ open: mobileOpen }">
       <div class="brand">
-        <div class="brand-mark">E</div>
-        <div><strong>EduNova</strong><span>School ERP</span></div>
+        <BrandMark light :size="34" />
         <button class="icon-button sidebar-close" @click="mobileOpen = false"><X :size="19" /></button>
       </div>
 
@@ -90,7 +90,6 @@ async function signOut() {
         <ChevronDown :size="15" />
       </div>
 
-      <p class="nav-label">Workspace</p>
       <nav class="sidebar-nav nested-nav">
         <template v-for="(group, gi) in grouped" :key="gi">
           <p v-if="group.section" class="nav-section-title">{{ group.section }}</p>

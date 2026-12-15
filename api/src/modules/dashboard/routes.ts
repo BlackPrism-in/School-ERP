@@ -72,7 +72,80 @@ export async function dashboardRoutes(app: FastifyInstance) {
         sections = { total: Number(row!.total) }
       }
 
+      // "Today" is the school's calendar day, not the server's (UTC) day.
+      const [{ today }] = await tx<{ today: string }[]>`
+        select to_char((now() at time zone t.timezone)::date, 'YYYY-MM-DD') as today
+          from tenant t where t.id = app_current_tenant()
+      `
+
+      let attendance: {
+        sectionsTotal: number
+        sectionsMarked: number
+        present: number
+        absent: number
+        other: number
+      } | null = null
+      if (
+        principal.permissions.has('attendance.read') &&
+        (scope.kind === 'all' || scope.kind === 'sections') &&
+        sections
+      ) {
+        const sectionClause =
+          scope.kind === 'all'
+            ? tx`true`
+            : scope.sectionIds.length
+              ? tx`e.section_id in ${tx(scope.sectionIds)}`
+              : tx`false`
+        const [row] = await tx<{ marked: string; present: string; absent: string; other: string }[]>`
+          select count(distinct e.section_id) as marked,
+                 count(*) filter (where ar.status in ('present', 'late')) as present,
+                 count(*) filter (where ar.status = 'absent') as absent,
+                 count(*) filter (where ar.status not in ('present', 'late', 'absent')) as other
+            from attendance_record ar
+            join enrolment e on e.id = ar.enrolment_id
+           where ar.date = ${today}::date
+             and ar.period_id is null
+             and ${sectionClause}
+        `
+        attendance = {
+          sectionsTotal: sections.total,
+          sectionsMarked: Number(row!.marked),
+          present: Number(row!.present),
+          absent: Number(row!.absent),
+          other: Number(row!.other),
+        }
+      }
+
+      // School-wide money figures only for people who can see all fees.
+      let fees: {
+        collectedToday: string
+        paymentsToday: number
+        outstanding: string
+        overdueStudents: number
+      } | null = null
+      if (principal.permissions.has('fee.read') && scope.kind === 'all') {
+        const [paid] = await tx<{ total: string; count: string }[]>`
+          select coalesce(sum(amount), 0)::numeric(12,2)::text as total, count(*) as count
+            from payment
+           where status = 'completed' and paid_on = ${today}::date
+        `
+        const [due] = await tx<{ outstanding: string; overdue: string }[]>`
+          select coalesce(sum(balance_amount) filter (where balance_amount > 0), 0)::numeric(12,2)::text as outstanding,
+                 count(distinct enrolment_id) filter (where balance_amount > 0 and due_date < ${today}::date) as overdue
+            from invoice_balance
+        `
+        fees = {
+          collectedToday: paid!.total,
+          paymentsToday: Number(paid!.count),
+          outstanding: due!.outstanding,
+          overdueStudents: Number(due!.overdue),
+        }
+      }
+
       return {
+        today,
+        attendance,
+        fees,
         school: school ? { name: school.name } : null,
         session: session
           ? { name: session.name, startDate: session.start_date, endDate: session.end_date }
