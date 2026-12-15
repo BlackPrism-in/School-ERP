@@ -9,7 +9,9 @@ services:
     name: edunova-api
     runtime: node
     region: singapore # closest Render region to India
-    plan: starter # 512MB; enough for one school. Watch memory under load.
+    # free for the demo: sleeps after ~15 min idle, first request then takes up
+    # to a minute. Switch to starter (or move to the Mumbai host) before a pilot.
+    plan: free
     rootDir: api
     # --include=dev is required: NODE_ENV=production (set below, and needed at
     # runtime for the security guards) makes npm omit devDependencies, which is
@@ -62,7 +64,7 @@ services:
         value: info
 
       # ---- entered in the dashboard, never committed ----
-      - key: DATABASE_URL # Supabase direct connection, port 5432
+      - key: DATABASE_URL # Supabase SESSION pooler URI (pooler host, port 5432) — not direct (IPv6-only), not 6543
         sync: false
       - key: TENANT_SLUG # must match what `npm run bootstrap` created
         sync: false

@@ -146,3 +146,6 @@ vite.config.ts.timestamp-*
 /test-results/
 /playwright-report/
 /e2e/.fixture.json
+
+# macOS
+.DS_Store
