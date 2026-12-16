@@ -1,0 +1,6 @@
+tags:
+  screens:
+    # Screen renders for design review; they show today's date, so they are
+    # not run by default. Regenerate with:
+    #   flutter test --run-skipped --update-goldens --tags screens
+    skip: "design screenshots (run with --run-skipped --tags screens)"

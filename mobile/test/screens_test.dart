@@ -1,6 +1,6 @@
 // Renders each screen to test/goldens/*.png at a 360x780 phone size so the
 // design can be reviewed without a device. Regenerate with:
-//   flutter test --update-goldens test/screens_test.dart
+//   flutter test --run-skipped --update-goldens --tags screens
 @Tags(['screens'])
 library;
 

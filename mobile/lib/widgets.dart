@@ -19,11 +19,16 @@ class RidgeHeader extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: height,
-        width: double.infinity,
-        child: CustomPaint(painter: _RidgePainter()),
-      );
+  Widget build(BuildContext context) {
+    // At the top of a screen the sky runs up behind the status bar, so the
+    // peaks and sun sit below the clock and battery icons. Inside a card
+    // (below a SafeArea) the top padding is zero and nothing changes.
+    final top = MediaQuery.paddingOf(context).top;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (top > 0) Container(height: top, color: Brand.indigo),
+      SizedBox(height: height, width: double.infinity, child: CustomPaint(painter: _RidgePainter())),
+    ]);
+  }
 }
 
 class _RidgePainter extends CustomPainter {
