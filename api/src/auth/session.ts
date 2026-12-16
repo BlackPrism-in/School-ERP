@@ -28,6 +28,8 @@ export type SessionUser = {
   status: string
   mustChangePassword: boolean
   mfaEnabled: boolean
+  /** Set when this request extended the session; the cookie must follow. */
+  renewedUntil?: Date
 }
 
 export type SessionRef = {
@@ -35,6 +37,7 @@ export type SessionRef = {
   userId: string
   tenantId: string
   expiresAt: Date
+  createdAt: Date
 }
 
 export function generateSessionToken(): string {
@@ -70,8 +73,8 @@ export async function lookupSession(tx: Tx, token: string): Promise<SessionRef |
   const id = hashToken(token)
 
   const rows = await tx<
-    { id: string; user_id: string; tenant_id: string; expires_at: Date }[]
-  >`select id, user_id, tenant_id, expires_at from user_session where id = ${id}`
+    { id: string; user_id: string; tenant_id: string; expires_at: Date; created_at: Date }[]
+  >`select id, user_id, tenant_id, expires_at, created_at from user_session where id = ${id}`
 
   const row = rows[0]
   if (!row) return null
@@ -86,6 +89,7 @@ export async function lookupSession(tx: Tx, token: string): Promise<SessionRef |
     userId: row.user_id,
     tenantId: row.tenant_id,
     expiresAt: row.expires_at,
+    createdAt: row.created_at,
   }
 }
 
@@ -126,9 +130,13 @@ export async function loadSessionUser(tx: Tx, ref: SessionRef): Promise<SessionU
   // Sliding expiry: extend only inside the renewal window, so we are not
   // writing to this row on every single request.
   const renewWithin = env().SESSION_RENEW_WITHIN_HOURS * HOUR_MS
-  if (ref.expiresAt.getTime() - Date.now() < renewWithin) {
-    const next = new Date(Date.now() + env().SESSION_TTL_HOURS * HOUR_MS)
-    await tx`update user_session set expires_at = ${next}, last_seen_at = now() where id = ${ref.sessionId}`
+  // Never past the absolute cap: a stolen cookie cannot be kept alive forever
+  // by using it, and everyone re-enters their password at least that often.
+  const cap = ref.createdAt.getTime() + env().SESSION_MAX_DAYS * 24 * HOUR_MS
+  let renewedUntil: Date | undefined
+  if (ref.expiresAt.getTime() - Date.now() < renewWithin && ref.expiresAt.getTime() < cap) {
+    renewedUntil = new Date(Math.min(Date.now() + env().SESSION_TTL_HOURS * HOUR_MS, cap))
+    await tx`update user_session set expires_at = ${renewedUntil}, last_seen_at = now() where id = ${ref.sessionId}`
   } else {
     await tx`update user_session set last_seen_at = now() where id = ${ref.sessionId}`
   }
@@ -141,6 +149,7 @@ export async function loadSessionUser(tx: Tx, ref: SessionRef): Promise<SessionU
     status: row.status,
     mustChangePassword: row.must_change_password,
     mfaEnabled: row.mfa_enabled,
+    renewedUntil,
   }
 }
 

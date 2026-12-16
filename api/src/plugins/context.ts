@@ -3,6 +3,7 @@ import fp from 'fastify-plugin'
 import { withContext, withoutContext } from '../db/context.js'
 import type { Tx } from '../db/client.js'
 import { lookupSession, loadSessionUser, type SessionUser } from '../auth/session.js'
+import { clearSessionCookie, setSessionCookie } from '../auth/cookie.js'
 import { resolveAccessScope, type AccessScope } from '../rbac/scope.js'
 import type { Permission, RoleKey } from '../rbac/permissions.js'
 import { env } from '../env.js'
@@ -89,7 +90,7 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
     if (!token) throw unauthorized()
 
     const expired = () => {
-      reply.clearCookie(env().SESSION_COOKIE_NAME, { path: '/' })
+      clearSessionCookie(reply)
       return unauthorized('Your session has expired. Please sign in again.')
     }
 
@@ -100,7 +101,7 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
 
     // A session minted for another school must never be honoured here.
     if (ref.tenantId !== request.tenantId) {
-      reply.clearCookie(env().SESSION_COOKIE_NAME, { path: '/' })
+      clearSessionCookie(reply)
       throw unauthorized()
     }
 
@@ -132,6 +133,10 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
     )
 
     if (!resolved) throw expired()
+
+    // The browser drops the cookie at its own expiry, so a session extended in
+    // the database must be extended in the browser too.
+    if (resolved.user.renewedUntil) setSessionCookie(reply, token, resolved.user.renewedUntil)
 
     request.principal = {
       user: resolved.user,

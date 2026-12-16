@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDb, db } from '../src/db/client.js'
 import { generateCode } from '../src/auth/totp.js'
+import { hashToken } from '../src/auth/session.js'
 import {
   PASSWORD,
   createUser,
@@ -354,5 +355,53 @@ describe('MFA', () => {
     const cookie = await login(app, 'admin@test.school')
     const me = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
     expect(me.json().mfaEnrolmentRequired).toBe(true)
+  })
+})
+
+describe('staying signed in', () => {
+  const tokenOf = (cookie: string) => cookie.split('=')[1]!
+
+  it('re-sends the cookie when an active session is extended', async () => {
+    const cookie = await login(app, 'admin@test.school')
+    // Pretend the session is about to lapse, well inside the renewal window.
+    const moved = await db()`
+      update user_session set expires_at = now() + interval '1 hour'
+       where id = ${hashToken(tokenOf(cookie))}
+    `
+    expect(moved.count).toBe(1)
+    const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
+    expect(res.statusCode).toBe(200)
+    const renewed = res.cookies.find((c) => c.name === 'edunova_session')
+    expect(renewed?.value).toBe(tokenOf(cookie))
+    expect(renewed?.httpOnly).toBe(true)
+    expect(new Date(renewed!.expires!).getTime()).toBeGreaterThan(Date.now() + 2 * 3600_000)
+  })
+
+  it('does not touch the cookie when the session is far from expiry', async () => {
+    const cookie = await login(app, 'admin@test.school')
+    const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
+    expect(res.cookies.find((c) => c.name === 'edunova_session')).toBeUndefined()
+  })
+
+  it('never extends a session past the absolute cap', async () => {
+    const cookie = await login(app, 'admin@test.school')
+    const moved = await db()`
+      update user_session
+         set created_at = now() - interval '31 days', expires_at = now() + interval '1 hour'
+       where id = ${hashToken(tokenOf(cookie))}
+    `
+    expect(moved.count).toBe(1)
+    const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
+    expect(res.statusCode).toBe(200)
+    expect(res.cookies.find((c) => c.name === 'edunova_session')).toBeUndefined()
+  })
+
+  it('clears the cookie with the same attributes it was set with', async () => {
+    const cookie = await login(app, 'admin@test.school')
+    const out = await app.inject({ method: 'POST', url: '/auth/logout', headers: { cookie } })
+    const cleared = out.cookies.find((c) => c.name === 'edunova_session')
+    expect(cleared?.value).toBe('')
+    expect(cleared?.path).toBe('/')
+    expect(cleared?.httpOnly).toBe(true)
   })
 })

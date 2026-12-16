@@ -29,6 +29,8 @@ const schema = z.object({
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
   /** Sessions within this window of expiry get extended on use. */
   SESSION_RENEW_WITHIN_HOURS: z.coerce.number().int().positive().default(4),
+  /** Hard limit from sign-in, however active the session stays. */
+  SESSION_MAX_DAYS: z.coerce.number().int().positive().default(30),
   COOKIE_SECURE: bool.default(true),
   COOKIE_DOMAIN: z.string().optional(),
 

@@ -10,6 +10,7 @@ import {
   invalidateAllUserSessions,
   invalidateSession,
 } from './session.js'
+import { clearSessionCookie, setSessionCookie } from './cookie.js'
 import { generateRecoveryCodes, generateSecret, provisioningUri, verifyCode } from './totp.js'
 import { writeAudit } from '../lib/audit.js'
 import { passwordResetMail, sendMail } from '../lib/mailer.js'
@@ -35,17 +36,6 @@ type UserRow = {
   mfa_enabled: boolean
   mfa_secret: string | null
   mfa_recovery_codes: string[] | null
-}
-
-function cookieOptions(expires: Date) {
-  return {
-    httpOnly: true,
-    secure: env().COOKIE_SECURE,
-    sameSite: 'lax' as const,
-    path: '/',
-    expires,
-    ...(env().COOKIE_DOMAIN ? { domain: env().COOKIE_DOMAIN } : {}),
-  }
 }
 
 async function rolesOf(tx: Tx, userId: string): Promise<RoleKey[]> {
@@ -216,7 +206,7 @@ export async function authRoutes(app: FastifyInstance) {
       throw genericFailure
     }
 
-    reply.setCookie(env().SESSION_COOKIE_NAME, result.session.token, cookieOptions(result.session.expiresAt))
+    setSessionCookie(reply, result.session.token, result.session.expiresAt)
 
     return {
       user: { id: result.userId, displayName: result.displayName, roles: result.roles },
@@ -239,7 +229,7 @@ export async function authRoutes(app: FastifyInstance) {
         requestId: request.id,
       })
     })
-    reply.clearCookie(env().SESSION_COOKIE_NAME, { path: '/' })
+    clearSessionCookie(reply)
     return { ok: true }
   })
 
@@ -296,7 +286,7 @@ export async function authRoutes(app: FastifyInstance) {
       })
     })
 
-    reply.clearCookie(env().SESSION_COOKIE_NAME, { path: '/' })
+    clearSessionCookie(reply)
     return { ok: true, message: 'Password updated. Please sign in again.' }
   })
 
