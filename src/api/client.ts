@@ -43,7 +43,8 @@ type RequestOptions = {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const url = new URL(`${BASE_URL}${path}`)
+  // BASE_URL may be relative ("/api", proxied by Vercel to the API) or absolute.
+  const url = new URL(`${BASE_URL}${path}`, window.location.origin)
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
   }
