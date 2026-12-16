@@ -73,10 +73,11 @@ export async function dashboardRoutes(app: FastifyInstance) {
       }
 
       // "Today" is the school's calendar day, not the server's (UTC) day.
-      const [{ today }] = await tx<{ today: string }[]>`
+      const [todayRow] = await tx<{ today: string }[]>`
         select to_char((now() at time zone t.timezone)::date, 'YYYY-MM-DD') as today
           from tenant t where t.id = app_current_tenant()
       `
+      const today = todayRow!.today
 
       let attendance: {
         sectionsTotal: number
