@@ -6,7 +6,7 @@ library;
 
 import 'dart:io';
 
-import 'package:edunova/data.dart';
+import 'package:edunova/api.dart';
 import 'package:edunova/home.dart';
 import 'package:edunova/l10n.dart';
 import 'package:edunova/onboarding.dart';
@@ -17,6 +17,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
+import 'fake_repository.dart';
 
 Future<void> _loadIcons() async {
   final sdk = Platform.environment['FLUTTER_ROOT'] ?? '/Users/sandydev/Dev/flutter';
@@ -58,23 +60,18 @@ void main() {
 
   for (final code in ['en', 'bn']) {
     testWidgets('language $code', (t) => shoot(t, '01-language-$code', Locale(code), LanguageScreen(current: Locale(code), onPick: (_) {}, onContinue: () {})));
-    testWidgets('sign in $code', (t) => shoot(t, '02-signin-$code', Locale(code), SignInScreen(onSignedIn: () {})));
-    testWidgets('today $code', (t) => shoot(t, '03-today-$code', Locale(code), HomeShell(repo: SampleRepository(), onLanguage: () {}, onSignOut: () {})));
+    testWidgets('sign in $code', (t) => shoot(t, '02-signin-$code', Locale(code), SignInScreen(api: Api(), onSignedIn: () {})));
+    testWidgets('today $code', (t) => shoot(t, '03-today-$code', Locale(code), HomeShell(repo: FakeRepository(), onLanguage: () {}, onSignOut: () {})));
   }
 
-  testWidgets('notices', (t) => shoot(t, '04-notices-en', const Locale('en'), HomeShell(repo: SampleRepository(), onLanguage: () {}, onSignOut: () {}), act: () async {
+  testWidgets('notices', (t) => shoot(t, '04-notices-en', const Locale('en'), HomeShell(repo: FakeRepository(), onLanguage: () {}, onSignOut: () {}), act: () async {
         await t.tap(find.text('Notices').last);
         await t.pumpAndSettle();
       }));
-  testWidgets('fees', (t) => shoot(t, '05-fees-en', const Locale('en'), HomeShell(repo: SampleRepository(), onLanguage: () {}, onSignOut: () {}), act: () async {
+  testWidgets('fees', (t) => shoot(t, '05-fees-en', const Locale('en'), HomeShell(repo: FakeRepository(), onLanguage: () {}, onSignOut: () {}), act: () async {
         await t.tap(find.text('Fees').last);
         await t.pumpAndSettle();
       }));
-  testWidgets('pay sheet', (t) => shoot(t, '06-pay-en', const Locale('en'), HomeShell(repo: SampleRepository(), onLanguage: () {}, onSignOut: () {}), act: () async {
-        await t.tap(find.text('Fees').last);
-        await t.pumpAndSettle();
-        await t.tap(find.text('Pay with UPI'));
-        await t.pumpAndSettle();
-      }));
-  testWidgets('today hindi', (t) => shoot(t, '07-today-hi', const Locale('hi'), HomeShell(repo: SampleRepository(), onLanguage: () {}, onSignOut: () {})));
+  testWidgets('no children linked', (t) => shoot(t, '06-no-children-en', const Locale('en'), HomeShell(repo: FakeRepository(kids: false), onLanguage: () {}, onSignOut: () {})));
+  testWidgets('today hindi', (t) => shoot(t, '07-today-hi', const Locale('hi'), HomeShell(repo: FakeRepository(), onLanguage: () {}, onSignOut: () {})));
 }

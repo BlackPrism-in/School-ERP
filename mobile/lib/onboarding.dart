@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'api.dart';
 import 'l10n.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -86,7 +87,8 @@ class _LanguageTile extends StatelessWidget {
 
 /// Phone number, then a WhatsApp code. No password to remember.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.onSignedIn});
+  const SignInScreen({super.key, required this.api, required this.onSignedIn});
+  final Api api;
   final VoidCallback onSignedIn;
 
   @override
@@ -97,7 +99,10 @@ class _SignInScreenState extends State<SignInScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   bool _codeSent = false;
+  bool _busy = false;
   String? _error;
+
+  String get _digits => _phone.text.replaceAll(RegExp(r'\D'), '');
 
   @override
   void dispose() {
@@ -106,28 +111,45 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  void _send() {
-    final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
-    if (digits.length != 10) {
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await action();
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() async {
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(_digits)) {
       setState(() => _error = S.of(context).phoneInvalid);
       return;
     }
-    // Sample mode: no message is sent. The OTP API (R1-AUTH-2) replaces this.
-    setState(() {
-      _error = null;
-      _codeSent = true;
+    await _run(() async {
+      await widget.api.requestCode(_digits);
+      _code.clear();
+      setState(() => _codeSent = true);
     });
   }
+
+  Future<void> _verify() => _run(() async {
+        await widget.api.verifyCode(_digits, _code.text);
+        widget.onSignedIn();
+      });
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final t = Theme.of(context).textTheme;
-    final phone = _phone.text.replaceAll(RegExp(r'\D'), '');
+    final phone = _digits.padRight(10);
     return Scaffold(
       body: Column(children: [
         const RidgeHeader(height: 90),
-        const SampleBanner(),
         Expanded(
           child: ListView(padding: const EdgeInsets.all(24), children: [
             Text(_codeSent ? s.enterCode : s.signInTitle, style: t.headlineMedium),
@@ -142,34 +164,42 @@ class _SignInScreenState extends State<SignInScreen> {
                 autofillHints: const [AutofillHints.telephoneNumberNational],
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
                 style: t.titleLarge!.copyWith(letterSpacing: 1.5),
-                decoration: InputDecoration(
-                  labelText: s.phoneLabel,
-                  prefixText: '+91  ',
-                  errorText: _error,
-                ),
+                decoration: InputDecoration(labelText: s.phoneLabel, prefixText: '+91  ', errorText: _error),
                 onSubmitted: (_) => _send(),
               )
             else ...[
               TextField(
                 controller: _code,
+                autofocus: true,
                 keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
                 textAlign: TextAlign.center,
                 style: t.headlineMedium!.copyWith(letterSpacing: 12),
-                decoration: const InputDecoration(hintText: '••••••'),
+                decoration: InputDecoration(hintText: '••••••', errorText: _error),
                 onChanged: (v) => setState(() {}),
+                onSubmitted: (_) => _code.text.length == 6 ? _verify() : null,
               ),
-              TextButton(onPressed: () => setState(() => _codeSent = false), child: Text(s.wrongNumber)),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                TextButton(
+                    onPressed: _busy ? null : () => setState(() {
+                          _codeSent = false;
+                          _error = null;
+                        }),
+                    child: Text(s.wrongNumber)),
+                TextButton(onPressed: _busy ? null : _send, child: Text(s.resendCode)),
+              ]),
             ],
           ]),
         ),
         SafeArea(
           top: false,
           minimum: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: _codeSent
-              ? FilledButton(onPressed: _code.text.length == 6 ? widget.onSignedIn : null, child: Text(s.verify))
-              : FilledButton.icon(onPressed: _send, icon: const Icon(Icons.chat_outlined), label: Text(s.sendCode)),
+          child: _busy
+              ? const SizedBox(height: 56, child: Center(child: CircularProgressIndicator()))
+              : _codeSent
+                  ? FilledButton(onPressed: _code.text.length == 6 ? _verify : null, child: Text(s.verify))
+                  : FilledButton.icon(onPressed: _send, icon: const Icon(Icons.chat_outlined), label: Text(s.sendCode)),
         ),
       ]),
     );

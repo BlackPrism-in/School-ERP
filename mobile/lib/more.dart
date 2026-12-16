@@ -5,7 +5,8 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class MorePage extends StatelessWidget {
-  const MorePage({super.key, required this.onLanguage, required this.onSignOut});
+  const MorePage({super.key, required this.school, required this.onLanguage, required this.onSignOut});
+  final String school;
   final VoidCallback onLanguage;
   final VoidCallback onSignOut;
 
@@ -31,7 +32,7 @@ class MorePage extends StatelessWidget {
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
       tile(Icons.translate, s.language, sub: S.nativeNames[code], onTap: onLanguage),
-      tile(Icons.call_outlined, s.callOffice, sub: 'Himalaya Public School', bg: Brand.leaf50, fg: Brand.leaf),
+      tile(Icons.call_outlined, s.callOffice, sub: school, bg: Brand.leaf50, fg: Brand.leaf),
       tile(Icons.logout, s.signOut, onTap: onSignOut, bg: Brand.rose50, fg: Brand.rose),
     ]);
   }

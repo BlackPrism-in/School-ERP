@@ -38,6 +38,8 @@ dependencies:
     sdk: flutter
   google_fonts: ^8.2.1
   intl: ^0.20.2
+  http: ^1.7.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

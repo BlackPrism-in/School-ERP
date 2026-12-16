@@ -1,24 +1,62 @@
-/// Data the parent app shows. Screens depend only on [ParentRepository];
-/// [SampleRepository] stands in until the guardian API (R1-API-2) and
-/// WhatsApp OTP sign-in (R1-AUTH-2) exist, then an API-backed repository
-/// replaces it without touching the screens.
+/// What the parent app shows, read live from the school's EduNova API.
+/// Screens depend only on [ParentRepository].
 library;
 
-enum Mark { present, absent, late, holiday, none }
+import 'api.dart';
+
+enum Mark { present, absent, late, halfDay, leave, holiday, none }
+
+Mark _mark(String? s) => switch (s) {
+      'present' => Mark.present,
+      'absent' => Mark.absent,
+      'late' => Mark.late,
+      'half_day' => Mark.halfDay,
+      'leave' || 'excused' => Mark.leave,
+      _ => Mark.none,
+    };
+
+/// Money arrives in rupees and is held in paise (integers). Never doubles.
+int _paise(Object? rupees) => ((rupees as num? ?? 0) * 100).round();
+
+DateTime _date(String s) {
+  final p = s.split('-').map(int.parse).toList();
+  return DateTime(p[0], p[1], p[2]);
+}
 
 class Child {
   const Child({required this.id, required this.name, required this.className});
   final String id;
   final String name;
   final String className;
-  String get initials => name.split(' ').where((p) => p.isNotEmpty).take(2).map((p) => p[0]).join();
+  String get initials => name.split(' ').where((p) => p.isNotEmpty).take(2).map((p) => p[0]).join().toUpperCase();
+}
+
+class Family {
+  const Family({required this.school, required this.children});
+  final String school;
+  final List<Child> children;
 }
 
 class TodayAttendance {
-  const TodayAttendance({required this.mark, this.time, this.teacher});
+  const TodayAttendance({required this.mark, this.markedAt, this.teacher});
   final Mark mark;
-  final String? time;
+  final DateTime? markedAt;
   final String? teacher;
+}
+
+class FeeItem {
+  const FeeItem({required this.id, required this.label, required this.paise, required this.due});
+  final String id;
+  final String label;
+  final int paise;
+  final DateTime due;
+}
+
+class TodaySummary {
+  const TodaySummary({required this.attendance, required this.week, required this.nextDue});
+  final TodayAttendance attendance;
+  final Map<DateTime, Mark> week;
+  final FeeItem? nextDue;
 }
 
 class Notice {
@@ -32,86 +70,116 @@ class Notice {
   final bool urgent;
 }
 
-/// Money is held in paise (integers). Never doubles.
-class FeeItem {
-  const FeeItem({required this.id, required this.label, required this.paise, required this.due});
-  final String id;
-  final String label;
-  final int paise;
-  final DateTime due;
-}
-
 class Receipt {
-  const Receipt({required this.number, required this.label, required this.paise, required this.paidOn, required this.method});
+  const Receipt({required this.number, required this.paise, required this.paidOn, required this.method});
   final String number;
-  final String label;
   final int paise;
   final DateTime paidOn;
   final String method;
 }
 
-abstract class ParentRepository {
-  bool get isSample;
-  Future<List<Child>> children();
-  Future<TodayAttendance> today(String childId);
-  Future<Map<DateTime, Mark>> week(String childId);
-  Future<List<Notice>> notices(String childId);
-  Future<List<FeeItem>> dues(String childId);
-  Future<List<Receipt>> receipts(String childId);
-  /// Convenience charge shown before paying, in paise.
-  int convenienceFee(int paise);
+class Fees {
+  const Fees({required this.dueNow, required this.upcoming, required this.receipts, required this.onlinePayment});
+  final List<FeeItem> dueNow;
+  final List<FeeItem> upcoming;
+  final List<Receipt> receipts;
+  final bool onlinePayment;
 }
 
-class SampleRepository implements ParentRepository {
-  @override
-  bool get isSample => true;
+abstract class ParentRepository {
+  Future<Family> family();
+  Future<TodaySummary> today(String childId);
+  Future<List<Notice>> notices();
+  Future<Notice> notice(String id);
+  Future<Fees> fees(String childId);
+}
 
-  static final _now = DateTime.now();
-  static DateTime _d(int offset) => DateTime(_now.year, _now.month, _now.day).add(Duration(days: offset));
-
-  @override
-  Future<List<Child>> children() async => const [
-        Child(id: 'c1', name: 'Aarav Sharma', className: 'Class 5 B'),
-        Child(id: 'c2', name: 'Diya Sharma', className: 'Class 2 A'),
-      ];
-
-  @override
-  Future<TodayAttendance> today(String childId) async => childId == 'c1'
-      ? const TodayAttendance(mark: Mark.present, time: '9:04 am', teacher: 'Ms. Rai')
-      : const TodayAttendance(mark: Mark.none);
+class ApiRepository implements ParentRepository {
+  ApiRepository(this.api);
+  final Api api;
 
   @override
-  Future<Map<DateTime, Mark>> week(String childId) async {
-    final monday = _d(-(_now.weekday - 1));
-    final marks = [Mark.present, Mark.present, Mark.late, Mark.present, Mark.absent, Mark.holiday];
-    return {
-      for (var i = 0; i < 6; i++)
-        monday.add(Duration(days: i)): monday.add(Duration(days: i)).isAfter(_d(0)) ? Mark.none : (childId == 'c1' ? marks[i] : Mark.present),
-    };
+  Future<Family> family() async {
+    final j = await api.get('/parent/children');
+    final kids = (j['children'] as List).cast<Map<String, dynamic>>();
+    return Family(
+      school: j['school'] as String? ?? '',
+      children: [
+        for (final c in kids)
+          Child(
+            id: c['studentId'] as String,
+            name: [c['firstName'], c['lastName']].whereType<String>().join(' '),
+            className: [c['className'], c['sectionName']].whereType<String>().join(' '),
+          ),
+      ],
+    );
   }
 
   @override
-  Future<List<Notice>> notices(String childId) async => [
-        Notice(id: 'n1', title: 'Winter break from 24 December', body: 'School closes on 23 December after the last period and reopens on 2 January. The library stays open on 27 and 30 December from 10 am to 1 pm.', from: 'Principal', date: _d(0)),
-        Notice(id: 'n2', title: 'Term 1 report cards on Saturday', body: 'Parents of classes 1 to 8 can collect report cards from the class teacher between 9 am and 12 noon on Saturday.', from: 'Exams office', date: _d(-2), read: true),
-        Notice(id: 'n3', title: 'Annual sports day: house colours', body: 'Children should wear their house T-shirt on 19 December. Sports day starts at 8:30 am on the main ground.', from: 'Sports department', date: _d(-5), read: true),
-        Notice(id: 'n4', title: 'Bus route 3 timing change', body: 'From Monday, route 3 leaves Pradhan Nagar at 7:10 am instead of 7:20 am.', from: 'Transport desk', date: _d(-9), read: true, urgent: true),
-      ];
+  Future<TodaySummary> today(String childId) async {
+    final j = await api.get('/parent/children/$childId/today');
+    final att = j['attendance'] as Map<String, dynamic>?;
+    final marks = {
+      for (final w in (j['week'] as List).cast<Map<String, dynamic>>()) _date(w['date'] as String): _mark(w['status'] as String?),
+    };
+    final monday = _date(j['weekStart'] as String);
+    final due = j['nextDue'] as Map<String, dynamic>?;
+    return TodaySummary(
+      attendance: TodayAttendance(
+        mark: _mark(att?['status'] as String?),
+        markedAt: att == null ? null : DateTime.parse(att['markedAt'] as String).toLocal(),
+        teacher: att?['markedBy'] as String?,
+      ),
+      // Monday to Saturday; days with nothing recorded show as not marked.
+      week: {for (var i = 0; i < 6; i++) monday.add(Duration(days: i)): marks[monday.add(Duration(days: i))] ?? Mark.none},
+      nextDue: due == null ? null : _fee(due),
+    );
+  }
+
+  FeeItem _fee(Map<String, dynamic> f) => FeeItem(
+        id: f['invoiceNo'] as String,
+        label: (f['title'] as String?) ?? f['invoiceNo'] as String,
+        paise: _paise(f['balance']),
+        due: _date(f['dueDate'] as String),
+      );
+
+  Notice _notice(Map<String, dynamic> n) => Notice(
+        id: n['id'] as String,
+        title: n['title'] as String,
+        body: (n['body'] ?? n['excerpt'] ?? '') as String,
+        from: (n['createdBy'] as String?) ?? '',
+        date: DateTime.parse(n['publishAt'] as String).toLocal(),
+        read: n['read'] as bool? ?? true,
+        urgent: n['priority'] == 'urgent' || n['priority'] == 'high',
+      );
 
   @override
-  Future<List<FeeItem>> dues(String childId) async => childId == 'c1'
-      ? [
-          FeeItem(id: 'f1', label: 'Term 2 tuition', paise: 650000, due: _d(26)),
-          FeeItem(id: 'f2', label: 'Term 3 tuition', paise: 650000, due: _d(96)),
-        ]
-      : [];
+  Future<List<Notice>> notices() async {
+    final j = await api.get('/notices?pageSize=50');
+    return [for (final n in (j['data'] as List).cast<Map<String, dynamic>>()) _notice(n)];
+  }
+
+  /// Opening a notice marks it read on the server.
+  @override
+  Future<Notice> notice(String id) async => _notice(await api.get('/notices/$id'));
 
   @override
-  Future<List<Receipt>> receipts(String childId) async => [
-        Receipt(number: 'RCT/2026-27/000142', label: 'Term 1 tuition', paise: 650000, paidOn: _d(-150), method: 'UPI'),
-        Receipt(number: 'RCT/2026-27/000031', label: 'Admission and annual charges', paise: 420000, paidOn: _d(-250), method: 'Cash'),
-      ];
-
-  @override
-  int convenienceFee(int paise) => 1200; // ₹12, the disclosed per-payment charge
+  Future<Fees> fees(String childId) async {
+    final j = await api.get('/parent/children/$childId/fees');
+    List<FeeItem> items(String k) => [for (final f in (j[k] as List).cast<Map<String, dynamic>>()) _fee(f)];
+    return Fees(
+      dueNow: items('dueNow'),
+      upcoming: items('upcoming'),
+      receipts: [
+        for (final r in (j['receipts'] as List).cast<Map<String, dynamic>>())
+          Receipt(
+            number: r['receiptNo'] as String,
+            paise: _paise(r['amount']),
+            paidOn: _date(r['paidOn'] as String),
+            method: r['method'] as String,
+          ),
+      ],
+      onlinePayment: j['onlinePayment'] as bool? ?? false,
+    );
+  }
 }

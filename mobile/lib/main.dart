@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'api.dart';
 import 'data.dart';
 import 'home.dart';
 import 'l10n.dart';
@@ -19,7 +20,7 @@ Future<void> main() async {
   runApp(const EduNovaApp());
 }
 
-enum _Stage { language, signIn, home }
+enum _Stage { starting, language, signIn, home }
 
 class EduNovaApp extends StatefulWidget {
   const EduNovaApp({super.key});
@@ -30,8 +31,23 @@ class EduNovaApp extends StatefulWidget {
 
 class _EduNovaAppState extends State<EduNovaApp> {
   Locale _locale = const Locale('en');
-  _Stage _stage = _Stage.language;
-  final ParentRepository _repo = SampleRepository();
+  _Stage _stage = _Stage.starting;
+  final Api _api = Api();
+  late final ParentRepository _repo = ApiRepository(_api);
+
+  @override
+  void initState() {
+    super.initState();
+    // The server ended the session (signed out elsewhere, account disabled).
+    _api.onSignedOut = () => setState(() => _stage = _Stage.signIn);
+    // Signed in until they sign out: a saved session goes straight home.
+    _api.restore().then((signedIn) => setState(() => _stage = signedIn ? _Stage.home : _Stage.language));
+  }
+
+  Future<void> _signOut() async {
+    await _api.signOut();
+    setState(() => _stage = _Stage.signIn);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,16 +63,17 @@ class _EduNovaAppState extends State<EduNovaApp> {
       ],
       theme: buildTheme(_locale),
       home: switch (_stage) {
+        _Stage.starting => const Scaffold(body: Center(child: CircularProgressIndicator())),
         _Stage.language => LanguageScreen(
             current: _locale,
             onPick: (l) => setState(() => _locale = l),
             onContinue: () => setState(() => _stage = _Stage.signIn),
           ),
-        _Stage.signIn => SignInScreen(onSignedIn: () => setState(() => _stage = _Stage.home)),
+        _Stage.signIn => SignInScreen(api: _api, onSignedIn: () => setState(() => _stage = _Stage.home)),
         _Stage.home => HomeShell(
             repo: _repo,
             onLanguage: () => setState(() => _stage = _Stage.language),
-            onSignOut: () => setState(() => _stage = _Stage.signIn),
+            onSignOut: _signOut,
           ),
       },
     );

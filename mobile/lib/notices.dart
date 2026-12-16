@@ -17,35 +17,39 @@ class NoticesPage extends StatefulWidget {
 
 class _NoticesPageState extends State<NoticesPage> {
   String _q = '';
+  // Opened this visit: the server has marked them read, so drop the dot now.
+  final Set<String> _opened = {};
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final t = Theme.of(context).textTheme;
-    return FutureBuilder(
+    return Loader<List<Notice>>(
       key: ValueKey(widget.child.id),
-      future: widget.repo.notices(widget.child.id),
-      builder: (context, snap) {
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+      load: widget.repo.notices,
+      builder: (context, all) {
         final q = _q.trim().toLowerCase();
-        final list = snap.data!
+        final list = all
             .where((n) => q.isEmpty || n.title.toLowerCase().contains(q) || n.body.toLowerCase().contains(q))
             .toList();
-        return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
           TextField(
             decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: s.searchNotices),
             onChanged: (v) => setState(() => _q = v),
           ),
           const SizedBox(height: 12),
           if (list.isEmpty)
-            Padding(padding: const EdgeInsets.all(24), child: Text(s.noResults, textAlign: TextAlign.center, style: t.bodyLarge!.copyWith(color: Brand.slate))),
+            Padding(padding: const EdgeInsets.all(24), child: Text(all.isEmpty ? s.noNotices : s.noResults, textAlign: TextAlign.center, style: t.bodyLarge!.copyWith(color: Brand.slate))),
           for (final n in list)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _NoticeDetail(notice: n))),
+                  onTap: () {
+                    setState(() => _opened.add(n.id));
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _NoticeDetail(repo: widget.repo, notice: n)));
+                  },
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -55,9 +59,9 @@ class _NoticesPageState extends State<NoticesPage> {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [
-                            if (!n.read)
+                            if (!n.read && !_opened.contains(n.id))
                               Container(width: 9, height: 9, margin: const EdgeInsets.only(right: 8), decoration: const BoxDecoration(color: Brand.saffron, shape: BoxShape.circle)),
-                            Expanded(child: Text(n.title, style: t.titleMedium!.copyWith(fontWeight: n.read ? FontWeight.w500 : FontWeight.w700))),
+                            Expanded(child: Text(n.title, style: t.titleMedium!.copyWith(fontWeight: n.read || _opened.contains(n.id) ? FontWeight.w500 : FontWeight.w700))),
                           ]),
                           const SizedBox(height: 4),
                           Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium!.copyWith(color: Brand.slate)),
@@ -76,8 +80,10 @@ class _NoticesPageState extends State<NoticesPage> {
   }
 }
 
+/// Opens with the excerpt at once, then the full text (which marks it read).
 class _NoticeDetail extends StatelessWidget {
-  const _NoticeDetail({required this.notice});
+  const _NoticeDetail({required this.repo, required this.notice});
+  final ParentRepository repo;
   final Notice notice;
 
   @override
@@ -85,13 +91,20 @@ class _NoticeDetail extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
-        Text(notice.title, style: t.headlineSmall),
-        const SizedBox(height: 6),
-        Text('${notice.from}, ${shortDate(context, notice.date)}', style: t.bodyMedium!.copyWith(color: Brand.slate)),
-        const SizedBox(height: 20),
-        Text(notice.body, style: t.bodyLarge!.copyWith(height: 1.6, fontSize: 17)),
-      ]),
+      body: FutureBuilder<Notice>(
+        future: repo.notice(notice.id),
+        builder: (context, snap) {
+          final n = snap.data ?? notice;
+          return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
+            Text(n.title, style: t.headlineSmall),
+            const SizedBox(height: 6),
+            Text('${n.from}, ${shortDate(context, n.date)}', style: t.bodyMedium!.copyWith(color: Brand.slate)),
+            const SizedBox(height: 20),
+            Text(n.body, style: t.bodyLarge!.copyWith(height: 1.6, fontSize: 17)),
+            if (!snap.hasData && !snap.hasError) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+          ]);
+        },
+      ),
     );
   }
 }

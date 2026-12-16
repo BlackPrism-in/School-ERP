@@ -54,24 +54,52 @@ class _RidgePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Shown on every screen while the app runs on sample data, so nobody
-/// mistakes it for a real child's record.
-class SampleBanner extends StatelessWidget {
-  const SampleBanner({super.key});
+/// Loads [future] and shows a spinner, then [builder], or a plain message
+/// with a retry button when the network fails. Pull down to refresh.
+class Loader<T> extends StatefulWidget {
+  const Loader({super.key, required this.load, required this.builder, this.refreshable = true});
+  final Future<T> Function() load;
+  /// Off for a Loader that wraps other Loaders, so one pull refreshes one list.
+  final bool refreshable;
+  final Widget Function(BuildContext context, T data) builder;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        color: Brand.saffron50,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(children: [
-          const Icon(Icons.info_outline, size: 18, color: Brand.saffronInk),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(S.of(context).sample,
-                style: Theme.of(context).textTheme.bodySmall!.copyWith(color: Brand.saffronInk, fontWeight: FontWeight.w600)),
-          ),
-        ]),
+  State<Loader<T>> createState() => _LoaderState<T>();
+}
+
+class _LoaderState<T> extends State<Loader<T>> {
+  late Future<T> _future = widget.load();
+
+  Future<void> _reload() async {
+    final f = widget.load();
+    setState(() => _future = f);
+    await f.catchError((_) => null as T);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<T>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          if (snap.hasError) {
+            final s = S.of(context);
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.wifi_off, size: 40, color: Brand.slate),
+                  const SizedBox(height: 12),
+                  Text(snap.error is Exception ? snap.error.toString() : s.loadFailed,
+                      textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+                  const SizedBox(height: 16),
+                  FilledButton(onPressed: _reload, child: Text(s.retry)),
+                ]),
+              ),
+            );
+          }
+          final child = widget.builder(context, snap.data as T);
+          return widget.refreshable ? RefreshIndicator(onRefresh: _reload, child: child) : child;
+        },
       );
 }
 

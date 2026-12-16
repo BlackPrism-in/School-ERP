@@ -46,7 +46,6 @@ class S {
   String get thisWeek => _t({'en': 'This week', 'bn': 'এই সপ্তাহ', 'hi': 'इस हफ़्ते', 'ne': 'यो हप्ता'});
   String get newNotice => _t({'en': 'New notice', 'bn': 'নতুন নোটিস', 'hi': 'नई सूचना', 'ne': 'नयाँ सूचना'});
   String dueOn(String amount, String date) => _t({'en': '$amount due on $date', 'bn': '$date-এর মধ্যে $amount বাকি', 'hi': '$date तक $amount बाकी', 'ne': '$date सम्म $amount बाँकी'});
-  String get pay => _t({'en': 'Pay', 'bn': 'পেমেন্ট', 'hi': 'भुगतान', 'ne': 'तिर्नुहोस्'});
   String get allPaid => _t({'en': 'All fees paid', 'bn': 'সব ফি জমা হয়েছে', 'hi': 'सारी फ़ीस जमा है', 'ne': 'सबै शुल्क तिरिसकियो'});
 
   String get searchNotices => _t({'en': 'Search notices', 'bn': 'নোটিস খুঁজুন', 'hi': 'सूचनाएँ खोजें', 'ne': 'सूचना खोज्नुहोस्'});
@@ -55,19 +54,21 @@ class S {
   String get dueNow => _t({'en': 'To pay now', 'bn': 'এখন দিতে হবে', 'hi': 'अभी भुगतान करें', 'ne': 'अहिले तिर्नुपर्ने'});
   String get upcoming => _t({'en': 'Coming up', 'bn': 'আসন্ন', 'hi': 'आगे', 'ne': 'आगामी'});
   String get receipts => _t({'en': 'Receipts', 'bn': 'রসিদ', 'hi': 'रसीदें', 'ne': 'रसिदहरू'});
-  String get payWithUpi => _t({'en': 'Pay with UPI', 'bn': 'UPI দিয়ে পেমেন্ট করুন', 'hi': 'UPI से भुगतान करें', 'ne': 'UPI बाट तिर्नुहोस्'});
-  String get feeAmount => _t({'en': 'Fee', 'bn': 'ফি', 'hi': 'फ़ीस', 'ne': 'शुल्क'});
-  String get convenienceFee => _t({'en': 'Online payment charge', 'bn': 'অনলাইন পেমেন্ট চার্জ', 'hi': 'ऑनलाइन भुगतान शुल्क', 'ne': 'अनलाइन भुक्तानी शुल्क'});
-  String get total => _t({'en': 'You pay', 'bn': 'মোট দেবেন', 'hi': 'कुल भुगतान', 'ne': 'जम्मा तिर्ने'});
-  String get pending => _t({'en': 'Waiting for your bank', 'bn': 'ব্যাংকের নিশ্চিতকরণের অপেক্ষা', 'hi': 'बैंक की पुष्टि का इंतज़ार', 'ne': 'बैंकको पुष्टिको पर्खाइ'});
-  String get pendingHelp => _t({'en': 'If money left your account, it is safe. We’ll confirm within a few minutes. Don’t pay again.', 'bn': 'টাকা কাটা গেলে তা নিরাপদ। কয়েক মিনিটে নিশ্চিত করব। আবার পেমেন্ট করবেন না।', 'hi': 'अगर पैसा कट गया है तो वह सुरक्षित है। कुछ मिनट में पुष्टि होगी। दोबारा भुगतान न करें।', 'ne': 'पैसा काटिएको छ भने सुरक्षित छ। केही मिनेटमा पुष्टि हुन्छ। फेरि नतिर्नुहोस्।'});
-  String get paid => _t({'en': 'Paid', 'bn': 'জমা হয়েছে', 'hi': 'भुगतान हो गया', 'ne': 'तिरियो'});
-  String get receiptSent => _t({'en': 'Receipt sent on WhatsApp', 'bn': 'রসিদ হোয়াটসঅ্যাপে পাঠানো হয়েছে', 'hi': 'रसीद व्हाट्सऐप पर भेजी गई', 'ne': 'रसिद ह्वाट्सएपमा पठाइयो'});
-  String get done => _t({'en': 'Done', 'bn': 'ঠিক আছে', 'hi': 'ठीक है', 'ne': 'ठिक छ'});
 
   String get language => _t({'en': 'Language', 'bn': 'ভাষা', 'hi': 'भाषा', 'ne': 'भाषा'});
   String get callOffice => _t({'en': 'Call the school office', 'bn': 'স্কুল অফিসে ফোন করুন', 'hi': 'स्कूल ऑफ़िस को कॉल करें', 'ne': 'विद्यालय कार्यालयमा फोन गर्नुहोस्'});
   String get signOut => _t({'en': 'Sign out', 'bn': 'লগআউট', 'hi': 'साइन आउट', 'ne': 'साइन आउट'});
   String get attendance => _t({'en': 'Attendance', 'bn': 'হাজিরা', 'hi': 'हाज़िरी', 'ne': 'हाजिरी'});
-  String get sample => _t({'en': 'Sample data. Live school data from April 2027.', 'bn': 'নমুনা তথ্য। এপ্রিল ২০২৭ থেকে আসল তথ্য।', 'hi': 'नमूना डेटा। असली डेटा अप्रैल 2027 से।', 'ne': 'नमुना डाटा। वास्तविक डाटा अप्रिल २०२७ देखि।'});
+
+  String get halfDay => _t({'en': 'Half day', 'bn': 'অর্ধ দিবস', 'hi': 'आधा दिन', 'ne': 'आधा दिन'});
+  String get onLeave => _t({'en': 'On leave', 'bn': 'ছুটিতে', 'hi': 'छुट्टी पर', 'ne': 'बिदामा'});
+  String get payAtOffice => _t({'en': 'Pay at the school office', 'bn': 'স্কুল অফিসে জমা দিন', 'hi': 'स्कूल ऑफ़िस में जमा करें', 'ne': 'विद्यालय कार्यालयमा तिर्नुहोस्'});
+  String get payAtOfficeHelp => _t({'en': 'Online payment is coming soon. Your receipt appears here as soon as the office records it.', 'bn': 'অনলাইন পেমেন্ট শীঘ্রই আসছে। অফিস জমা নিলেই রসিদ এখানে দেখা যাবে।', 'hi': 'ऑनलाइन भुगतान जल्द आ रहा है। ऑफ़िस में जमा होते ही रसीद यहाँ दिखेगी।', 'ne': 'अनलाइन भुक्तानी छिट्टै आउँदैछ। कार्यालयमा तिर्नेबित्तिकै रसिद यहाँ देखिन्छ।'});
+  String get noReceipts => _t({'en': 'No payments recorded yet.', 'bn': 'এখনও কোনো জমা নেই।', 'hi': 'अभी कोई भुगतान दर्ज नहीं।', 'ne': 'अहिलेसम्म कुनै भुक्तानी छैन।'});
+  String get noNotices => _t({'en': 'No notices yet.', 'bn': 'এখনও কোনো নোটিস নেই।', 'hi': 'अभी कोई सूचना नहीं।', 'ne': 'अहिलेसम्म कुनै सूचना छैन।'});
+  String get noChildren => _t({'en': 'No child is linked to this number yet', 'bn': 'এই নম্বরে এখনও কোনো সন্তান যুক্ত নেই', 'hi': 'इस नंबर से अभी कोई बच्चा नहीं जुड़ा', 'ne': 'यो नम्बरमा अझै कुनै बच्चा जोडिएको छैन'});
+  String get noChildrenHelp => _t({'en': 'Ask the school office to add this number to your child’s record.', 'bn': 'স্কুল অফিসকে আপনার সন্তানের তথ্যে এই নম্বর যোগ করতে বলুন।', 'hi': 'स्कूल ऑफ़िस से यह नंबर बच्चे के रिकॉर्ड में जोड़ने को कहें।', 'ne': 'विद्यालय कार्यालयलाई यो नम्बर बच्चाको विवरणमा थप्न भन्नुहोस्।'});
+  String get retry => _t({'en': 'Try again', 'bn': 'আবার চেষ্টা করুন', 'hi': 'फिर से कोशिश करें', 'ne': 'फेरि प्रयास गर्नुहोस्'});
+  String get loadFailed => _t({'en': 'Could not load. Check your internet.', 'bn': 'লোড হয়নি। ইন্টারনেট দেখুন।', 'hi': 'लोड नहीं हुआ। इंटरनेट जाँचें।', 'ne': 'लोड भएन। इन्टरनेट जाँच्नुहोस्।'});
+  String get resendCode => _t({'en': 'Send a new code', 'bn': 'নতুন কোড পাঠান', 'hi': 'नया कोड भेजें', 'ne': 'नयाँ कोड पठाउनुहोस्'});
 }
