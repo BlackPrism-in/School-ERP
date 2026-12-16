@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { normalizeIndianMobile } from '../../lib/phone.js'
 import { assertStudentInScope } from '../../rbac/scope.js'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
 
@@ -41,8 +42,23 @@ export async function guardianRoutes(app: FastifyInstance) {
       .object({
         firstName: z.string().trim().min(1).max(80),
         lastName: z.string().trim().max(80).optional(),
-        phone: z.string().trim().min(6).max(20),
-        altPhone: z.string().trim().max(20).optional(),
+        // Stored as +91XXXXXXXXXX: it is the parent's WhatsApp sign-in.
+        phone: z
+          .string()
+          .max(20)
+          .transform((v, ctx) => {
+            const n = normalizeIndianMobile(v)
+            if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a 10-digit mobile number.' })
+            return n ?? ''
+          }),
+        altPhone: z
+          .string()
+          .max(20)
+          .transform((v, ctx) => {
+            const n = normalizeIndianMobile(v)
+            if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a 10-digit mobile number.' })
+            return n ?? ''
+          }).optional(),
         email: z.string().email().max(254).optional(),
         occupation: z.string().trim().max(80).optional(),
         relation: z.enum(['father', 'mother', 'guardian', 'other']),

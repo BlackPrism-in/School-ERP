@@ -360,12 +360,21 @@ describe('MFA', () => {
 
 describe('staying signed in', () => {
   const tokenOf = (cookie: string) => cookie.split('=')[1]!
+  const DAY = 24 * 3600_000
 
-  it('re-sends the cookie when an active session is extended', async () => {
+  it('lasts 90 days from sign-in, in the browser and the database', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/auth/login', payload: { email: 'admin@test.school', password: PASSWORD },
+    })
+    const cookie = res.cookies.find((c) => c.name === 'edunova_session')!
+    expect(new Date(cookie.expires!).getTime()).toBeGreaterThan(Date.now() + 89 * DAY)
+  })
+
+  it('extends a session used again after a day, and re-sends the cookie', async () => {
     const cookie = await login(app, 'admin@test.school')
-    // Pretend the session is about to lapse, well inside the renewal window.
+    // As if signed in 10 days ago and not used since.
     const moved = await db()`
-      update user_session set expires_at = now() + interval '1 hour'
+      update user_session set expires_at = now() + interval '80 days'
        where id = ${hashToken(tokenOf(cookie))}
     `
     expect(moved.count).toBe(1)
@@ -374,26 +383,33 @@ describe('staying signed in', () => {
     const renewed = res.cookies.find((c) => c.name === 'edunova_session')
     expect(renewed?.value).toBe(tokenOf(cookie))
     expect(renewed?.httpOnly).toBe(true)
-    expect(new Date(renewed!.expires!).getTime()).toBeGreaterThan(Date.now() + 2 * 3600_000)
+    expect(new Date(renewed!.expires!).getTime()).toBeGreaterThan(Date.now() + 89 * DAY)
   })
 
-  it('does not touch the cookie when the session is far from expiry', async () => {
+  it('does not rewrite the session on every request', async () => {
     const cookie = await login(app, 'admin@test.school')
     const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
     expect(res.cookies.find((c) => c.name === 'edunova_session')).toBeUndefined()
   })
 
-  it('never extends a session past the absolute cap', async () => {
+  it('keeps a long-running session alive with no forced re-login', async () => {
     const cookie = await login(app, 'admin@test.school')
     const moved = await db()`
       update user_session
-         set created_at = now() - interval '31 days', expires_at = now() + interval '1 hour'
+         set created_at = now() - interval '400 days', expires_at = now() + interval '1 day'
        where id = ${hashToken(tokenOf(cookie))}
     `
     expect(moved.count).toBe(1)
     const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
     expect(res.statusCode).toBe(200)
-    expect(res.cookies.find((c) => c.name === 'edunova_session')).toBeUndefined()
+    expect(res.cookies.find((c) => c.name === 'edunova_session')).toBeDefined()
+  })
+
+  it('ends a session left unused past its expiry', async () => {
+    const cookie = await login(app, 'admin@test.school')
+    await db()`update user_session set expires_at = now() - interval '1 second' where id = ${hashToken(tokenOf(cookie))}`
+    const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
+    expect(res.statusCode).toBe(401)
   })
 
   it('clears the cookie with the same attributes it was set with', async () => {

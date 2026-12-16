@@ -20,6 +20,12 @@ export const auth = {
   login: (email: string, password: string, totp?: string) =>
     api.post<LoginResponse>('/auth/login', { email, password, ...(totp ? { totp } : {}) }),
 
+  /** Sends a 6-digit sign-in code to the number on WhatsApp. */
+  otpRequest: (phone: string) => api.post<{ ok: true; message: string }>('/auth/otp/request', { phone }),
+
+  otpVerify: (phone: string, code: string, totp?: string) =>
+    api.post<LoginResponse>('/auth/otp/verify', { phone, code, ...(totp ? { totp } : {}) }),
+
   logout: () => api.post<{ ok: true }>('/auth/logout'),
 
   me: () => api.get<CurrentUser>('/auth/me'),

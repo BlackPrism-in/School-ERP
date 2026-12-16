@@ -8,6 +8,7 @@ import postgres from 'postgres'
 import { env } from './env.js'
 import { contextPlugin } from './plugins/context.js'
 import { authRoutes } from './auth/routes.js'
+import { otpRoutes } from './auth/otp.js'
 import { studentRoutes } from './modules/students/routes.js'
 import { dashboardRoutes } from './modules/dashboard/routes.js'
 import { schoolRoutes } from './modules/school/routes.js'
@@ -111,6 +112,7 @@ export async function buildApp(): Promise<FastifyInstance> {
         enableDraftSpec: true,
       })
       await scoped.register(authRoutes)
+      await scoped.register(otpRoutes)
     },
     { prefix: '' },
   )

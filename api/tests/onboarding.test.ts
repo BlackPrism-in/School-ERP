@@ -188,10 +188,15 @@ describe('guardians and consent', () => {
     const payload = { firstName: 'Priya', phone: '9998887777', relation: 'mother' as const }
 
     await app.inject({ method: 'POST', url: `/students/${first}/guardians`, headers: { cookie: adminCookie }, payload })
-    const res = await app.inject({ method: 'POST', url: `/students/${second}/guardians`, headers: { cookie: adminCookie }, payload })
+    // Typed differently the second time; still the same parent.
+    const res = await app.inject({
+      method: 'POST', url: `/students/${second}/guardians`, headers: { cookie: adminCookie },
+      payload: { ...payload, phone: '+91 99988 87777' },
+    })
 
     expect(res.json().reusedExisting).toBe(true)
-    expect(await db()`select 1 from guardian where phone = '9998887777'`).toHaveLength(1)
+    // Stored in one format: it is the parent's WhatsApp sign-in.
+    expect(await db()`select 1 from guardian where phone = '+919998887777'`).toHaveLength(1)
   })
 
   it('refuses to record consent with no guardian to attribute it to', async () => {

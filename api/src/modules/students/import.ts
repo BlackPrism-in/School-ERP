@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { normalizeIndianMobile } from '../../lib/phone.js'
 import { badRequest } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
 
@@ -26,7 +27,18 @@ const rowSchema = z.object({
   sectionName: z.string().trim().max(30).optional(),
   rollNo: z.string().trim().max(20).optional(),
   guardianName: z.string().trim().max(120).optional(),
-  guardianPhone: z.string().trim().max(20).optional(),
+  // Stored as +91XXXXXXXXXX: it is the parent's WhatsApp sign-in.
+  guardianPhone: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return undefined
+      const n = normalizeIndianMobile(v)
+      if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Not a 10-digit mobile number.' })
+      return n ?? undefined
+    }),
   guardianRelation: z.string().trim().max(20).optional(),
 })
 

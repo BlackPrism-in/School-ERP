@@ -130,9 +130,10 @@ export async function loadSessionUser(tx: Tx, ref: SessionRef): Promise<SessionU
   // Sliding expiry: extend only inside the renewal window, so we are not
   // writing to this row on every single request.
   const renewWithin = env().SESSION_RENEW_WITHIN_HOURS * HOUR_MS
-  // Never past the absolute cap: a stolen cookie cannot be kept alive forever
-  // by using it, and everyone re-enters their password at least that often.
-  const cap = ref.createdAt.getTime() + env().SESSION_MAX_DAYS * 24 * HOUR_MS
+  // An optional hard limit from sign-in. Off by default: people stay signed
+  // in until they sign out, as long as they keep using it.
+  const maxDays = env().SESSION_MAX_DAYS
+  const cap = maxDays ? ref.createdAt.getTime() + maxDays * 24 * HOUR_MS : Number.POSITIVE_INFINITY
   let renewedUntil: Date | undefined
   if (ref.expiresAt.getTime() - Date.now() < renewWithin && ref.expiresAt.getTime() < cap) {
     renewedUntil = new Date(Math.min(Date.now() + env().SESSION_TTL_HOURS * HOUR_MS, cap))

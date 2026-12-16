@@ -60,10 +60,22 @@ services:
       - key: MAIL_FROM
         value: EduNova <no-reply@blackprism.in>
 
+      # WhatsApp sign-in codes. "off" until the Meta WhatsApp Business number
+      # and the "edunova_login" authentication template are approved; then set
+      # "cloud" and fill in the two secrets below.
+      - key: WHATSAPP_DRIVER
+        value: "off"
+      - key: WHATSAPP_TEMPLATE
+        value: edunova_login
+
       - key: LOG_LEVEL
         value: info
 
       # ---- entered in the dashboard, never committed ----
+      - key: WHATSAPP_TOKEN # Meta system-user access token
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID # from WhatsApp Manager → API setup
+        sync: false
       - key: DATABASE_URL # Supabase SESSION pooler URI (pooler host, port 5432) — not direct (IPv6-only), not 6543
         sync: false
       - key: TENANT_SLUG # must match what `npm run bootstrap` created

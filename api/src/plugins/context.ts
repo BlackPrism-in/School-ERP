@@ -86,7 +86,10 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
   app.addHook('preHandler', async (request: FastifyRequest, reply: FastifyReply) => {
     if ((request.routeOptions.config as { public?: boolean } | undefined)?.public) return
 
-    const token = request.cookies[env().SESSION_COOKIE_NAME]
+    // Browsers send the httpOnly cookie; the mobile app sends the same token
+    // as a bearer header because it has no cookie jar.
+    const bearer = request.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{20,})$/)?.[1]
+    const token = request.cookies[env().SESSION_COOKIE_NAME] ?? bearer
     if (!token) throw unauthorized()
 
     const expired = () => {

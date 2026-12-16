@@ -24,7 +24,6 @@ export default defineConfig({
       TENANT_SLUG: 'test-school',
       COOKIE_SECURE: 'false',
       LOG_LEVEL: 'error',
-      SESSION_TTL_HOURS: '12',
       LOGIN_MAX_ATTEMPTS: '5',
       LOGIN_LOCKOUT_MINUTES: '15',
       // The per-IP login throttle would otherwise trip partway through the
@@ -33,6 +32,7 @@ export default defineConfig({
       LOGIN_RATE_LIMIT_MAX: '10000',
       // Keeps sent mail in memory so tests can assert on it.
       MAIL_DRIVER: 'capture',
+      WHATSAPP_DRIVER: 'capture',
       APP_URL: 'http://localhost:5173',
     },
   },

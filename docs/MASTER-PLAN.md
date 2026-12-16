@@ -3,7 +3,7 @@
 > **This is the single source of truth.** It replaces the planning parts of
 > PRODUCTION-PLAN.md, FULL-APPLICATION-CHECKLIST.md and WEB-AND-MOBILE-PRODUCTION-PLAN.md.
 > Reference docs stay where they are: [ARCHITECTURE](ARCHITECTURE.md) (how it's built),
-> [DEPLOYMENT](DEPLOYMENT.md) and [GO-LIVE-TODAY](GO-LIVE-TODAY.md) (how to run it),
+> [DEPLOYMENT](DEPLOYMENT.md) (how to run it),
 > [PRICING-SHEET](PRICING-SHEET.md), [PROPOSAL-TEMPLATE](PROPOSAL-TEMPLATE.md) and
 > [SALES-QUESTIONNAIRE](SALES-QUESTIONNAIRE.md) (sales templates; their pricing and scope sections still need updating to match this plan, see Section 8).
 >
