@@ -60,11 +60,10 @@ services:
       - key: MAIL_FROM
         value: EduNova <no-reply@blackprism.in>
 
-      # WhatsApp sign-in codes. "off" until the Meta WhatsApp Business number
-      # and the "edunova_login" authentication template are approved; then set
-      # "cloud" and fill in the two secrets below.
+      # WhatsApp sign-in codes go out through Meta's WhatsApp Cloud API. The
+      # token and phone number ID are set in the Render dashboard (sync: false).
       - key: WHATSAPP_DRIVER
-        value: "off"
+        value: cloud
       # Meta's approved, unbranded authentication template. Switch to
       # edunova_login once Meta approves it.
       - key: WHATSAPP_TEMPLATE
