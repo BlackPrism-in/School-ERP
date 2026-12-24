@@ -65,8 +65,10 @@ services:
       # "cloud" and fill in the two secrets below.
       - key: WHATSAPP_DRIVER
         value: "off"
+      # Meta's approved, unbranded authentication template. Switch to
+      # edunova_login once Meta approves it.
       - key: WHATSAPP_TEMPLATE
-        value: edunova_login
+        value: login_code
 
       - key: LOG_LEVEL
         value: info

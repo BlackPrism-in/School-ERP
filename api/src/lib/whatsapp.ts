@@ -60,7 +60,16 @@ export async function sendLoginCode(msg: CodeMessage): Promise<{ delivered: bool
           }),
           signal: AbortSignal.timeout(10_000),
         })
-        if (!res.ok) return { delivered: false, error: `whatsapp_http_${res.status}` }
+        if (!res.ok) {
+          // Keep Meta's reason (e.g. 132001 "template does not exist") so the
+          // log says what to fix. The body never contains the token.
+          const body = (await res.json().catch(() => null)) as {
+            error?: { code?: number; message?: string; error_data?: { details?: string } }
+          } | null
+          const why = body?.error
+          const detail = why ? `: ${why.code ?? '?'} ${why.error_data?.details ?? why.message ?? ''}`.trimEnd() : ''
+          return { delivered: false, error: `whatsapp_http_${res.status}${detail}`.slice(0, 300) }
+        }
         return { delivered: true }
       } catch (err) {
         return { delivered: false, error: err instanceof Error ? err.message : 'whatsapp_failed' }
