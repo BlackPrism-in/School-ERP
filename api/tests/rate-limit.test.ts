@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDb } from '../src/db/client.js'
 import { resetEnvCache } from '../src/env.js'
-import { createUser, resetSchool } from './helpers.js'
+import { createUser, login, resetSchool } from './helpers.js'
 
 /**
  * The rest of the suite runs with the login throttle effectively disabled, so
@@ -47,5 +47,13 @@ describe('login rate limiting', () => {
 
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0)
     expect(statuses[0]).toBe(401)
+  })
+
+  it('does not count page loads of people already signed in', async () => {
+    const cookie = await login(app, 'throttle@test.school')
+    for (let i = 0; i < 10; i += 1) {
+      const me = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
+      expect(me.statusCode).toBe(200)
+    }
   })
 })

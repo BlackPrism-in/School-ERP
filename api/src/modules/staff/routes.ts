@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { conflict, notFound, badRequest } from '../../lib/errors.js'
 import { ROLE_KEYS } from '../../rbac/permissions.js'
 import { accountCreatedMail, sendMail } from '../../lib/mailer.js'
+import { normalizeIndianMobile } from '../../lib/phone.js'
 
 const staffInput = z.object({
   employeeNo: z.string().trim().min(1).max(40),
@@ -224,17 +225,34 @@ export async function staffRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------- accounts
 
+  /**
+   * The mobile number is the login: the person proves it with a WhatsApp code,
+   * so there is no password to hand over. Email alone still works for someone
+   * without WhatsApp, and that is the only case that issues a password.
+   */
   app.post('/staff/:id/account', async (request, reply) => {
     request.require('user.manage')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
     const body = z
       .object({
-        email: z.string().email().max(254),
+        phone: z
+          .string()
+          .max(20)
+          .transform((v, ctx) => {
+            const n = normalizeIndianMobile(v)
+            if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a 10-digit mobile number.' })
+            return n ?? ''
+          })
+          .optional(),
+        email: z.string().email().max(254).optional(),
         role: z.enum(ROLE_KEYS).refine((r) => r !== 'student' && r !== 'guardian', {
           message: 'Staff accounts cannot take a student or guardian role.',
         }),
       })
+      .refine((b) => b.phone || b.email, { message: 'Enter a mobile number.', path: ['phone'] })
       .parse(request.body)
+    const phone = body.phone ?? null
+    const email = body.email ?? null
 
     return request.tx(async (tx) => {
       const [staff] = await tx<{ id: string; user_id: string | null; first_name: string; last_name: string | null }[]>`
@@ -243,28 +261,61 @@ export async function staffRoutes(app: FastifyInstance) {
       if (!staff) throw notFound('No such staff member.')
       if (staff.user_id) throw conflict('That staff member already has an account.', 'account_exists')
 
-      const [taken] = await tx<{ id: string }[]>`
-        select id from app_user where email = ${body.email} and deleted_at is null
-      `
-      if (taken) throw conflict('That email address already has an account.', 'email_taken')
+      // A teacher whose own child is at the school may already have a parent
+      // account on this number. It is the same person, so the staff role joins
+      // that account. Any other account on the number is somebody else's login.
+      const [onPhone] = phone
+        ? await tx<{ id: string; parent_only: boolean }[]>`
+            select u.id,
+                   u.status = 'active'
+                   and exists (select 1 from user_role where user_id = u.id)
+                   and not exists (select 1 from staff where user_id = u.id)
+                   and not exists (
+                     select 1 from user_role ur join role r on r.id = ur.role_id
+                      where ur.user_id = u.id and r.key <> 'guardian'
+                   ) as parent_only
+              from app_user u where u.phone = ${phone} and u.deleted_at is null
+          `
+        : []
+      if (onPhone && !onPhone.parent_only) {
+        throw conflict('That mobile number already has an account.', 'phone_taken')
+      }
+
+      if (email) {
+        const [taken] = await tx<{ id: string }[]>`
+          select id from app_user where email = ${email} and deleted_at is null
+        `
+        if (taken && taken.id !== onPhone?.id) {
+          throw conflict('That email address already has an account.', 'email_taken')
+        }
+      }
 
       // Generated, shown once, and must be changed at first sign-in — the same
       // rule as the bootstrap admin. No account ever ships with a known password.
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-      const temporary = Array.from(randomBytes(16), (b) => alphabet[b % alphabet.length]).join('')
+      const temporary = phone
+        ? null
+        : Array.from(randomBytes(16), (b) => alphabet[b % alphabet.length]).join('')
+      const displayName = [staff.first_name, staff.last_name].filter(Boolean).join(' ')
 
-      const [user] = await tx<{ id: string }[]>`
-        insert into app_user (tenant_id, email, password_hash, display_name, must_change_password)
-        values (app_current_tenant(), ${body.email}, ${await hashPassword(temporary)},
-                ${[staff.first_name, staff.last_name].filter(Boolean).join(' ')}, true)
-        returning id
-      `
+      const [user] = onPhone
+        ? await tx<{ id: string }[]>`
+            update app_user set email = coalesce(email, ${email}) where id = ${onPhone.id} returning id
+          `
+        : await tx<{ id: string }[]>`
+            insert into app_user (tenant_id, phone, email, password_hash, display_name, must_change_password)
+            values (app_current_tenant(), ${phone}, ${email},
+                    ${temporary ? await hashPassword(temporary) : '!unset'}, ${displayName}, ${temporary !== null})
+            returning id
+          `
       await tx`
         insert into user_role (user_id, role_id, granted_by)
         select ${user!.id}, id, ${request.principal!.user.userId}
           from role where key = ${body.role}
       `
-      await tx`update staff set user_id = ${user!.id} where id = ${id}`
+      await tx`
+        update staff set user_id = ${user!.id}, phone = coalesce(phone, ${phone}) where id = ${id}
+      `
 
       const [school] = await tx<{ name: string }[]>`
         select name from tenant where id = app_current_tenant()
@@ -272,17 +323,20 @@ export async function staffRoutes(app: FastifyInstance) {
       // Welcome only — the temporary password is never emailed. It is shown
       // once on screen and handed over directly; an emailed credential sits in
       // a mailbox forever.
-      await sendMail(
-        accountCreatedMail({
-          to: body.email,
-          displayName: [staff.first_name, staff.last_name].filter(Boolean).join(' '),
-          schoolName: school?.name ?? 'your school',
-        }),
-        request.log,
-      )
+      if (email) {
+        await sendMail(
+          accountCreatedMail({
+            to: email,
+            displayName,
+            schoolName: school?.name ?? 'your school',
+            signIn: phone ? 'whatsapp' : 'password',
+          }),
+          request.log,
+        )
+      }
 
       reply.code(201)
-      return { userId: user!.id, email: body.email, temporaryPassword: temporary }
+      return { userId: user!.id, phone, email, temporaryPassword: temporary }
     })
   })
 

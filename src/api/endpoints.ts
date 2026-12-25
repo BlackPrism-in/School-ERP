@@ -27,6 +27,7 @@ export const auth = {
     api.post<LoginResponse>('/auth/otp/verify', { phone, code, ...(totp ? { totp } : {}) }),
 
   logout: () => api.post<{ ok: true }>('/auth/logout'),
+  logoutAll: () => api.post<{ ok: true }>('/auth/logout-all'),
 
   me: () => api.get<CurrentUser>('/auth/me'),
 
@@ -140,8 +141,8 @@ export const staff = {
   get: (id: string) => api.get<Record<string, unknown>>(`/staff/${id}`),
   create: (input: Record<string, unknown>) => api.post<{ id: string }>('/staff', input),
   update: (id: string, input: Record<string, unknown>) => api.patch<{ id: string }>(`/staff/${id}`, input),
-  createAccount: (id: string, input: { email: string; role: string }) =>
-    api.post<{ userId: string; email: string; temporaryPassword: string }>(`/staff/${id}/account`, input),
+  createAccount: (id: string, input: { phone: string; email?: string; role: string }) =>
+    api.post<{ userId: string; phone: string | null; email: string | null; temporaryPassword: string | null }>(`/staff/${id}/account`, input),
   assign: (id: string, input: { sectionId: string; subjectId: string }) =>
     api.post<{ id: string }>(`/staff/${id}/assignments`, input),
   unassign: (assignmentId: string) => api.delete<{ id: string }>(`/staff/assignments/${assignmentId}`),

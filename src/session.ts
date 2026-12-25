@@ -56,7 +56,9 @@ export const primaryRoleLabel = computed(() => {
  * A 401 is the expected answer for a signed-out visitor, not an error.
  */
 export async function refreshSession(): Promise<CurrentUser | null> {
-  loading.value = true
+  // `loading` stays false after the first answer. It swaps the whole app for
+  // the boot screen, and a later refresh must not unmount the current page:
+  // that is how the once-only recovery codes were lost after two-factor setup.
   try {
     user.value = await auth.me()
   } catch (error) {

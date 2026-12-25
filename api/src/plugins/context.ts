@@ -5,7 +5,7 @@ import type { Tx } from '../db/client.js'
 import { lookupSession, loadSessionUser, type SessionUser } from '../auth/session.js'
 import { clearSessionCookie, setSessionCookie } from '../auth/cookie.js'
 import { resolveAccessScope, type AccessScope } from '../rbac/scope.js'
-import type { Permission, RoleKey } from '../rbac/permissions.js'
+import { MFA_REQUIRED_ROLES, type Permission, type RoleKey } from '../rbac/permissions.js'
 import { env } from '../env.js'
 import { forbidden, unauthorized, AppError } from '../lib/errors.js'
 
@@ -154,12 +154,32 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
      * nothing except change it or sign out. This is what makes the
      * `must_change_password` default of true actually mean something.
      */
-    const allowedWhileLocked = ['/auth/change-password', '/auth/logout', '/auth/me']
-    if (resolved.user.mustChangePassword && !allowedWhileLocked.includes(request.url.split('?')[0]!)) {
+    const path = request.url.split('?')[0]!
+    const allowedWhileLocked = ['/auth/change-password', '/auth/logout', '/auth/logout-all', '/auth/me']
+    if (resolved.user.mustChangePassword && !allowedWhileLocked.includes(path)) {
       throw new AppError(
         403,
         'password_change_required',
         'You must set a new password before continuing.',
+      )
+    }
+
+    /**
+     * Super admin and admin can open every child's record, so a stolen
+     * phone or password alone must not be enough. Until two-factor is on
+     * they may only set it up, look at their own account, or sign out.
+     */
+    const allowedBeforeMfa = ['/auth/me', '/auth/logout', '/auth/logout-all', '/auth/mfa/begin', '/auth/mfa/confirm']
+    if (
+      env().MFA_ENFORCEMENT === 'on' &&
+      !resolved.user.mfaEnabled &&
+      resolved.roles.some((r) => MFA_REQUIRED_ROLES.includes(r)) &&
+      !allowedBeforeMfa.includes(path)
+    ) {
+      throw new AppError(
+        403,
+        'mfa_enrolment_required',
+        'Turn on two-step sign-in on the Security page before continuing.',
       )
     }
   })

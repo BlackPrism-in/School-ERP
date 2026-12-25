@@ -282,7 +282,6 @@ function fullName(s: { firstName: string; lastName: string | null }) {
   font-size: 0.76rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.6;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 13px 16px; border-bottom: 1px solid rgba(148, 163, 184, 0.13); }
@@ -290,8 +289,8 @@ function fullName(s: { firstName: string; lastName: string | null }) {
 .data-table tbody tr:hover { background: rgba(91, 77, 247, 0.035); }
 .row-link { font-weight: 600; text-decoration: none; color: inherit; }
 .row-link:hover { color: var(--brand, #5b4df7); text-decoration: underline; }
-.mono { font-variant-numeric: tabular-nums; opacity: 0.8; }
-.muted { opacity: 0.45; }
+.mono { font-variant-numeric: tabular-nums; }
+.muted { }
 
 .badge {
   display: inline-block;
@@ -302,7 +301,7 @@ function fullName(s: { firstName: string; lastName: string | null }) {
   text-transform: capitalize;
   background: rgba(148, 163, 184, 0.16);
 }
-.badge.active { background: rgba(22, 163, 74, 0.13); color: #15803d; }
+.badge.active { background: rgba(22, 163, 74, 0.13); color: #166534; }
 .badge.withdrawn { background: rgba(220, 38, 38, 0.11); color: #b91c1c; }
 .badge.transferred { background: rgba(234, 88, 12, 0.12); color: #c2410c; }
 .badge.alumni { background: rgba(91, 77, 247, 0.12); color: #4f46e5; }
@@ -333,7 +332,7 @@ function fullName(s: { firstName: string; lastName: string | null }) {
 }
 .empty-state svg { opacity: 0.4; }
 .empty-state h3 { margin: 6px 0 0; }
-.empty-state p { margin: 0; opacity: 0.68; }
+.empty-state p { margin: 0; opacity: 0.8; }
 
 .modal-backdrop {
   position: fixed;

@@ -43,6 +43,8 @@ const schema = z.object({
   COOKIE_DOMAIN: z.string().optional(),
 
   /** Failed logins before the account locks. */
+  /** Per-IP requests a minute, across the whole API. */
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   /** Per-IP login attempts allowed in LOGIN_RATE_WINDOW_MINUTES, before the throttle. */
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   LOGIN_RATE_WINDOW_MINUTES: z.coerce.number().int().positive().default(5),
@@ -77,6 +79,9 @@ const schema = z.object({
   WHATSAPP_API_VERSION: z.string().default('v27.0'),
   LOGIN_CODE_TTL_MINUTES: z.coerce.number().int().positive().default(5),
   LOGIN_CODE_MAX_PER_HOUR: z.coerce.number().int().positive().default(5),
+  // Super admin and admin must turn on two-factor before using anything else.
+  // Only the general test suite turns this off; its own tests turn it on.
+  MFA_ENFORCEMENT: z.enum(['on', 'off']).default('on'),
   MAIL_FROM: z.string().default('EduNova <no-reply@example.school>'),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -121,6 +126,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     // access sign in as anyone.
     if (parsed.data.WHATSAPP_DRIVER === 'console' || parsed.data.WHATSAPP_DRIVER === 'capture') {
       throw new Error('WHATSAPP_DRIVER must be "cloud" or "off" in production.')
+    }
+    if (parsed.data.MFA_ENFORCEMENT !== 'on') {
+      throw new Error('MFA_ENFORCEMENT must be "on" in production.')
     }
   }
   if (parsed.data.WHATSAPP_DRIVER === 'cloud') {

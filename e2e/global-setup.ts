@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
+import { ADMIN_TOTP_SECRET, RESET_TOKEN } from './helpers'
 
 const DB = process.env.E2E_DB ?? 'edunova_e2e'
 const ROOT = resolve(import.meta.dirname, '..')
@@ -53,7 +55,7 @@ export default async function globalSetup() {
   )
   const classId = psql(
     `insert into class_level (tenant_id, name, sort_order)
-     values ('${tenantId}', 'Grade 10', 10) returning id`,
+     values ('${tenantId}', 'Class 10', 10) returning id`,
   )
   const sectionId = psql(
     `insert into section (tenant_id, branch_id, class_level_id, session_id, name)
@@ -73,7 +75,15 @@ export default async function globalSetup() {
     return id
   }
 
-  makeUser('admin@e2e.school', 'Olivia Martin', 'admin')
+  // Two-factor is compulsory for admins, so the main one already has it.
+  const adminUser = makeUser('admin@e2e.school', 'Olivia Martin', 'admin')
+  psql(`update app_user set mfa_enabled = true, mfa_secret = '${ADMIN_TOTP_SECRET}' where id = '${adminUser}'`)
+  makeUser('newadmin@e2e.school', 'Nita Rai', 'admin')
+  const forgetful = makeUser('forgetful@e2e.school', 'Farah Khan', 'teacher')
+  psql(
+    `insert into password_reset_token (user_id, token_hash, expires_at)
+     values ('${forgetful}', '${createHash('sha256').update(RESET_TOKEN).digest('hex')}', now() + interval '1 hour')`,
+  )
   const teacherUser = makeUser('teacher@e2e.school', 'Maya Thomas', 'teacher')
 
   const staffId = psql(

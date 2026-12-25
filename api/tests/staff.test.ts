@@ -124,6 +124,48 @@ describe('accounts', () => {
     expect(res.json().error.code).toBe('account_exists')
   })
 
+  const account = (staffId: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/staff/${staffId}/account`, headers: { cookie: adminCookie }, payload })
+
+  it('creates a login from a mobile number alone, with no password to hand over', async () => {
+    const staffId = await newStaff('EMP-PHONE')
+    const res = await account(staffId, { phone: '98111 00001', role: 'teacher' })
+    expect(res.statusCode).toBe(201)
+    expect(res.json()).toMatchObject({ phone: '+919811100001', email: null, temporaryPassword: null })
+
+    const [user] = await db()<{ password_hash: string; must_change_password: boolean }[]>`
+      select password_hash, must_change_password from app_user where phone = '+919811100001'
+    `
+    expect(user).toEqual({ password_hash: '!unset', must_change_password: false })
+  })
+
+  it('refuses a bad number, no identifier, and a number that is someone else’s login', async () => {
+    const staffId = await newStaff('EMP-PHONE2')
+    expect((await account(staffId, { phone: '12345', role: 'teacher' })).statusCode).toBe(400)
+    expect((await account(staffId, { role: 'teacher' })).statusCode).toBe(400)
+
+    const taken = await account(staffId, { phone: '9811100001', role: 'teacher' })
+    expect(taken.statusCode).toBe(409)
+    expect(taken.json().error.code).toBe('phone_taken')
+
+    const adminId = await createUser({ tenantId: fixture.tenantId, email: 'owner@test.school', role: 'admin' })
+    await db()`update app_user set phone = '+919811100002' where id = ${adminId}`
+    expect((await account(staffId, { phone: '9811100002', role: 'teacher' })).json().error.code).toBe('phone_taken')
+  })
+
+  it('adds the staff role to the account of a teacher who is already a parent', async () => {
+    const parentId = await createUser({ tenantId: fixture.tenantId, email: 'mum@test.school', role: 'guardian' })
+    await db()`update app_user set phone = '+919811100003' where id = ${parentId}`
+    const staffId = await newStaff('EMP-MUM')
+    const res = await account(staffId, { phone: '9811100003', role: 'teacher' })
+    expect(res.statusCode).toBe(201)
+    expect(res.json().userId).toBe(parentId)
+    const roles = await db()<{ key: string }[]>`
+      select r.key from user_role ur join role r on r.id = ur.role_id where ur.user_id = ${parentId} order by r.key
+    `
+    expect(roles.map((r) => r.key)).toEqual(['guardian', 'teacher'])
+  })
+
   it('refuses giving staff a student or guardian role', async () => {
     const staffId = await newStaff('EMP-ROLE')
     const res = await app.inject({

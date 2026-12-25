@@ -35,18 +35,21 @@ Live at https://schooldemo.blackprism.in. Last updated 16 Dec 2026.
 
 - [ ] **WhatsApp Business on Meta:**
   - [ ] Verify BlackPrism in Meta Business Manager.
-  - [ ] Add a phone number to WhatsApp Business.
-  - [ ] Create the "edunova_login" authentication template: copy-code button, 5-minute expiry.
-  - [ ] Put `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` in Render, then set `WHATSAPP_DRIVER=cloud`.
-  - Until then, WhatsApp sign-in shows "not switched on yet" and moves to email + password.
-- [ ] Owner sets a password through "Forgot password" (email) and turns on two-factor on the Security page.
-- [ ] Make two-factor truly required for super admin and admin. Today it is a reminder banner only.
-- [ ] Add a "Sign out everywhere" button for people who sign in only by WhatsApp and so never change a password.
-- [ ] Staff form: make the mobile number the main field, with email optional.
-- [ ] Fix the student page saying "Not enrolled in the current session" while showing the class.
-- [ ] Use "Class" rather than "Grade" for Indian schools.
+  - [x] Add a phone number to WhatsApp Business.
+  - [ ] "edunova_login" authentication template approved by Meta (submitted, in review). Then set `WHATSAPP_TEMPLATE` to `edunova_login` in render.yaml. Until then codes go out on Meta's approved `login_code` template.
+  - [x] `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` in Render, `WHATSAPP_DRIVER=cloud` in render.yaml.
+- [ ] Owner turns on two-factor on the Security page and saves the recovery codes.
+- [ ] Owner sets a password through "Forgot password" (email), as the way in when WhatsApp is down.
+- [x] Two-factor is required for super admin and admin: the API refuses everything else until it is on.
+- [x] Recovery codes work with WhatsApp sign-in, and wrong authenticator codes are limited to five.
+- [x] "Sign out everywhere" button on the Security page.
+- [x] Staff form: mobile number is the main field and the login; email is optional.
+- [x] Student page no longer says "Not enrolled" while the class is still loading.
+- [x] "Class" rather than "Grade" for class names.
+- [x] The link in the password-reset email opens a working page.
+- [x] The strict sign-in limit no longer counts page loads, so a school's shared Wi-Fi does not sign people out.
+- [x] Missing files return 404 on the website.
 - [ ] Put the API and the database in the same region: Render is in Singapore, Supabase in Mumbai, and the dashboard takes about 2 s.
-- [ ] Narrow the website's catch-all rewrite so missing files return 404.
 - [ ] Delete the stale `api.schooldemo` DNS record and the old EduNova project in the other Vercel account.
 
 ## Phase 2: Pilot school

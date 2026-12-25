@@ -153,7 +153,7 @@ function exportCsv() {
 
 <style scoped>
 .toolbar { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
-.picker { display: grid; gap: 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; }
+.picker { display: grid; gap: 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; }
 .picker select, .picker input {
   padding: 10px 12px;
   border-radius: 10px;
@@ -175,7 +175,6 @@ function exportCsv() {
   font-size: 0.73rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.6;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.13); }
@@ -183,15 +182,15 @@ function exportCsv() {
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 th.num { text-align: right; }
 .roll { width: 60px; }
-.mono { font-variant-numeric: tabular-nums; opacity: 0.75; }
-.muted { opacity: 0.4; }
+.mono { font-variant-numeric: tabular-nums; }
+.muted { }
 
 .pct { font-weight: 700; }
 .pct.high { color: #15803d; }
 .pct.mid { color: #c2410c; }
 .pct.low { color: #b91c1c; }
 
-.footnote { margin-top: 14px; font-size: 0.8rem; line-height: 1.55; opacity: 0.6; max-width: 640px; }
+.footnote { margin-top: 14px; font-size: 0.8rem; line-height: 1.55; opacity: 0.8; max-width: 640px; }
 
 .page-actions .secondary {
   display: inline-flex;
@@ -217,5 +216,5 @@ th.num { text-align: right; }
 }
 .empty-state svg { opacity: 0.4; }
 .empty-state h3 { margin: 6px 0 0; }
-.empty-state p { margin: 0; opacity: 0.68; }
+.empty-state p { margin: 0; opacity: 0.8; }
 </style>

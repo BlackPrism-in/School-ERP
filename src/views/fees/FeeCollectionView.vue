@@ -281,9 +281,9 @@ function select(id: string) {
 }
 .result-list button:hover { border-color: var(--brand, #5b4df7); }
 .result-list strong { display: block; font-size: 0.9rem; }
-.result-list small { font-size: 0.78rem; opacity: 0.6; }
+.result-list small { font-size: 0.78rem; opacity: 0.8; }
 
-.back-link { border: none; background: none; padding: 0 0 14px; font: inherit; font-size: 0.86rem; opacity: 0.7; cursor: pointer; }
+.back-link { border: none; background: none; padding: 0 0 14px; font: inherit; font-size: 0.86rem; opacity: 0.8; cursor: pointer; }
 
 .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
 @media (max-width: 620px) { .totals { grid-template-columns: 1fr; } }
@@ -291,7 +291,7 @@ function select(id: string) {
   padding: 15px 18px; border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.22); background: var(--surface, #fff);
 }
-.totals small { display: block; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.55; margin-bottom: 5px; }
+.totals small { display: block; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 5px; }
 .totals strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .totals .paid { color: #15803d; }
 .totals .due { color: #b91c1c; }
@@ -322,7 +322,7 @@ function select(id: string) {
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .data-table th {
   padding: 9px 12px; text-align: left; font-size: 0.72rem;
-  text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6;
+  text-transform: uppercase; letter-spacing: 0.04em;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
@@ -331,10 +331,10 @@ function select(id: string) {
 th.num { text-align: right; }
 .mono { font-variant-numeric: tabular-nums; }
 .cap { text-transform: capitalize; }
-.muted { opacity: 0.45; }
-tr.reversed { opacity: 0.6; }
+.muted { }
+tr.reversed { opacity: 0.8; }
 tr.reversed .mono { text-decoration: line-through; }
-.reason { display: block; font-size: 0.74rem; opacity: 0.6; }
+.reason { display: block; font-size: 0.74rem; opacity: 0.8; }
 
 .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.73rem; font-weight: 600; text-transform: capitalize; background: rgba(148,163,184,0.16); }
 .badge.paid, .badge.completed { background: rgba(22, 163, 74, 0.13); color: #15803d; }
@@ -357,12 +357,12 @@ tr.reversed .mono { text-decoration: line-through; }
 }
 .empty-state svg { opacity: 0.4; }
 .empty-state h3 { margin: 6px 0 0; }
-.empty-state p { margin: 0; opacity: 0.68; }
+.empty-state p { margin: 0; opacity: 0.8; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,0.45); }
 .modal { width: min(480px, 100%); padding: 24px; border-radius: 18px; background: var(--surface, #fff); box-shadow: 0 30px 70px rgba(15,23,42,0.28); }
 .modal h2 { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; font-size: 1.08rem; color: #b91c1c; }
-.confirm-body { margin: 0 0 16px; font-size: 0.88rem; line-height: 1.55; opacity: 0.78; }
+.confirm-body { margin: 0 0 16px; font-size: 0.88rem; line-height: 1.55; opacity: 0.8; }
 .field-label { display: grid; gap: 6px; font-size: 0.84rem; font-weight: 600; }
 .field-label input { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.34); font: inherit; font-weight: 400; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }

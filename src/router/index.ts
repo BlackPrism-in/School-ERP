@@ -10,6 +10,8 @@ declare module 'vue-router' {
     permission?: Permission
     /** Reachable while a forced password change is pending. */
     allowDuringPasswordChange?: boolean
+    /** Reachable before a required two-factor setup is finished. */
+    allowBeforeMfa?: boolean
     title?: string
   }
 }
@@ -28,10 +30,17 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Sign in · EduNova' },
   },
   {
+    // Where the link in the password-reset email lands.
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('../views/ResetPasswordView.vue'),
+    meta: { allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Set a new password · EduNova' },
+  },
+  {
     path: '/change-password',
     name: 'change-password',
     component: () => import('../views/ChangePasswordView.vue'),
-    meta: { requiresAuth: true, allowDuringPasswordChange: true, title: 'Set a new password' },
+    meta: { requiresAuth: true, allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Set a new password' },
   },
   {
     path: '/app',
@@ -114,7 +123,7 @@ const routes: RouteRecordRaw[] = [
         path: 'security',
         name: 'security',
         component: () => import('../views/SecurityView.vue'),
-        meta: { title: 'Security · EduNova' },
+        meta: { allowBeforeMfa: true, title: 'Security · EduNova' },
       },
       {
         path: 'module/:key',
@@ -162,6 +171,12 @@ router.beforeEach(async (to) => {
   // enforces this too; this just avoids showing a screen that would 403.
   if (user?.mustChangePassword && !to.meta.allowDuringPasswordChange) {
     return { name: 'change-password' }
+  }
+
+  // Same idea for roles that must use two-factor: the API answers 403 to
+  // everything else until it is on.
+  if (user?.mfaEnrolmentRequired && !user.mustChangePassword && !to.meta.allowBeforeMfa) {
+    return { name: 'security' }
   }
 
   if (user && !user.mustChangePassword && to.name === 'change-password' && !to.query.voluntary) {

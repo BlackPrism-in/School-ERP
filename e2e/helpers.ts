@@ -1,13 +1,29 @@
 import { expect, type Page } from '@playwright/test'
+import { generateCode } from '../api/src/auth/totp.js'
 
 export const PASSWORD = 'E2eTestPassword99'
+// Like the password: known only because this database is rebuilt on every run.
+export const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP'
+export const RESET_TOKEN = 'e2e-reset-token'
 
-/** Signs in through the real form — this is the path a user takes. */
+export async function enterAdminCode(page: Page) {
+  await page.getByLabel('Authentication code').fill(generateCode(ADMIN_TOTP_SECRET))
+  await page.getByRole('button', { name: 'Verify' }).click()
+}
+
+/** WhatsApp is the default way in; tests use the email form behind it. */
+export async function openPasswordForm(page: Page) {
+  await page.getByRole('button', { name: 'Use email and password instead' }).click()
+}
+
+/** Signs in through the real form. */
 export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto('/login')
+  await openPasswordForm(page)
   await page.getByLabel('Email address').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: /^Sign in/ }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  if (email === 'admin@e2e.school') await enterAdminCode(page)
   await expect(page).toHaveURL(/\/app/)
 }
 

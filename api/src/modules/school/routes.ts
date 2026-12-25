@@ -10,7 +10,7 @@ import { conflict, notFound, badRequest } from '../../lib/errors.js'
  * populate filters everywhere. Writes require `settings.manage`.
  *
  * Deletes are refused whenever the row is in use. A school that deletes
- * "Grade 10" mid-year and takes its enrolments with it has lost data it cannot
+ * "Class 10" mid-year and takes its enrolments with it has lost data it cannot
  * reconstruct, so the FKs are `on delete restrict` and this layer turns that
  * into an explanation rather than a 500.
  */

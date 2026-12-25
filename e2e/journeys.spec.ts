@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { PASSWORD, dialog, nav, signIn, signOut, waitForLoaded } from './helpers'
+import { generateCode } from '../api/src/auth/totp.js'
+import { PASSWORD, RESET_TOKEN, dialog, enterAdminCode, nav, openPasswordForm, signIn, signOut, waitForLoaded } from './helpers'
 
 /**
  * The six journeys from PRODUCTION-PLAN.md §Phase 4, run against a real API
@@ -180,7 +181,7 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
 
     await page.getByRole('link', { name: examName }).click()
     await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: /Aarav Mehta ADM-/ })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Aarav Mehta' })).toBeVisible()
     // 88/100 for the top pupil.
     await expect(page.getByText('88%')).toBeVisible()
   })
@@ -240,26 +241,95 @@ test.describe('Session handling', () => {
     await page.goto('/app/students')
     await expect(page).toHaveURL(/\/login\?redirect=%2Fapp%2Fstudents|\/login\?redirect=\/app\/students/)
 
+    await openPasswordForm(page)
     await page.getByLabel('Email address').fill('admin@e2e.school')
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
-    await page.getByRole('button', { name: /^Sign in/ }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await enterAdminCode(page)
 
     await expect(page).toHaveURL(/\/app\/students/)
   })
 
   test('wrong credentials say nothing about whether the account exists', async ({ page }) => {
     await page.goto('/login')
+    await openPasswordForm(page)
     await page.getByLabel('Email address').fill('admin@e2e.school')
     await page.getByLabel('Password', { exact: true }).fill('WrongPassword123')
-    await page.getByRole('button', { name: /^Sign in/ }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     const knownUser = await page.getByText(/Incorrect email or password/).textContent()
 
     await page.getByLabel('Email address').fill('ghost@e2e.school')
     await page.getByLabel('Password', { exact: true }).fill('WrongPassword123')
-    await page.getByRole('button', { name: /^Sign in/ }).click()
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     const unknownUser = await page.getByText(/Incorrect email or password/).textContent()
 
     expect(unknownUser).toBe(knownUser)
+  })
+})
+
+test.describe('Account security', () => {
+  test('an admin must turn on two-factor before anything else opens', async ({ page }) => {
+    await signIn(page, 'newadmin@e2e.school')
+    await expect(page).toHaveURL(/\/app\/security$/)
+    await page.goto('/app/students')
+    await expect(page).toHaveURL(/\/app\/security$/)
+    await expect(page.getByText('Required for your role')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Set up two-factor authentication' }).click()
+    const secret = await page.locator('code.secret').textContent()
+    await page.getByPlaceholder('123456').fill(generateCode(secret!.trim()))
+    await page.getByRole('button', { name: 'Verify and turn on' }).click()
+    await expect(page.getByText('Two-factor authentication is now on')).toBeVisible()
+
+    await page.goto('/app/students')
+    await expect(page).toHaveURL(/\/app\/students$/)
+  })
+
+  test('signing out everywhere ends the session on another device', async ({ page, browser }) => {
+    const other = await browser.newPage()
+    await signIn(other, 'teacher@e2e.school')
+    await signIn(page, 'teacher@e2e.school')
+
+    await page.goto('/app/security')
+    await page.getByRole('button', { name: 'Sign out everywhere' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+
+    await other.reload()
+    await expect(other).toHaveURL(/\/login/)
+    await other.close()
+  })
+
+  test('the link in a password-reset email sets a new password', async ({ page }) => {
+    await page.goto(`/reset-password?token=${RESET_TOKEN}`)
+    await expect(page).toHaveURL(/\/reset-password$/)
+    await page.getByLabel('New password', { exact: true }).fill('Another-Str0ng-One')
+    await page.getByLabel('Confirm new password').fill('Another-Str0ng-One')
+    await page.getByRole('button', { name: 'Set password' }).click()
+    await expect(page.getByRole('heading', { name: 'Password set' })).toBeVisible()
+
+    await signIn(page, 'forgetful@e2e.school', 'Another-Str0ng-One')
+  })
+})
+
+test.describe('Staff', () => {
+  test('adding staff takes a mobile number, and that number becomes the login', async ({ page }) => {
+    await signIn(page, 'admin@e2e.school')
+    await page.goto('/app/staff')
+    await waitForLoaded(page)
+
+    await page.getByRole('button', { name: 'Add staff' }).click()
+    await dialog(page).getByLabel('Mobile number').fill('98222 00001')
+    await dialog(page).getByLabel('Employee number').fill('EMP-900')
+    await dialog(page).getByLabel('First name').fill('Rupa')
+    await dialog(page).getByRole('button', { name: 'Add staff' }).click()
+
+    const row = page.getByRole('row', { name: /Rupa/ })
+    await row.getByRole('button', { name: 'Create login' }).click()
+    await expect(dialog(page).getByLabel('Mobile number')).toHaveValue('98222 00001')
+    await dialog(page).getByRole('button', { name: 'Create login' }).click()
+    await expect(dialog(page)).toContainText('+919822200001')
+    await dialog(page).getByRole('button', { name: 'Done' }).click()
+    await expect(row).toContainText('Has login')
   })
 })
 

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { useMutation } from '@tanstack/vue-query'
-import { CheckCircle2, Copy, KeyRound, ShieldCheck, ShieldAlert } from 'lucide-vue-next'
+import { CheckCircle2, Copy, KeyRound, LogOut, ShieldCheck, ShieldAlert } from 'lucide-vue-next'
 import { auth } from '../api/endpoints'
 import { ApiError } from '../api/client'
-import { currentUser, refreshSession, primaryRoleLabel } from '../session'
+import { clearSession, currentUser, refreshSession, primaryRoleLabel } from '../session'
 
 const user = currentUser
+const router = useRouter()
 
 const secret = ref('')
 const otpauthUri = ref('')
@@ -42,6 +43,18 @@ const confirm = useMutation({
   },
 })
 
+const signOutError = ref('')
+const signOutAll = useMutation({
+  mutationFn: auth.logoutAll,
+  onSuccess: async () => {
+    clearSession()
+    await router.replace({ name: 'login' })
+  },
+  onError: (caught) => {
+    signOutError.value = caught instanceof ApiError ? caught.message : 'Could not sign out your devices.'
+  },
+})
+
 async function copyRecovery() {
   await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
   copied.value = true
@@ -60,7 +73,7 @@ async function copyRecovery() {
 
   <article class="panel">
     <div class="panel-head">
-      <div><h3>Password</h3><p>Changing your password signs you out on every device.</p></div>
+      <div><h3>Password</h3><p>Only needed if you sign in with email. If you have never set one, use “Forgot password” on the sign-in page.</p></div>
     </div>
     <RouterLink class="action-link" to="/change-password?voluntary=1">
       <KeyRound :size="16" /> Change password
@@ -70,8 +83,21 @@ async function copyRecovery() {
   <article class="panel">
     <div class="panel-head">
       <div>
+        <h3>Your devices</h3>
+        <p>You stay signed in until you sign out. Lost a phone or used a shared computer? Sign out everywhere, including here.</p>
+      </div>
+    </div>
+    <button class="action-link" :disabled="signOutAll.isPending.value" @click="signOutAll.mutate()">
+      <LogOut :size="16" /> {{ signOutAll.isPending.value ? 'Signing out…' : 'Sign out everywhere' }}
+    </button>
+    <p v-if="signOutError" class="login-error">{{ signOutError }}</p>
+  </article>
+
+  <article class="panel">
+    <div class="panel-head">
+      <div>
         <h3>Two-factor authentication</h3>
-        <p>A code from your phone, on top of your password.</p>
+        <p>A code from an authenticator app, on top of your WhatsApp code or password.</p>
       </div>
     </div>
 
@@ -126,8 +152,8 @@ async function copyRecovery() {
       <div v-if="user?.mfaEnrolmentRequired" class="status-row warn">
         <ShieldAlert :size="19" />
         <div>
-          <strong>Recommended for your role</strong>
-          <p>Your account can read every student record in the school.</p>
+          <strong>Required for your role</strong>
+          <p>Your account can open every student record in the school. Turn this on to continue.</p>
         </div>
       </div>
       <button class="primary" :disabled="begin.isPending.value" @click="begin.mutate()">
@@ -166,7 +192,7 @@ async function copyRecovery() {
 }
 .status-row > svg { flex: none; margin-top: 1px; }
 .status-row strong { display: block; margin-bottom: 3px; }
-.status-row p { margin: 0; font-size: 0.86rem; line-height: 1.5; opacity: 0.8; }
+.status-row p { margin: 0; font-size: 0.86rem; line-height: 1.5; }
 .status-row.on { background: rgba(22, 163, 74, 0.08); border: 1px solid rgba(22, 163, 74, 0.26); color: #15803d; }
 .status-row.warn { background: rgba(249, 115, 22, 0.09); border: 1px solid rgba(249, 115, 22, 0.26); color: #9a3412; }
 

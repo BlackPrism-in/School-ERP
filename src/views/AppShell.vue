@@ -36,10 +36,12 @@ const { data: summary } = useQuery({
   queryKey: ['dashboard', 'summary'],
   queryFn: dashboard.summary,
   staleTime: 60_000,
+  // The API refuses this until a required two-factor setup is done.
+  enabled: computed(() => !user.value?.mfaEnrolmentRequired),
 })
 
 const sessionName = computed(() => summary.value?.session?.name ?? '—')
-const schoolName = computed(() => summary.value?.school?.name ?? 'Loading…')
+const schoolName = computed(() => summary.value?.school?.name ?? (user.value?.mfaEnrolmentRequired ? 'EduNova' : 'Loading…'))
 const schoolInitials = computed(() =>
   (schoolName.value.match(/\b[A-Za-z]/g) ?? ['E']).slice(0, 2).join('').toUpperCase(),
 )

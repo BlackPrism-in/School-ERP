@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { signIn, waitForLoaded } from './helpers'
+import { enterAdminCode, openPasswordForm, signIn, waitForLoaded } from './helpers'
 
 /**
  * WCAG 2.1 AA, checked with axe on every screen a school will actually use.
@@ -66,12 +66,14 @@ test.describe('signed-in pages', () => {
 test.describe('keyboard operation', () => {
   test('the sign-in form can be completed without a mouse', async ({ page }) => {
     await page.goto('/login')
+    await openPasswordForm(page)
 
     await page.getByLabel('Email address').focus()
     await page.keyboard.type('admin@e2e.school')
     await page.keyboard.press('Tab')
     await page.keyboard.type('E2eTestPassword99')
     await page.keyboard.press('Enter')
+    await enterAdminCode(page)
 
     await expect(page).toHaveURL(/\/app/)
   })

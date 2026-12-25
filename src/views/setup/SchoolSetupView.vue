@@ -84,7 +84,7 @@ function formatDate(value: string) {
     <!-- Classes -->
     <article class="panel">
       <div class="panel-head">
-        <div><h3><GraduationCap :size="16" /> Classes</h3><p>Grade levels, in order.</p></div>
+        <div><h3><GraduationCap :size="16" /> Classes</h3><p>Lowest class first.</p></div>
       </div>
 
       <LoadingPanel v-if="classes.isPending.value" :rows="2" />
@@ -104,9 +104,9 @@ function formatDate(value: string) {
       </ul>
 
       <form class="add-row" @submit.prevent="addClass.mutate()">
-        <input v-model="newClass.name" placeholder="Grade 9" required maxlength="60" />
-        <input v-model="newClass.sortOrder" type="number" min="0" max="1000" placeholder="Order" class="narrow" />
-        <button class="primary" :disabled="!newClass.name.trim() || addClass.isPending.value"><Plus :size="15" /></button>
+        <input aria-label="Class name" v-model="newClass.name" placeholder="Class 9" required maxlength="60" />
+        <input aria-label="Class order" v-model="newClass.sortOrder" type="number" min="0" max="1000" placeholder="Order" class="narrow" />
+        <button aria-label="Add class" class="primary" :disabled="!newClass.name.trim() || addClass.isPending.value"><Plus :size="15" /></button>
       </form>
     </article>
 
@@ -131,13 +131,13 @@ function formatDate(value: string) {
       </ul>
 
       <form class="add-row" @submit.prevent="addSection.mutate()">
-        <select v-model="newSection.classId" required>
+        <select aria-label="Class for the new section" v-model="newSection.classId" required>
           <option value="" disabled>Class…</option>
           <option v-for="c in classes.data.value?.data ?? []" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
-        <input v-model="newSection.name" placeholder="A" required maxlength="30" class="narrow" />
-        <input v-model="newSection.capacity" type="number" min="1" placeholder="Cap" class="narrow" />
-        <button class="primary" :disabled="!newSection.classId || !newSection.name.trim() || addSection.isPending.value">
+        <input aria-label="Section name" v-model="newSection.name" placeholder="A" required maxlength="30" class="narrow" />
+        <input aria-label="Section capacity" v-model="newSection.capacity" type="number" min="1" placeholder="Cap" class="narrow" />
+        <button aria-label="Add section" class="primary" :disabled="!newSection.classId || !newSection.name.trim() || addSection.isPending.value">
           <Plus :size="15" />
         </button>
       </form>
@@ -158,8 +158,8 @@ function formatDate(value: string) {
       </ul>
 
       <form class="add-row" @submit.prevent="addSubject.mutate()">
-        <input v-model="newSubject.name" placeholder="Mathematics" required maxlength="80" />
-        <button class="primary" :disabled="!newSubject.name.trim() || addSubject.isPending.value"><Plus :size="15" /></button>
+        <input aria-label="Subject name" v-model="newSubject.name" placeholder="Mathematics" required maxlength="80" />
+        <button aria-label="Add subject" class="primary" :disabled="!newSubject.name.trim() || addSubject.isPending.value"><Plus :size="15" /></button>
       </form>
     </article>
 
@@ -181,9 +181,9 @@ function formatDate(value: string) {
       </ul>
 
       <form class="add-row" @submit.prevent="addHoliday.mutate()">
-        <input v-model="newHoliday.date" type="date" required />
-        <input v-model="newHoliday.name" placeholder="Founders Day" required maxlength="120" />
-        <button class="primary" :disabled="!newHoliday.date || !newHoliday.name.trim() || addHoliday.isPending.value">
+        <input aria-label="Holiday date" v-model="newHoliday.date" type="date" required />
+        <input aria-label="Holiday name" v-model="newHoliday.name" placeholder="Founders Day" required maxlength="120" />
+        <button aria-label="Add holiday" class="primary" :disabled="!newHoliday.date || !newHoliday.name.trim() || addHoliday.isPending.value">
           <Plus :size="15" />
         </button>
       </form>
@@ -208,10 +208,10 @@ function formatDate(value: string) {
 .setup-list li:first-child { border-top: none; }
 .setup-list li > span { flex: 1; min-width: 0; }
 .setup-list strong { display: block; font-size: 0.88rem; }
-.setup-list small { font-size: 0.76rem; opacity: 0.55; }
+.setup-list small { font-size: 0.76rem; opacity: 0.8; }
 /* Only the subject kind needs capitalising; it leaked onto counts like "0 sections". */
 .setup-list .kind { text-transform: capitalize; }
-.empty-row { font-size: 0.85rem; opacity: 0.5; padding: 14px 2px; }
+.empty-row { font-size: 0.85rem; opacity: 0.8; padding: 14px 2px; }
 
 .icon-danger {
   flex: none;

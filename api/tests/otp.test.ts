@@ -148,6 +148,34 @@ describe('WhatsApp sign-in', () => {
     await db()`update app_user set mfa_enabled = false, mfa_secret = null where phone = ${TEACHER_PHONE}`
   })
 
+  it('accepts a recovery code once, and caps wrong second factors', async () => {
+    await db()`
+      update app_user set mfa_enabled = true, mfa_secret = 'JBSWY3DPEHPK3PXP', mfa_recovery_codes = ${['AAAAA-BBBBB', 'CCCCC-DDDDD']}
+       where phone = ${TEACHER_PHONE}
+    `
+    const verify = (code: string, totp: string) =>
+      app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone: TEACHER_PHONE, code, totp } })
+
+    await requestCode(TEACHER_PHONE)
+    expect((await verify(lastCodeFor(TEACHER_PHONE), 'aaaaa-bbbbb')).statusCode).toBe(200)
+    const [user] = await db()<{ mfa_recovery_codes: string[] }[]>`
+      select mfa_recovery_codes from app_user where phone = ${TEACHER_PHONE}
+    `
+    expect(user!.mfa_recovery_codes).toEqual(['CCCCC-DDDDD'])
+
+    await db()`delete from login_code`
+    await requestCode(TEACHER_PHONE)
+    const code = lastCodeFor(TEACHER_PHONE)
+    for (let i = 0; i < 5; i++) {
+      // The spent recovery code is as wrong as any other guess.
+      expect((await verify(code, 'AAAAA-BBBBB')).json().error.code).toBe('mfa_required')
+    }
+    expect((await verify(code, 'CCCCC-DDDDD')).json().error.code).toBe('invalid_code')
+    await db()`
+      update app_user set mfa_enabled = false, mfa_secret = null, mfa_recovery_codes = null where phone = ${TEACHER_PHONE}
+    `
+  })
+
   it('voids an unused temporary password and skips the forced password change', async () => {
     await db()`update app_user set must_change_password = true where phone = ${TEACHER_PHONE}`
     await requestCode(TEACHER_PHONE)

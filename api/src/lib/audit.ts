@@ -15,6 +15,7 @@ export type AuditEvent = {
     | 'login_failed'
     | 'login_code_sent'
     | 'logout'
+    | 'logout_all'
     | 'password_changed'
     | 'password_reset_requested'
     | 'password_reset_completed'

@@ -203,8 +203,8 @@ export async function otpRoutes(app: FastifyInstance) {
       await tx`select set_config('app.user_id', ${userId}, true)`
 
       const [user] = await tx<
-        { status: string; display_name: string; mfa_enabled: boolean; mfa_secret: string | null; locked_until: Date | null }[]
-      >`select status, display_name, mfa_enabled, mfa_secret, locked_until from app_user where id = ${userId}`
+        { status: string; display_name: string; mfa_enabled: boolean; mfa_secret: string | null; mfa_recovery_codes: string[] | null; locked_until: Date | null }[]
+      >`select status, display_name, mfa_enabled, mfa_secret, mfa_recovery_codes, locked_until from app_user where id = ${userId}`
       if (!user || user.status !== 'active' || (user.locked_until && user.locked_until.getTime() > Date.now())) {
         return { ok: false as const }
       }
@@ -212,9 +212,25 @@ export async function otpRoutes(app: FastifyInstance) {
       if (user.mfa_enabled) {
         // Keep the code alive for the second step: the person still holds it.
         if (!totp) return { ok: false as const, mfaRequired: true }
-        if (!user.mfa_secret || !verifyCode(user.mfa_secret, totp)) {
+        const secretOk = user.mfa_secret ? verifyCode(user.mfa_secret, totp) : false
+        const recovery = user.mfa_recovery_codes ?? []
+        const recoveryIndex = recovery.indexOf(totp.toUpperCase())
+        if (!secretOk && recoveryIndex === -1) {
+          // Wrong second factors spend the same five tries as wrong codes, or
+          // whoever holds the phone could guess at the authenticator freely.
+          const attempts = row.attempts + 1
+          await tx`
+            update login_code set attempts = ${attempts},
+                   consumed_at = ${attempts >= MAX_ATTEMPTS ? new Date() : null}
+             where id = ${row.id}
+          `
           await writeAudit(tx, { action: 'mfa_failed', entityType: 'app_user', entityId: userId, actorUserId: userId, ip, userAgent, requestId: request.id })
           return { ok: false as const, mfaRequired: true }
+        }
+        if (!secretOk) {
+          // Recovery codes are single use.
+          const remaining = recovery.filter((_, i) => i !== recoveryIndex)
+          await tx`update app_user set mfa_recovery_codes = ${remaining} where id = ${userId}`
         }
       }
 

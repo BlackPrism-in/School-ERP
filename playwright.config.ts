@@ -49,6 +49,7 @@ export default defineConfig({
         APP_URL: `http://localhost:${WEB_PORT}`,
         CORS_ORIGIN: `http://localhost:${WEB_PORT}`,
         LOGIN_RATE_LIMIT_MAX: '1000',
+        RATE_LIMIT_MAX: '10000',
       },
     },
     {

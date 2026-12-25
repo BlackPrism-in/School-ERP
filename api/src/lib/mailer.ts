@@ -122,14 +122,22 @@ export function passwordResetMail(input: { to: string; token: string; expiresMin
   }
 }
 
-export function accountCreatedMail(input: { to: string; displayName: string; schoolName: string }): Mail {
+export function accountCreatedMail(input: {
+  to: string
+  displayName: string
+  schoolName: string
+  signIn: 'whatsapp' | 'password'
+}): Mail {
   const url = `${env().APP_URL}/login`
+  const how =
+    input.signIn === 'whatsapp'
+      ? 'Sign in with your mobile number. We will send a 6-digit code on WhatsApp, so there is no password to remember.'
+      : 'Your temporary password has been given to you separately. You will be asked to change it the first time you sign in.'
   const text =
     `Hello ${input.displayName},\n\n` +
     `An EduNova account has been created for you at ${input.schoolName}.\n\n` +
     `Sign in at: ${url}\n\n` +
-    `Your temporary password has been given to you separately. You will be asked to ` +
-    `change it the first time you sign in.`
+    how
 
   return {
     to: input.to,
@@ -142,7 +150,7 @@ export function accountCreatedMail(input: { to: string; displayName: string; sch
       `Your account is ready`,
       `<p>Hello ${input.displayName},</p>
        <p>An EduNova account has been created for you at <strong>${input.schoolName}</strong>.</p>
-       <p>Your temporary password has been given to you separately. You will be asked to change it the first time you sign in.</p>`,
+       <p>${how}</p>`,
       { label: 'Sign in', url },
     ),
   }

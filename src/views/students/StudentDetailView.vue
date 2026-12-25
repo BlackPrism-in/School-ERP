@@ -188,12 +188,18 @@ function formatDate(value: string | null | undefined) {
             <h3><GraduationCap :size="16" /> Enrolment</h3>
             <p>Which class this student sits in for the current session.</p>
           </div>
-          <button v-if="can('enrolment.manage')" class="text-action" @click="openEnrol">
+          <button v-if="can('enrolment.manage') && enrolments.isSuccess.value" class="text-action" @click="openEnrol">
             {{ currentEnrolment ? 'Change class' : 'Enrol' }}
           </button>
         </div>
 
-        <template v-if="currentEnrolment">
+        <!-- Only say "not enrolled" once the server has actually said so. -->
+        <p v-if="enrolments.isPending.value" class="address"><span class="muted">Loading class…</span></p>
+        <p v-else-if="enrolments.isError.value" class="address">
+          <span class="muted">Could not load the class.</span>
+          <button class="text-action" @click="enrolments.refetch()">Try again</button>
+        </p>
+        <template v-else-if="currentEnrolment">
           <dl class="detail-grid">
             <div><dt>Class</dt><dd>{{ currentEnrolment.className }} · {{ currentEnrolment.sectionName }}</dd></div>
             <div><dt>Roll number</dt><dd>{{ currentEnrolment.rollNo || '—' }}</dd></div>
@@ -351,7 +357,7 @@ function formatDate(value: string | null | undefined) {
   font-weight: 600;
   cursor: pointer;
 }
-.history { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(148,163,184,0.16); font-size: 0.84rem; opacity: 0.65; }
+.history { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(148,163,184,0.16); font-size: 0.84rem; opacity: 0.8; }
 .history li { padding: 3px 0; }
 .enrol-grid { grid-template-columns: 1fr 140px; }
 @media (max-width: 560px) { .enrol-grid { grid-template-columns: 1fr; } }
@@ -364,7 +370,7 @@ function formatDate(value: string | null | undefined) {
   font-size: 0.86rem;
   text-decoration: none;
   color: inherit;
-  opacity: 0.7;
+  opacity: 0.8;
 }
 .back-link:hover { opacity: 1; }
 
@@ -378,16 +384,16 @@ function formatDate(value: string | null | undefined) {
   text-transform: capitalize;
   background: rgba(148, 163, 184, 0.16);
 }
-.badge.active { background: rgba(22, 163, 74, 0.13); color: #15803d; }
+.badge.active { background: rgba(22, 163, 74, 0.13); color: #166534; }
 .badge.withdrawn { background: rgba(220, 38, 38, 0.11); color: #b91c1c; }
 
 .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0; }
 @media (max-width: 720px) { .detail-grid { grid-template-columns: repeat(2, 1fr); } }
-.detail-grid dt { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.55; margin-bottom: 4px; }
+.detail-grid dt { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 4px; }
 .detail-grid dd { margin: 0; font-weight: 600; }
 .cap { text-transform: capitalize; }
 .address { margin: 0; line-height: 1.6; }
-.muted { opacity: 0.45; }
+.muted { }
 
 .panel.sensitive { border-color: rgba(234, 88, 12, 0.3); }
 .panel.sensitive h3 { display: flex; align-items: center; gap: 7px; }
@@ -409,7 +415,7 @@ function formatDate(value: string | null | undefined) {
 }
 .form-grid .invalid { border-color: #dc2626; }
 .field-error { font-weight: 400; font-size: 0.78rem; color: #dc2626; }
-.hint { font-weight: 400; font-size: 0.78rem; opacity: 0.6; }
+.hint { font-weight: 400; font-size: 0.78rem; opacity: 0.8; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .modal-actions button, .page-actions button {
@@ -445,5 +451,5 @@ button:disabled { opacity: 0.6; cursor: default; }
   box-shadow: 0 30px 70px rgba(15, 23, 42, 0.28);
 }
 .modal h2 { margin: 0 0 10px; font-size: 1.1rem; }
-.confirm-body { margin: 0; font-size: 0.89rem; line-height: 1.55; opacity: 0.75; }
+.confirm-body { margin: 0; font-size: 0.89rem; line-height: 1.55; opacity: 0.8; }
 </style>

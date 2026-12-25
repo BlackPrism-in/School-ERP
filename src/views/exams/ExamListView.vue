@@ -149,7 +149,7 @@ const advanceError = computed(() =>
 .exam-list a { text-decoration: none; color: inherit; }
 .exam-list h3 { margin: 0 0 3px; font-size: 1rem; }
 .exam-list a:hover h3 { color: var(--brand, #5b4df7); text-decoration: underline; }
-.exam-list small { font-size: 0.8rem; opacity: 0.6; }
+.exam-list small { font-size: 0.8rem; opacity: 0.8; }
 
 .status-pill {
   flex: none; padding: 4px 11px; border-radius: 999px;
@@ -175,7 +175,7 @@ const advanceError = computed(() =>
 }
 .empty-state svg { opacity: 0.4; }
 .empty-state h3 { margin: 6px 0 0; }
-.empty-state p { margin: 0; opacity: 0.68; }
+.empty-state p { margin: 0; opacity: 0.8; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(15,23,42,0.45); }
 .modal { width: min(520px, 100%); padding: 24px; border-radius: 18px; background: var(--surface, #fff); box-shadow: 0 30px 70px rgba(15,23,42,0.28); }

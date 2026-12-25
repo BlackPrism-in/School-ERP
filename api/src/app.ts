@@ -47,7 +47,7 @@ export async function buildApp(): Promise<FastifyInstance> {
    * stuffing is the attack that matters against a school portal.
    */
   await app.register(rateLimit, {
-    max: 300,
+    max: env().RATE_LIMIT_MAX,
     timeWindow: '1 minute',
     // Tests would otherwise trip the limiter and fail intermittently.
     global: env().NODE_ENV !== 'test',
@@ -111,6 +111,11 @@ export async function buildApp(): Promise<FastifyInstance> {
         timeWindow: `${env().LOGIN_RATE_WINDOW_MINUTES} minutes`,
         keyGenerator: (request) => `${request.ip}:login`,
         enableDraftSpec: true,
+        // These guess at nothing, and /auth/me runs on every page load. A whole
+        // school shares one address, so counting them here signed people out.
+        // The global ceiling above still applies.
+        allowList: (request) =>
+          ['/auth/me', '/auth/logout', '/auth/logout-all'].includes(request.url.split('?')[0]!),
       })
       await scoped.register(authRoutes)
       await scoped.register(otpRoutes)

@@ -233,6 +233,28 @@ export async function authRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
+  /**
+   * Ends every session of this user: lost phone, shared computer. The only
+   * way to do that for someone who signs in by WhatsApp and so never changes
+   * a password.
+   */
+  app.post('/auth/logout-all', async (request, reply) => {
+    const principal = request.requirePrincipal()
+    await request.tx(async (tx) => {
+      await invalidateAllUserSessions(tx, principal.user.userId)
+      await writeAudit(tx, {
+        action: 'logout_all',
+        entityType: 'app_user',
+        entityId: principal.user.userId,
+        actorUserId: principal.user.userId,
+        ip: request.ip,
+        requestId: request.id,
+      })
+    })
+    clearSessionCookie(reply)
+    return { ok: true }
+  })
+
   app.get('/auth/me', async (request) => {
     const p = request.requirePrincipal()
     return {

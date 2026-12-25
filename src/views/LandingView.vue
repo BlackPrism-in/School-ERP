@@ -146,7 +146,7 @@ const promises = [
             <ul>
               <li v-for="p in a.points" :key="p.text" :class="{ soon: !p.live }">
                 <Check v-if="p.live" :size="16" class="tick" aria-label="Available now" />
-                <span v-else class="soon-dot" aria-label="Coming in April" />
+                <span v-else class="soon-dot" role="img" aria-label="Coming in April" />
                 {{ p.text }}
               </li>
             </ul>

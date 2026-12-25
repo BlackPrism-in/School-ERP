@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import {
-  ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, Plus, ShieldAlert, UserCog, Users,
+  ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, Plus, UserCog, Users,
 } from 'lucide-vue-next'
 import { dashboard, notices } from '../api/endpoints'
 import { can, currentUser, primaryRoleLabel } from '../session'
@@ -90,15 +90,6 @@ function ago(iso: string) {
       <RouterLink v-if="can('student.write')" class="dash-btn" to="/app/students?new=1">
         <Plus :size="17" /> Add student
       </RouterLink>
-    </div>
-
-    <div v-if="user?.mfaEnrolmentRequired" class="callout">
-      <ShieldAlert :size="20" />
-      <div>
-        <strong>Turn on two-step sign-in</strong>
-        <p>Your account can open every student record. A password alone shouldn’t be enough.</p>
-      </div>
-      <RouterLink to="/app/security">Set it up <ArrowRight :size="15" /></RouterLink>
     </div>
 
     <LoadingPanel v-if="isPending" label="Loading today…" />
@@ -214,18 +205,6 @@ function ago(iso: string) {
 .dash-btn--ghost { background: transparent; color: var(--indigo); border-color: #c9cfee; }
 .dash-btn--ghost:hover { background: var(--indigo-50); }
 
-.callout {
-  display: flex; gap: 14px; align-items: center; padding: 16px 18px; border-radius: 18px;
-  background: var(--saffron-50); color: var(--saffron-ink);
-}
-.callout > svg { flex: none; }
-.callout strong { display: block; margin-bottom: 2px; color: var(--ink); }
-.callout p { margin: 0; font-size: 0.9rem; color: #5b4630; }
-.callout a {
-  margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px;
-  padding: 9px 16px; border-radius: 999px; font-weight: 600; text-decoration: none;
-  background: var(--saffron); color: var(--ink);
-}
 
 /* ------------------------------------------------------------- today tiles */
 .today { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; }

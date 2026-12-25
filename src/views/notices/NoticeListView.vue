@@ -282,8 +282,8 @@ function formatWhen(value: string) {
 .notice-main { flex: 1; min-width: 0; }
 .notice-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .notice-list h3 { margin: 0 0 5px; font-size: 1rem; }
-.notice-list p { margin: 0 0 7px; font-size: 0.88rem; line-height: 1.55; opacity: 0.75; }
-.notice-list small { font-size: 0.78rem; opacity: 0.55; }
+.notice-list p { margin: 0 0 7px; font-size: 0.88rem; line-height: 1.55; opacity: 0.8; }
+.notice-list small { font-size: 0.78rem; opacity: 0.8; }
 
 .pill {
   padding: 2px 9px;
@@ -296,7 +296,7 @@ function formatWhen(value: string) {
 }
 .pill.high { background: rgba(234, 88, 12, 0.14); color: #c2410c; }
 .pill.urgent { background: rgba(220, 38, 38, 0.13); color: #b91c1c; }
-.pill.low { opacity: 0.6; }
+.pill.low { opacity: 0.8; }
 .pill.status { background: rgba(99, 102, 241, 0.12); color: #4338ca; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand, #5b4df7); }
 
@@ -326,7 +326,7 @@ function formatWhen(value: string) {
 }
 .empty-state svg { opacity: 0.4; }
 .empty-state h3 { margin: 6px 0 0; }
-.empty-state p { margin: 0; opacity: 0.68; }
+.empty-state p { margin: 0; opacity: 0.8; }
 
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 90;
@@ -356,7 +356,7 @@ function formatWhen(value: string) {
 .two-up { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 560px) { .two-up { grid-template-columns: 1fr; } }
 .publish-check { align-items: flex-start; margin: 4px 0 0; }
-.publish-check small { display: block; width: 100%; margin-top: 3px; font-weight: 400; opacity: 0.6; }
+.publish-check small { display: block; width: 100%; margin-top: 3px; font-weight: 400; opacity: 0.8; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .modal-actions button { padding: 10px 18px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; }

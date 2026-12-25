@@ -310,7 +310,7 @@ const results = useQuery({
 </template>
 
 <style scoped>
-.back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; font-size: 0.86rem; text-decoration: none; color: inherit; opacity: 0.7; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; font-size: 0.86rem; text-decoration: none; color: inherit; opacity: 0.8; }
 .status-pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; background: rgba(148,163,184,0.16); }
 .status-pill.mark_entry { background: rgba(59,130,246,0.13); color: #1d4ed8; }
 .status-pill.published { background: rgba(22,163,74,0.13); color: #15803d; }
@@ -319,14 +319,14 @@ const results = useQuery({
 .panel-head select { padding: 8px 11px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.3); background: var(--surface,#fff); font: inherit; font-size: 0.85rem; }
 
 .data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.data-table th { padding: 9px 12px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.6; border-bottom: 1px solid rgba(148,163,184,0.22); }
+.data-table th { padding: 9px 12px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid rgba(148,163,184,0.22); }
 .data-table td { padding: 8px 12px; border-bottom: 1px solid rgba(148,163,184,0.12); }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 th.num { text-align: right; }
-.mono { font-variant-numeric: tabular-nums; opacity: 0.75; }
+.mono { font-variant-numeric: tabular-nums; }
 .total { font-weight: 700; }
-.muted { opacity: 0.5; }
+.muted { }
 
 .data-table input[type='number'] {
   width: 72px; padding: 6px 8px; text-align: right;
