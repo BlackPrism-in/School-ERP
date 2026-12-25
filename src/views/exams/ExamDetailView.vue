@@ -230,7 +230,8 @@ const results = useQuery({
 
       <template v-else-if="sheetData">
         <p v-if="!sheetData.canEnter" class="notice-inline">
-          Marks can only be entered while the exam is open for mark entry (it is “{{ sheetData.examStatus.replace('_', ' ') }}”).
+          <template v-if="sheetData.examStatus === 'mark_entry'">You can view these marks. Only the {{ sheetData.subjectName }} teacher of this class can change them.</template>
+          <template v-else>Marks can only be entered while the exam is open for mark entry (it is “{{ sheetData.examStatus.replace('_', ' ') }}”).</template>
         </p>
 
         <table class="data-table">

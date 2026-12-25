@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { assertSectionInScope } from '../../rbac/scope.js'
+import { assertSectionInScope, assertTeachesSubject, teachesSubject } from '../../rbac/scope.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
 
@@ -213,6 +213,7 @@ export async function examRoutes(app: FastifyInstance) {
       const [paper] = await tx<
         {
           exam_id: string
+          subject_id: string
           status: string
           subject_name: string
           exam_name: string
@@ -223,7 +224,7 @@ export async function examRoutes(app: FastifyInstance) {
           pass_marks: string
         }[]
       >`
-        select es.exam_id, e.status, sub.name as subject_name, e.name as exam_name,
+        select es.exam_id, es.subject_id, e.status, sub.name as subject_name, e.name as exam_name,
                es.theory_max, es.practical_max, es.objective_max, es.total_max, es.pass_marks
           from exam_subject es
           join exam e on e.id = es.exam_id
@@ -257,7 +258,10 @@ export async function examRoutes(app: FastifyInstance) {
           total: Number(paper.total_max),
           pass: Number(paper.pass_marks),
         },
-        canEnter: paper.status === 'mark_entry' && principal.permissions.has('exam.mark'),
+        canEnter:
+          paper.status === 'mark_entry' &&
+          principal.permissions.has('exam.mark') &&
+          (await teachesSubject(tx, principal, query.sectionId, paper.subject_id)),
         students,
       }
     })
@@ -287,12 +291,13 @@ export async function examRoutes(app: FastifyInstance) {
     assertSectionInScope(principal.scope, body.sectionId)
 
     return request.tx(async (tx) => {
-      const [paper] = await tx<{ exam_id: string; status: string; exam_id_status: string }[]>`
-        select es.exam_id, e.status from exam_subject es
+      const [paper] = await tx<{ subject_id: string; status: string }[]>`
+        select es.subject_id, e.status from exam_subject es
           join exam e on e.id = es.exam_id
          where es.id = ${examSubjectId}
       `
       if (!paper) throw notFound('No such exam paper.')
+      await assertTeachesSubject(tx, principal, body.sectionId, paper.subject_id)
       if (paper.status !== 'mark_entry') {
         throw conflict(
           `Marks can only be entered while the exam is open for mark entry (it is “${paper.status}”).`,
@@ -349,11 +354,18 @@ export async function examRoutes(app: FastifyInstance) {
     })
   })
 
+  /** A family sees its own child, a teacher their classes, the office everyone. */
   app.get('/exams/:id/results', async (request) => {
-    request.require('exam.read')
+    const { scope } = request.require('exam.read')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
 
     return request.tx(async (tx) => {
+      const visible =
+        scope.kind === 'all'
+          ? tx`true`
+          : scope.kind === 'sections'
+            ? tx`e.section_id = any(${scope.sectionIds}::uuid[])`
+            : tx`e.id = any(${scope.enrolmentIds}::uuid[])`
       const rows = await tx<Record<string, unknown>[]>`
         select r.enrolment_id as "enrolmentId",
                trim(st.first_name || ' ' || coalesce(st.last_name, '')) as name,
@@ -363,7 +375,7 @@ export async function examRoutes(app: FastifyInstance) {
           from exam_result r
           join enrolment e on e.id = r.enrolment_id
           join student st on st.id = e.student_id
-         where r.exam_id = ${id}
+         where r.exam_id = ${id} and ${visible}
          order by r.rank_in_class nulls last
       `
       return { data: rows }

@@ -161,6 +161,8 @@ export type NoticeAudience = {
 }
 
 export type NoticeSummary = {
+  /** Their own notice, or the office's to manage. */
+  canEdit: boolean
   id: string
   title: string
   category: string | null

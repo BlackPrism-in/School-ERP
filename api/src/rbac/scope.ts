@@ -90,6 +90,42 @@ export function assertSectionInScope(scope: AccessScope, sectionId: string): voi
 }
 
 /**
+ * Throws unless this person may enter marks for one subject in one class.
+ * Teaching a class is not enough: the Maths teacher must not be able to change
+ * Science marks, and neither may the class teacher.
+ */
+export async function assertTeachesSubject(
+  tx: Tx,
+  principal: { scope: AccessScope; user: { userId: string } },
+  sectionId: string,
+  subjectId: string,
+): Promise<void> {
+  if (!(await teachesSubject(tx, principal, sectionId, subjectId))) {
+    throw forbidden('You can only enter marks for the subjects you teach in that class.')
+  }
+}
+
+export async function teachesSubject(
+  tx: Tx,
+  principal: { scope: AccessScope; user: { userId: string } },
+  sectionId: string,
+  subjectId: string,
+): Promise<boolean> {
+  if (principal.scope.kind === 'all') return true
+  const rows = await tx`
+    select 1
+      from teaching_assignment ta
+      join staff st on st.id = ta.staff_id
+      join academic_session s on s.id = ta.session_id and s.is_current
+     where st.user_id = ${principal.user.userId}
+       and ta.section_id = ${sectionId}
+       and ta.subject_id = ${subjectId}
+     limit 1
+  `
+  return rows.length > 0
+}
+
+/**
  * Throws unless the scope permits this student. Call it on every single-record
  * read and write — a permission check alone does not stop a teacher from
  * typing another section's student id into the URL.

@@ -4,12 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { Megaphone, Plus, Send, X, Archive } from 'lucide-vue-next'
 import { notices, school, type NoticeAudience } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
-import { can } from '../../session'
+import { can, hasRole } from '../../session'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
 const queryClient = useQueryClient()
 const canWrite = computed(() => can('notice.write'))
+/** Teachers write to their own classes only; the API enforces the same. */
+const officeWide = computed(() => hasRole('superadmin', 'admin'))
 
 const statusFilter = ref('')
 const unreadOnly = ref(false)
@@ -51,12 +53,19 @@ const form = ref({
   publishNow: true,
 })
 
+const startKind = () => (officeWide.value ? 'everyone' : 'section') as 'everyone' | 'section'
+
 function reset() {
   form.value = {
-    title: '', body: '', priority: 'normal', audienceKind: 'everyone',
+    title: '', body: '', priority: 'normal', audienceKind: startKind(),
     roleKey: 'teacher', classLevelId: '', sectionId: '', publishNow: true,
   }
   formError.value = ''
+}
+
+function openForm() {
+  reset()
+  showForm.value = true
 }
 
 function buildAudience(): NoticeAudience {
@@ -119,7 +128,7 @@ function formatWhen(value: string) {
       <p v-if="data">{{ data.total }} notice{{ data.total === 1 ? '' : 's' }}</p>
     </div>
     <div v-if="canWrite" class="page-actions">
-      <button class="primary" @click="showForm = true"><Plus :size="17" /> New notice</button>
+      <button class="primary" @click="openForm"><Plus :size="17" /> New notice</button>
     </div>
   </div>
 
@@ -156,7 +165,7 @@ function formatWhen(value: string) {
           <small>{{ n.createdBy ?? 'School' }} · {{ formatWhen(n.publishAt) }}</small>
         </div>
 
-        <div v-if="canWrite" class="notice-actions">
+        <div v-if="n.canEdit" class="notice-actions">
           <button v-if="n.status === 'draft'" class="mini" :disabled="publish.isPending.value" @click="publish.mutate(n.id)">
             <Send :size="14" /> Publish
           </button>
@@ -198,7 +207,7 @@ function formatWhen(value: string) {
             </select>
           </label>
 
-          <label class="field-label">
+          <label v-if="officeWide" class="field-label">
             Who is this for?
             <select v-model="form.audienceKind" aria-label="Audience kind">
               <option value="everyone">Everyone</option>

@@ -10,6 +10,7 @@ import { contextPlugin } from './plugins/context.js'
 import { authRoutes } from './auth/routes.js'
 import { otpRoutes } from './auth/otp.js'
 import { parentRoutes } from './modules/parent/routes.js'
+import { teacherRoutes } from './modules/teacher/routes.js'
 import { studentRoutes } from './modules/students/routes.js'
 import { dashboardRoutes } from './modules/dashboard/routes.js'
 import { schoolRoutes } from './modules/school/routes.js'
@@ -132,6 +133,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(noticeRoutes)
   await app.register(examRoutes)
   await app.register(parentRoutes)
+  await app.register(teacherRoutes)
   await app.register(feeRoutes)
   await app.register(studentImportRoutes)
   await app.register(guardianRoutes)

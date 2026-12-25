@@ -204,6 +204,33 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
 })
 
 test.describe('6 · A notice reaches its audience', () => {
+  test('a teacher can write only to their own class, and manage only their own notices', async ({ page }) => {
+    const office = `Office notice ${Date.now().toString().slice(-5)}`
+    await signIn(page, 'admin@e2e.school')
+    await nav(page, 'notices').click()
+    await page.getByRole('button', { name: /New notice/ }).click()
+    await dialog(page).getByLabel('Title').fill(office)
+    await dialog(page).getByLabel('Message').fill('School closes at noon on Friday.')
+    await dialog(page).getByRole('button', { name: 'Publish notice' }).click()
+    await expect(page.getByText(office)).toBeVisible()
+    await signOut(page)
+
+    const title = `Bring atlas ${Date.now().toString().slice(-5)}`
+    await signIn(page, 'teacher@e2e.school')
+    await nav(page, 'notices').click()
+    await page.getByRole('button', { name: /New notice/ }).click()
+    await expect(dialog(page).getByLabel('Audience kind')).toHaveCount(0)
+    await dialog(page).getByLabel('Title').fill(title)
+    await dialog(page).getByLabel('Message').fill('We are doing maps tomorrow.')
+    await dialog(page).getByLabel('Audience section').selectOption({ index: 1 })
+    await dialog(page).getByRole('button', { name: 'Publish notice' }).click()
+
+    const row = (text: string) => page.getByRole('listitem').filter({ hasText: text })
+    await expect(row(title).getByRole('button', { name: 'Archive' })).toBeVisible()
+    await expect(row(office)).toBeVisible()
+    await expect(row(office).getByRole('button', { name: 'Archive' })).toHaveCount(0)
+  })
+
   test('an admin publishes to teachers and only a teacher sees it', async ({ page }) => {
     const title = `Staff meeting ${Date.now().toString().slice(-5)}`
 

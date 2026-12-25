@@ -60,6 +60,12 @@ async function audienceKeysFor(tx: Tx, principal: Principal) {
       join staff st on st.id = ta.staff_id
       join academic_session s on s.id = ta.session_id and s.is_current
      where st.user_id = ${principal.user.userId}
+    union
+    select sec.id, sec.class_level_id, null::uuid
+      from section sec
+      join staff st on st.id = sec.class_teacher_id
+      join academic_session s on s.id = sec.session_id and s.is_current
+     where st.user_id = ${principal.user.userId} and sec.deleted_at is null
   `
 
   return {
@@ -70,11 +76,55 @@ async function audienceKeysFor(tx: Tx, principal: Principal) {
   }
 }
 
+/** The office writes to anyone and looks after every notice. */
+const isOffice = (p: Principal) => p.permissions.has('notice.write') && p.scope.kind === 'all'
+
+/** A teacher writes only to classes they teach, one section at a time. */
+function assertAudiencesInScope(principal: Principal, audiences: z.infer<typeof audienceSchema>) {
+  if (principal.scope.kind === 'all') return
+  const mine = principal.scope.kind === 'sections' ? principal.scope.sectionIds : []
+  if (!audiences.every((a) => a.type === 'section' && a.sectionId && mine.includes(a.sectionId))) {
+    throw forbidden('You can only send notices to the classes you teach.')
+  }
+}
+
+/** Loads a notice this person may change: the office any, everyone else their own. */
+async function loadEditable(tx: Tx, principal: Principal, id: string) {
+  const [notice] = await tx<{ status: string; created_by: string }[]>`
+    select status, created_by from notice where id = ${id}
+  `
+  if (!notice) throw notFound('No such notice.')
+  if (!isOffice(principal) && notice.created_by !== principal.user.userId) {
+    throw forbidden('You can only change notices you wrote.')
+  }
+  return notice
+}
+
+/** Published, in its window, and addressed to one of this person's audiences. */
+function addressedTo(tx: Tx, keys: Awaited<ReturnType<typeof audienceKeysFor>>) {
+  return tx`
+    n.status = 'published'
+    and n.publish_at <= now()
+    and (n.expires_at is null or n.expires_at > now())
+    and exists (
+      select 1 from notice_audience na
+       where na.notice_id = n.id
+         and (
+           na.audience_type = 'everyone'
+           or (na.audience_type = 'role' and na.role_id = any(${keys.roleIds}::uuid[]))
+           or (na.audience_type = 'class_level' and na.class_level_id = any(${keys.classIds}::uuid[]))
+           or (na.audience_type = 'section' and na.section_id = any(${keys.sectionIds}::uuid[]))
+           or (na.audience_type = 'student' and na.student_id = any(${keys.studentIds}::uuid[]))
+         )
+    )
+  `
+}
+
 export async function noticeRoutes(app: FastifyInstance) {
   /**
-   * GET /notices — the feed. Authors and administrators see everything
-   * including drafts; everyone else sees only published notices addressed to
-   * them, within their publish/expiry window.
+   * GET /notices — the feed. The office sees everything including drafts;
+   * everyone else sees published notices addressed to them, within their
+   * publish/expiry window, plus whatever they wrote themselves.
    */
   app.get('/notices', async (request) => {
     const principal = request.require('notice.read')
@@ -87,29 +137,12 @@ export async function noticeRoutes(app: FastifyInstance) {
       })
       .parse(request.query)
 
-    const canManage = principal.permissions.has('notice.write')
+    const office = isOffice(principal)
+    const userId = principal.user.userId
 
     return request.tx(async (tx) => {
       const keys = await audienceKeysFor(tx, principal)
-
-      const visibility = canManage
-        ? tx`true`
-        : tx`
-            n.status = 'published'
-            and n.publish_at <= now()
-            and (n.expires_at is null or n.expires_at > now())
-            and exists (
-              select 1 from notice_audience na
-               where na.notice_id = n.id
-                 and (
-                   na.audience_type = 'everyone'
-                   or (na.audience_type = 'role' and na.role_id = any(${keys.roleIds}::uuid[]))
-                   or (na.audience_type = 'class_level' and na.class_level_id = any(${keys.classIds}::uuid[]))
-                   or (na.audience_type = 'section' and na.section_id = any(${keys.sectionIds}::uuid[]))
-                   or (na.audience_type = 'student' and na.student_id = any(${keys.studentIds}::uuid[]))
-                 )
-            )
-          `
+      const visibility = office ? tx`true` : tx`((${addressedTo(tx, keys)}) or n.created_by = ${userId})`
 
       const rows = await tx<Record<string, unknown>[]>`
         select n.id, n.title, n.category, n.priority, n.status,
@@ -117,13 +150,14 @@ export async function noticeRoutes(app: FastifyInstance) {
                left(n.body, 240) as excerpt,
                length(n.body) > 240 as truncated,
                u.display_name as "createdBy",
-               (nr.user_id is not null) as read,
+               (nr.user_id is not null or n.created_by = ${userId}) as read,
+               (${office} or (${principal.permissions.has('notice.write')} and n.created_by = ${userId})) as "canEdit",
                count(*) over () as "totalCount"
           from notice n
           left join app_user u on u.id = n.created_by
           left join notice_read nr on nr.notice_id = n.id and nr.user_id = ${principal.user.userId}
          where ${query.status ? tx`n.status = ${query.status}` : tx`n.status <> 'archived'`}
-           and ${query.unreadOnly ? tx`nr.user_id is null` : tx`true`}
+           and ${query.unreadOnly ? tx`nr.user_id is null and n.created_by <> ${userId}` : tx`true`}
            and ${visibility}
          order by
            case n.priority when 'urgent' then 0 when 'high' then 1 when 'normal' then 2 else 3 end,
@@ -143,36 +177,26 @@ export async function noticeRoutes(app: FastifyInstance) {
   app.get('/notices/:id', async (request) => {
     const principal = request.require('notice.read')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
-    const canManage = principal.permissions.has('notice.write')
+    const office = isOffice(principal)
+    const userId = principal.user.userId
 
     return request.tx(async (tx) => {
-      const [notice] = await tx<Record<string, unknown>[]>`
+      const [notice] = await tx<(Record<string, unknown> & { createdById: string })[]>`
         select n.id, n.title, n.body, n.category, n.priority, n.status,
                n.publish_at as "publishAt", n.expires_at as "expiresAt",
-               u.display_name as "createdBy", n.created_at as "createdAt"
+               u.display_name as "createdBy", n.created_by as "createdById",
+               n.created_at as "createdAt"
           from notice n
           left join app_user u on u.id = n.created_by
          where n.id = ${id}
       `
       if (!notice) throw notFound('No such notice.')
 
-      if (!canManage) {
+      const own = notice.createdById === userId
+      if (!office && !own) {
         const keys = await audienceKeysFor(tx, principal)
         const [visible] = await tx<{ ok: boolean }[]>`
-          select true as ok from notice n
-           where n.id = ${id} and n.status = 'published' and n.publish_at <= now()
-             and (n.expires_at is null or n.expires_at > now())
-             and exists (
-               select 1 from notice_audience na
-                where na.notice_id = n.id
-                  and (
-                    na.audience_type = 'everyone'
-                    or (na.audience_type = 'role' and na.role_id = any(${keys.roleIds}::uuid[]))
-                    or (na.audience_type = 'class_level' and na.class_level_id = any(${keys.classIds}::uuid[]))
-                    or (na.audience_type = 'section' and na.section_id = any(${keys.sectionIds}::uuid[]))
-                    or (na.audience_type = 'student' and na.student_id = any(${keys.studentIds}::uuid[]))
-                  )
-             )
+          select true as ok from notice n where n.id = ${id} and ${addressedTo(tx, keys)}
         `
         if (!visible) throw forbidden('That notice is not addressed to you.')
 
@@ -195,21 +219,24 @@ export async function noticeRoutes(app: FastifyInstance) {
          where na.notice_id = ${id}
       `
 
+      const canEdit = office || (own && principal.permissions.has('notice.write'))
       let readCount: number | null = null
-      if (canManage) {
+      if (canEdit) {
         const [row] = await tx<{ n: string }[]>`
           select count(*) as n from notice_read where notice_id = ${id}
         `
         readCount = Number(row!.n)
       }
 
-      return { ...notice, audiences, readCount }
+      const { createdById: _, ...shown } = notice
+      return { ...shown, audiences, readCount, canEdit }
     })
   })
 
   app.post('/notices', async (request, reply) => {
     const principal = request.require('notice.write')
     const body = noticeInput.parse(request.body)
+    assertAudiencesInScope(principal, body.audiences)
 
     if (body.expiresAt && body.publishAt && body.expiresAt <= body.publishAt) {
       throw badRequest('The notice must expire after it is published.')
@@ -239,13 +266,13 @@ export async function noticeRoutes(app: FastifyInstance) {
   })
 
   app.patch('/notices/:id', async (request) => {
-    request.require('notice.write')
+    const principal = request.require('notice.write')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
     const body = noticeInput.partial().parse(request.body)
+    if (body.audiences) assertAudiencesInScope(principal, body.audiences)
 
     return request.tx(async (tx) => {
-      const [notice] = await tx<{ status: string }[]>`select status from notice where id = ${id}`
-      if (!notice) throw notFound('No such notice.')
+      await loadEditable(tx, principal, id)
 
       const patch: Record<string, unknown> = {}
       if (body.title !== undefined) patch.title = body.title
@@ -276,8 +303,7 @@ export async function noticeRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
 
     return request.tx(async (tx) => {
-      const [notice] = await tx<{ status: string }[]>`select status from notice where id = ${id}`
-      if (!notice) throw notFound('No such notice.')
+      const notice = await loadEditable(tx, principal, id)
       if (notice.status === 'published') return { id, status: 'published', alreadyPublished: true }
       if (notice.status === 'archived') throw badRequest('Archived notices cannot be republished.')
 
@@ -297,14 +323,12 @@ export async function noticeRoutes(app: FastifyInstance) {
   })
 
   app.delete('/notices/:id', async (request) => {
-    request.require('notice.write')
+    const principal = request.require('notice.write')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
 
     return request.tx(async (tx) => {
-      const rows = await tx<{ id: string }[]>`
-        update notice set status = 'archived' where id = ${id} returning id
-      `
-      if (!rows.length) throw notFound('No such notice.')
+      await loadEditable(tx, principal, id)
+      await tx`update notice set status = 'archived' where id = ${id}`
       return { id, status: 'archived' }
     })
   })

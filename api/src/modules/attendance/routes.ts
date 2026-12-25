@@ -21,6 +21,12 @@ const saveBody = z.object({
   sectionId: z.string().uuid(),
   date: dateSchema,
   periodId: z.string().uuid().optional(),
+  /**
+   * The `version` the register had when this draft was started (null: nothing
+   * marked yet). Sent by the phone app, whose drafts can be hours old; when it
+   * no longer matches, the save is refused instead of overwriting.
+   */
+  baseVersion: z.string().nullable().optional(),
   entries: z
     .array(
       z.object({
@@ -43,6 +49,12 @@ type SectionContext = {
   session_name: string
   start_date: Date
   end_date: Date
+}
+
+/** Changes whenever any mark in the register is added or edited. */
+function registerVersion(marks: { id: string; marked_at: Date }[]): string | null {
+  if (!marks.length) return null
+  return `${marks.length}-${Math.max(...marks.map((m) => m.marked_at.getTime()))}`
 }
 
 function toDateOnly(value: Date): string {
@@ -171,6 +183,9 @@ export async function attendanceRoutes(app: FastifyInstance) {
           sessionName: section.session_name,
         },
         date: query.date,
+        version: registerVersion(
+          rows.flatMap((r) => (r.record_id && r.marked_at ? [{ id: r.record_id, marked_at: r.marked_at }] : [])),
+        ),
         holiday,
         canMark: principal.permissions.has('attendance.mark'),
         canCorrect: principal.permissions.has('attendance.correct'),
@@ -214,17 +229,30 @@ export async function attendanceRoutes(app: FastifyInstance) {
         throw badRequest('Some students in that submission are not enrolled in this section.', 'roster_mismatch')
       }
 
+      // One save at a time per class, so two people pressing Submit together
+      // are compared with each other instead of both passing the check below.
+      await tx`select 1 from section where id = ${body.sectionId} for update`
+
       const existing = await tx<
         { id: string; enrolment_id: string; status: Status; marked_at: Date }[]
       >`
-        select id, enrolment_id, status, marked_at
-          from attendance_record
-         where enrolment_id in ${tx(enrolmentIds)}
-           and date = ${body.date}
-           and period_id is not distinct from ${body.periodId ?? null}
+        select ar.id, ar.enrolment_id, ar.status, ar.marked_at
+          from attendance_record ar
+          join enrolment e on e.id = ar.enrolment_id and e.status = 'enrolled'
+          join student st on st.id = e.student_id and st.deleted_at is null
+         where e.section_id = ${body.sectionId}
+           and ar.date = ${body.date}
+           and ar.period_id is not distinct from ${body.periodId ?? null}
       `
       const byEnrolment = new Map(existing.map((r) => [r.enrolment_id, r]))
       const windowMs = env().ATTENDANCE_EDIT_WINDOW_HOURS * 3_600_000
+
+      // A phone that lost the reply sends the same register again: nothing
+      // differs, so it falls through and is reported as saved.
+      const differs = body.entries.some((e) => byEnrolment.get(e.enrolmentId)?.status !== e.status)
+      if (body.baseVersion !== undefined && differs && body.baseVersion !== registerVersion(existing)) {
+        throw conflict('Someone else changed this register after you opened it.', 'register_changed')
+      }
 
       let created = 0
       let updated = 0
@@ -281,7 +309,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
              set status = ${entry.status},
                  remarks = ${entry.remarks ?? null},
                  marked_by = ${principal.user.userId},
-                 marked_at = now()
+                 marked_at = clock_timestamp()
            where id = ${prior.id}
         `
       }
