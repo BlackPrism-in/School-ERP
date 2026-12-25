@@ -1,4 +1,4 @@
-/// What the parent app shows, read live from the school's EduNova API.
+/// What the parent side shows, read live from the school's EduNova API.
 /// Screens depend only on [ParentRepository].
 library;
 
@@ -60,7 +60,7 @@ class TodaySummary {
 }
 
 class Notice {
-  const Notice({required this.id, required this.title, required this.body, required this.from, required this.date, this.read = false, this.urgent = false});
+  const Notice({required this.id, required this.title, required this.body, required this.from, required this.date, this.read = false, this.urgent = false, this.canEdit = false});
   final String id;
   final String title;
   final String body;
@@ -68,6 +68,9 @@ class Notice {
   final DateTime date;
   final bool read;
   final bool urgent;
+
+  /// Written by this person, so they may take it down.
+  final bool canEdit;
 }
 
 class Receipt {
@@ -86,11 +89,15 @@ class Fees {
   final bool onlinePayment;
 }
 
-abstract class ParentRepository {
-  Future<Family> family();
-  Future<TodaySummary> today(String childId);
+/// Anything that has a notice feed: parents and teachers read the same one.
+abstract class NoticeSource {
   Future<List<Notice>> notices();
   Future<Notice> notice(String id);
+}
+
+abstract class ParentRepository implements NoticeSource {
+  Future<Family> family();
+  Future<TodaySummary> today(String childId);
   Future<Fees> fees(String childId);
 }
 
@@ -150,6 +157,7 @@ class ApiRepository implements ParentRepository {
         from: (n['createdBy'] as String?) ?? '',
         date: DateTime.parse(n['publishAt'] as String).toLocal(),
         read: n['read'] as bool? ?? true,
+        canEdit: n['canEdit'] as bool? ?? false,
         urgent: n['priority'] == 'urgent' || n['priority'] == 'high',
       );
 

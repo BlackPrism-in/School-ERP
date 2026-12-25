@@ -118,3 +118,74 @@ class ToneIcon extends StatelessWidget {
         child: Icon(icon, color: fg, size: size * 0.5),
       );
 }
+
+void say(BuildContext context, String message) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(
+    content: Text(message),
+    behavior: SnackBarBehavior.floating,
+    // Clear of the button at the bottom, so it can be pressed again at once.
+    margin: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+  ));
+
+/// A question with one clear action. False when dismissed.
+Future<bool> confirm(BuildContext context, {required String title, required String body, required String yes, String? no}) async =>
+    await choose(context, title: title, body: body, yes: yes, no: no) ?? false;
+
+/// As [confirm], but null when closed without picking either answer.
+Future<bool?> choose(BuildContext context, {required String title, required String body, required String yes, String? no}) =>
+    showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final t = Theme.of(context).textTheme;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(title, style: t.headlineSmall),
+                const SizedBox(height: 8),
+                Flexible(child: SingleChildScrollView(child: Text(body, style: t.bodyLarge!.copyWith(color: Brand.slate, height: 1.5)))),
+                const SizedBox(height: 20),
+                FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(yes)),
+                const SizedBox(height: 10),
+                OutlinedButton(onPressed: () => Navigator.of(context).pop(false), child: Text(no ?? S.of(context).cancel)),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+
+/// A page that only explains why there is nothing to show.
+class ExplainPage extends StatelessWidget {
+  const ExplainPage({super.key, required this.title, required this.body, required this.action, required this.onAction});
+  final String title, body, action;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: Column(children: [
+        const RidgeHeader(height: 90),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(24), children: [
+            Text(title, style: t.headlineSmall),
+            const SizedBox(height: 10),
+            Text(body, style: t.bodyLarge!.copyWith(color: Brand.slate, height: 1.5)),
+          ]),
+        ),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: OutlinedButton(onPressed: onAction, child: Text(action)),
+        ),
+      ]),
+    );
+  }
+}

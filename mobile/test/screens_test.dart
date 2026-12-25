@@ -10,6 +10,7 @@ import 'package:edunova/api.dart';
 import 'package:edunova/home.dart';
 import 'package:edunova/l10n.dart';
 import 'package:edunova/onboarding.dart';
+import 'package:edunova/teacher.dart';
 import 'package:edunova/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'fake_repository.dart';
+import 'fake_teacher.dart';
 
 Future<void> _loadIcons() async {
   final sdk = Platform.environment['FLUTTER_ROOT'] ?? '/Users/sandydev/Dev/flutter';
@@ -74,4 +76,27 @@ void main() {
       }));
   testWidgets('no children linked', (t) => shoot(t, '06-no-children-en', const Locale('en'), HomeShell(repo: FakeRepository(kids: false), onLanguage: () {}, onSignOut: () {})));
   testWidgets('today hindi', (t) => shoot(t, '07-today-hi', const Locale('hi'), HomeShell(repo: FakeRepository(), onLanguage: () {}, onSignOut: () {})));
+
+  Widget teacher() => TeacherShell(repo: FakeTeacher(), name: 'Maya Thomas', onLanguage: () {}, onSignOut: () {});
+  for (final code in ['en', 'bn']) {
+    testWidgets('teacher classes $code', (t) => shoot(t, '10-teacher-classes-$code', Locale(code), teacher()));
+  }
+  testWidgets('teacher register', (t) => shoot(t, '11-teacher-register-en', const Locale('en'), teacher(), act: () async {
+        await t.tap(find.text('Mark attendance'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('2. Bikram Tamang'));
+        await t.pumpAndSettle();
+      }));
+  testWidgets('teacher marks', (t) => shoot(t, '12-teacher-marks-en', const Locale('en'), teacher(), act: () async {
+        await t.tap(find.text('Marks'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Mathematics, Class 5 A'));
+        await t.pumpAndSettle();
+      }));
+  testWidgets('teacher writes a notice', (t) => shoot(t, '13-teacher-notice-en', const Locale('en'), teacher(), act: () async {
+        await t.tap(find.text('Notices'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Write a notice'));
+        await t.pumpAndSettle();
+      }));
 }

@@ -59,6 +59,12 @@ Live at https://schooldemo.blackprism.in. Last updated 16 Dec 2026.
   - [x] App sign-in through `/auth/otp/request` and `/auth/otp/verify` with `client: "app"` and a bearer token.
   - [x] Sample data and the sample banner are gone; `mobile/lib/data.dart` now reads the live API.
   - [ ] Try it on a phone as a real parent (needs a parent in the demo school).
+- [x] **Teacher side of the app** ([design](TEACHER-MODULE.md)):
+  - [x] Classes, attendance (also with no signal), marks, class notices, switch to "my children".
+  - [x] Server rules: teachers write only to their own classes and enter marks only for their own subject; a family sees only its own child's results.
+  - [x] Tested end to end in the iPhone simulator on a local server.
+  - [ ] Try it on an Android phone as a real teacher (needs a teacher in the demo school).
+  - [ ] Native speakers check the Bengali, Hindi and Nepali wording.
 - [x] Separate dashboards per role. Teacher: own classes, today's registers, marks still to enter. Accountant: daybook and dues. Principal: reports and unmarked classes, not data entry.
 - [ ] Razorpay: finish KYC (board resolution), then test mode with linked accounts and webhook-confirmed, paid-once fees.
 - [x] Privacy, terms, refund and contact pages, which Razorpay requires.

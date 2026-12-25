@@ -3,6 +3,19 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+/// Who is signed in. Decides whether the app opens as a teacher or a parent.
+class Me {
+  const Me({required this.id, required this.name, required this.roles});
+  final String id;
+  final String name;
+  final List<String> roles;
+  bool get isTeacher => roles.contains('teacher');
+  bool get isParent => roles.contains('guardian');
+
+  static Me fromJson(Map<String, dynamic> j) =>
+      Me(id: j['id'] as String, name: j['displayName'] as String? ?? '', roles: (j['roles'] as List).cast<String>());
+}
+
 /// Talks to the EduNova API.
 ///
 /// The session token lives in the phone's secure storage (Keychain on iOS,
@@ -15,6 +28,10 @@ class Api {
 
   static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://schooldemo.blackprism.in/api');
   static const _tokenKey = 'edunova_session';
+  static const _meKey = 'edunova_me';
+
+  /// Everything saved for working offline starts with this.
+  static const dataPrefix = 'edunova_data_';
 
   final http.Client _http;
   final FlutterSecureStorage _store;
@@ -39,6 +56,29 @@ class Api {
     await _store.write(key: _tokenKey, value: _token);
   }
 
+  /// Falls back to what was saved, so a teacher can open the app with no signal.
+  Future<Me> me() async {
+    final saved = await _store.read(key: _meKey);
+    final before = saved == null ? null : Me.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+    try {
+      final j = await _send('GET', '/auth/me', null);
+      final now = Me.fromJson(j);
+      // Someone else's class lists and unsent registers must not carry over.
+      if (before != null && before.id != now.id) await _forget();
+      await _store.write(key: _meKey, value: jsonEncode({'id': now.id, 'displayName': now.name, 'roles': now.roles}));
+      return now;
+    } on ApiException catch (e) {
+      if (e.offline && before != null) return before;
+      rethrow;
+    }
+  }
+
+  Future<void> _forget() async {
+    for (final key in (await _store.readAll()).keys.toList()) {
+      if (key.startsWith(dataPrefix) || key == _meKey) await _store.delete(key: key);
+    }
+  }
+
   Future<void> signOut() async {
     try {
       if (_token != null) await _send('POST', '/auth/logout', null);
@@ -47,10 +87,13 @@ class Api {
     }
     _token = null;
     await _store.delete(key: _tokenKey);
+    await _forget();
   }
 
   Future<Map<String, dynamic>> get(String path) => _send('GET', path, null);
   Future<Map<String, dynamic>> post(String path, [Object? body]) => _send('POST', path, body);
+  Future<Map<String, dynamic>> patch(String path, Object body) => _send('PATCH', path, body);
+  Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path, null);
 
   Future<Map<String, dynamic>> _send(String method, String path, Object? body) async {
     final uri = Uri.parse('$baseUrl$path');
@@ -61,22 +104,35 @@ class Api {
     };
     final http.Response res;
     try {
-      res = await (method == 'GET'
-              ? _http.get(uri, headers: headers)
-              : _http.post(uri, headers: headers, body: body == null ? null : jsonEncode(body)))
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) request.body = jsonEncode(body);
+      res = await _http
+          .send(request)
+          .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 60)); // the free server can take ~50 s to wake
     } catch (_) {
       throw const ApiException('network', 'No connection. Check your internet and try again.');
     }
-    final decoded = res.body.isEmpty ? <String, dynamic>{} : jsonDecode(res.body) as Map<String, dynamic>;
+    final Map<String, dynamic> decoded;
+    try {
+      decoded = res.body.isEmpty ? {} : jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (_) {
+      // A gateway page or a hotel-style Wi-Fi login, not our API.
+      throw const ApiException('network', 'The school server is not answering. Try again in a minute.');
+    }
     if (res.statusCode >= 200 && res.statusCode < 300) return decoded;
 
     final err = (decoded['error'] as Map<String, dynamic>?) ?? const {};
     final code = err['code'] as String? ?? 'http_${res.statusCode}';
+    if (res.statusCode >= 500) {
+      // The school's server is in trouble; nothing is wrong with the request.
+      throw const ApiException('network', 'The school server is not answering. Try again in a minute.');
+    }
     if (res.statusCode == 401 && _token != null && path != '/auth/logout') {
       _token = null;
       await _store.delete(key: _tokenKey);
       onSignedOut?.call();
+      throw ApiException('signed_out', err['message'] as String? ?? 'Please sign in again.');
     }
     throw ApiException(code, err['message'] as String? ?? 'Something went wrong. Please try again.');
   }
@@ -86,6 +142,16 @@ class ApiException implements Exception {
   const ApiException(this.code, this.message);
   final String code;
   final String message;
+
+  /// No answer from the school. It may or may not have arrived, so only
+  /// repeat requests that are safe to send twice.
+  bool get offline => code == 'network';
+
+  /// Worth sending again by itself: no answer, or asked to slow down.
+  bool get tryLater => offline || code == 'too_many_requests';
+
+  bool get signedOut => code == 'signed_out';
+
   @override
   String toString() => message;
 }

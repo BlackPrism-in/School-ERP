@@ -22,7 +22,7 @@
 | Live demo API (api.schooldemo.blackprism.in) | 🟡 Old Render service suspended; being recreated on the new Render account (free plan) |
 | Database (Supabase EduNova, Mumbai, free plan) | 🟡 Was paused; restore started 15 Dec |
 | Office web app (8 modules) | 🟢 Built, demo-ready |
-| Parent / teacher mobile apps | ⚪ Not started |
+| Parent / teacher mobile apps | 🟡 Built on live data; not yet tried on a real phone by a school. Teacher design: [TEACHER-MODULE.md](TEACHER-MODULE.md) |
 | Online payments, messaging, Tally | ⚪ Not started |
 | Security baseline | 🟡 Strong design; dependency advisories open |
 | Performance | 🟡 Not measured under load yet |
@@ -313,7 +313,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 
 **Apps (D1)**
 - [ ] R1-APP-1 Parent: login, child switcher, dues, pay, receipts, notices, attendance, account deletion
-- [ ] R1-APP-2 Teacher: assigned sections, attendance with offline draft + conflict confirm, class notices
+- [x] R1-APP-2 Teacher: assigned sections, attendance with offline draft + conflict confirm, class notices, marks entry
 - [ ] R1-APP-3 Parent web portal (same features as R1-APP-1, mobile-first, opens from payment links)
 - [ ] R1-APP-4 Sentry in apps; tested on a low-end Android device and a current iPhone
 - [ ] ⚡ R1-APP-5 Cold start and LCP measured against Section 6

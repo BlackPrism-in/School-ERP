@@ -9,7 +9,10 @@ import 'data.dart';
 import 'home.dart';
 import 'l10n.dart';
 import 'onboarding.dart';
+import 'teacher.dart';
+import 'teacher_data.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +37,10 @@ class _EduNovaAppState extends State<EduNovaApp> {
   _Stage _stage = _Stage.starting;
   final Api _api = Api();
   late final ParentRepository _repo = ApiRepository(_api);
+  late final TeacherRepository _teacher = ApiTeacherRepository(_api);
+
+  /// A teacher whose own child is at the school can switch between the two.
+  bool _asParent = false;
 
   @override
   void initState() {
@@ -46,7 +53,43 @@ class _EduNovaAppState extends State<EduNovaApp> {
 
   Future<void> _signOut() async {
     await _api.signOut();
-    setState(() => _stage = _Stage.signIn);
+    setState(() {
+      _asParent = false;
+      _stage = _Stage.signIn;
+    });
+  }
+
+  Widget _home() {
+    void language() => setState(() => _stage = _Stage.language);
+    return Scaffold(
+      body: Loader<Me>(
+        load: _api.me,
+        refreshable: false,
+        builder: (context, me) {
+          final s = S.of(context);
+          if (me.isTeacher && !_asParent) {
+            return TeacherShell(
+              repo: _teacher,
+              name: me.name,
+              onLanguage: language,
+              onSignOut: _signOut,
+              onParentView: me.isParent ? () => setState(() => _asParent = true) : null,
+            );
+          }
+          if (me.isParent) {
+            return HomeShell(
+              repo: _repo,
+              onLanguage: language,
+              onSignOut: () async {
+                if (!me.isTeacher || await mayDropUnsent(context, _teacher)) await _signOut();
+              },
+              onTeacherView: me.isTeacher ? () => setState(() => _asParent = false) : null,
+            );
+          }
+          return ExplainPage(title: s.websiteOnly, body: s.websiteOnlyHelp, action: s.signOut, onAction: _signOut);
+        },
+      ),
+    );
   }
 
   @override
@@ -70,11 +113,7 @@ class _EduNovaAppState extends State<EduNovaApp> {
             onContinue: () => setState(() => _stage = _Stage.signIn),
           ),
         _Stage.signIn => SignInScreen(api: _api, onSignedIn: () => setState(() => _stage = _Stage.home)),
-        _Stage.home => HomeShell(
-            repo: _repo,
-            onLanguage: () => setState(() => _stage = _Stage.language),
-            onSignOut: _signOut,
-          ),
+        _Stage.home => _home(),
       },
     );
   }

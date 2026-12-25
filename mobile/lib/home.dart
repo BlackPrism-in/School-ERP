@@ -11,8 +11,11 @@ import 'widgets.dart';
 
 /// Four tabs, each one word plus an icon. The selected child is shared by all.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.repo, required this.onLanguage, required this.onSignOut});
+  const HomeShell({super.key, required this.repo, required this.onLanguage, required this.onSignOut, this.onTeacherView});
   final ParentRepository repo;
+
+  /// Set when this parent also teaches here.
+  final VoidCallback? onTeacherView;
   final VoidCallback onLanguage;
   final VoidCallback onSignOut;
 
@@ -31,13 +34,22 @@ class _HomeShellState extends State<HomeShell> {
       load: widget.repo.family,
       refreshable: false,
       builder: (context, family) {
-        if (family.children.isEmpty) return _NoChildren(onSignOut: widget.onSignOut);
+        // Signed in, but the school has not put this number on any child's record.
+        if (family.children.isEmpty) {
+          final back = widget.onTeacherView;
+          return ExplainPage(
+            title: s.noChildren,
+            body: s.noChildrenHelp,
+            action: back == null ? s.signOut : s.teacherView,
+            onAction: back ?? widget.onSignOut,
+          );
+        }
         final child = family.children[_child.clamp(0, family.children.length - 1)];
         final pages = [
           TodayPage(repo: widget.repo, child: child, onOpenFees: () => setState(() => _tab = 2), onOpenNotices: () => setState(() => _tab = 1)),
-          NoticesPage(repo: widget.repo, child: child),
+          NoticesPage(repo: widget.repo, scope: child.id),
           FeesPage(repo: widget.repo, child: child),
-          MorePage(school: family.school, onLanguage: widget.onLanguage, onSignOut: widget.onSignOut),
+          MorePage(school: family.school, onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switchLabel: s.teacherView, onSwitch: widget.onTeacherView),
         ];
         return Scaffold(
           body: SafeArea(
@@ -59,35 +71,6 @@ class _HomeShellState extends State<HomeShell> {
           ),
         );
       },
-    );
-  }
-}
-
-/// Signed in, but the school has not put this number on any child's record.
-class _NoChildren extends StatelessWidget {
-  const _NoChildren({required this.onSignOut});
-  final VoidCallback onSignOut;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final t = Theme.of(context).textTheme;
-    return Scaffold(
-      body: Column(children: [
-        const RidgeHeader(height: 90),
-        Expanded(
-          child: ListView(padding: const EdgeInsets.all(24), children: [
-            Text(s.noChildren, style: t.headlineSmall),
-            const SizedBox(height: 10),
-            Text(s.noChildrenHelp, style: t.bodyLarge!.copyWith(color: Brand.slate, height: 1.5)),
-          ]),
-        ),
-        SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: OutlinedButton(onPressed: onSignOut, child: Text(s.signOut)),
-        ),
-      ]),
     );
   }
 }

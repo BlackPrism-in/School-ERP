@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds get this only from here; debug and profile have their own. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="EduNova"
         android:name="${applicationName}"

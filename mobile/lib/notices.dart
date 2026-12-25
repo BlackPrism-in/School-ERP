@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
+import 'api.dart';
 import 'data.dart';
 import 'l10n.dart';
+import 'teacher_data.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Every notice, newest first, searchable. Unread ones carry a saffron dot.
 class NoticesPage extends StatefulWidget {
-  const NoticesPage({super.key, required this.repo, required this.child});
-  final ParentRepository repo;
-  final Child child;
+  const NoticesPage({super.key, required this.repo, this.scope = '', this.onWrite});
+  final NoticeSource repo;
+
+  /// Reloads when this changes, such as another child being picked.
+  final String scope;
+
+  /// Teachers can write one. Resolves to true when a notice was sent.
+  final Future<bool> Function()? onWrite;
 
   @override
   State<NoticesPage> createState() => _NoticesPageState();
@@ -19,13 +26,14 @@ class _NoticesPageState extends State<NoticesPage> {
   String _q = '';
   // Opened this visit: the server has marked them read, so drop the dot now.
   final Set<String> _opened = {};
+  int _version = 0;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     final t = Theme.of(context).textTheme;
-    return Loader<List<Notice>>(
-      key: ValueKey(widget.child.id),
+    final list = Loader<List<Notice>>(
+      key: ValueKey('${widget.scope}#$_version'),
       load: widget.repo.notices,
       builder: (context, all) {
         final q = _q.trim().toLowerCase();
@@ -46,9 +54,10 @@ class _NoticesPageState extends State<NoticesPage> {
               child: Card(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () {
+                  onTap: () async {
                     setState(() => _opened.add(n.id));
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _NoticeDetail(repo: widget.repo, notice: n)));
+                    final removed = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _NoticeDetail(repo: widget.repo, notice: n)));
+                    if (removed == true && mounted) setState(() => _version++);
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -77,24 +86,59 @@ class _NoticesPageState extends State<NoticesPage> {
         ]);
       },
     );
+    final write = widget.onWrite;
+    if (write == null) return list;
+    return Column(children: [
+      Expanded(child: list),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: FilledButton.icon(
+          onPressed: () async {
+            if (await write() && mounted) setState(() => _version++);
+          },
+          icon: const Icon(Icons.edit_outlined),
+          label: Text(s.writeNotice),
+        ),
+      ),
+    ]);
   }
 }
 
 /// Opens with the excerpt at once, then the full text (which marks it read).
-class _NoticeDetail extends StatelessWidget {
+class _NoticeDetail extends StatefulWidget {
   const _NoticeDetail({required this.repo, required this.notice});
-  final ParentRepository repo;
+  final NoticeSource repo;
   final Notice notice;
 
   @override
+  State<_NoticeDetail> createState() => _NoticeDetailState();
+}
+
+class _NoticeDetailState extends State<_NoticeDetail> {
+  late final Future<Notice> _full = widget.repo.notice(widget.notice.id);
+
+  Future<void> _remove(TeacherRepository repo) async {
+    final s = S.of(context);
+    if (!await confirm(context, title: s.removeNotice, body: s.removeHelp, yes: s.removeNotice)) return;
+    try {
+      await repo.removeNotice(widget.notice.id);
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) say(context, e.message);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final t = Theme.of(context).textTheme;
+    final repo = widget.repo;
     return Scaffold(
       appBar: AppBar(),
       body: FutureBuilder<Notice>(
-        future: repo.notice(notice.id),
+        future: _full,
         builder: (context, snap) {
-          final n = snap.data ?? notice;
+          final n = snap.data ?? widget.notice;
           return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
             Text(n.title, style: t.headlineSmall),
             const SizedBox(height: 6),
@@ -102,6 +146,10 @@ class _NoticeDetail extends StatelessWidget {
             const SizedBox(height: 20),
             Text(n.body, style: t.bodyLarge!.copyWith(height: 1.6, fontSize: 17)),
             if (!snap.hasData && !snap.hasError) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+            if (n.canEdit && repo is TeacherRepository) ...[
+              const SizedBox(height: 32),
+              OutlinedButton(onPressed: () => _remove(repo), child: Text(s.removeNotice)),
+            ],
           ]);
         },
       ),

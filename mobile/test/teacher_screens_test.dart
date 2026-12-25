@@ -1,0 +1,207 @@
+import 'package:edunova/api.dart';
+import 'package:edunova/l10n.dart';
+import 'package:edunova/teacher.dart';
+import 'package:edunova/teacher_data.dart';
+import 'package:edunova/theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'fake_teacher.dart';
+
+void main() {
+  late FakeTeacher repo;
+
+  setUpAll(() async {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await initializeDateFormatting();
+  });
+  setUp(() => repo = FakeTeacher());
+
+  Future<void> start(WidgetTester t, {VoidCallback? onSignOut, Locale locale = const Locale('en'), double textScale = 1}) async {
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      locale: locale,
+      supportedLocales: S.supported,
+      localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+      theme: buildTheme(locale),
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
+      home: TeacherShell(repo: repo, name: 'Maya Thomas', onLanguage: () {}, onSignOut: onSignOut ?? () {}),
+    ));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('marks a register: tap who is absent, check the names, send', (t) async {
+    await start(t);
+    await tap(t, find.text('Mark attendance'));
+    expect(find.text('6 present, 0 absent'), findsOneWidget);
+    await tap(t, find.text('2. Bikram Tamang'));
+    await tap(t, find.byTooltip('Other status').at(3));
+    await tap(t, find.text('Late').last);
+    expect(find.text('5 present, 1 absent'), findsOneWidget);
+
+    await tap(t, find.text('Send attendance'));
+    expect(find.textContaining('Bikram Tamang: Absent\nDev Sarkar: Late'), findsOneWidget);
+    expect(repo.sent, isEmpty);
+    await tap(t, find.text('Send attendance').last);
+
+    final (draft, overwrite) = repo.sent.single;
+    expect(overwrite, isFalse);
+    expect(draft.marks['e1'], Attend.absent);
+    expect(draft.marks['e3'], Attend.late);
+    expect(draft.marks['e0'], Attend.present);
+    expect(find.text('Attendance sent'), findsOneWidget);
+    expect(find.text('Class 5 A'), findsOneWidget);
+  });
+
+  testWidgets('with no signal it says the register is only on this phone', (t) async {
+    repo.offline = true;
+    await start(t);
+    expect(find.textContaining('No signal'), findsOneWidget);
+    await tap(t, find.text('Mark attendance'));
+    await tap(t, find.text('Send attendance'));
+    await tap(t, find.text('Send attendance').last);
+    expect(find.textContaining('Saved on this phone'), findsWidgets);
+    expect(find.text('Attendance sent'), findsNothing);
+
+    // Signing out would lose it, so that asks first.
+    await tap(t, find.text('More'));
+    await tap(t, find.text('Sign out'));
+    expect(find.text('Attendance has not been sent'), findsOneWidget);
+  });
+
+  testWidgets('signing out from the parent side also asks about unsent attendance', (t) async {
+    await start(t);
+    final context = t.element(find.byType(TeacherShell));
+    expect(await mayDropUnsent(context, repo), isTrue);
+    repo.draft = const RegisterDraft(sectionId: 's1', className: 'Class 5 A', date: FakeTeacher.today, marks: {});
+    if (!context.mounted) return;
+    final answer = mayDropUnsent(context, repo);
+    await t.pumpAndSettle();
+    await tap(t, find.text('Cancel'));
+    expect(await answer, isFalse);
+  });
+
+  group('when someone else changed the register', () {
+    Future<void> clash(WidgetTester t) async {
+      repo.refuse = const ApiException('register_changed', 'Someone else changed this register after you opened it.');
+      await start(t);
+      await tap(t, find.text('Mark attendance'));
+      await tap(t, find.text('1. Asha Roy'));
+      await tap(t, find.text('Send attendance'));
+      await tap(t, find.text('Send attendance').last);
+      expect(find.text('Someone else changed this attendance'), findsOneWidget);
+    }
+
+    testWidgets('"Send mine" replaces it', (t) async {
+      await clash(t);
+      await tap(t, find.text('Send mine'));
+      expect(repo.sent.last.$2, isTrue);
+      expect(repo.sent.last.$1.marks['e0'], Attend.absent);
+    });
+
+    testWidgets('"Use theirs" drops the draft', (t) async {
+      await clash(t);
+      await tap(t, find.text('Use theirs'));
+      expect(repo.draft, isNull);
+      expect(repo.sent, hasLength(1));
+    });
+
+    testWidgets('closing the question keeps the draft and sends nothing', (t) async {
+      await clash(t);
+      await t.tapAt(const Offset(180, 60));
+      await t.pumpAndSettle();
+      expect(repo.draft?.marks['e0'], Attend.absent);
+      expect(repo.sent, hasLength(1));
+      expect(find.textContaining('after you opened it'), findsOneWidget);
+    });
+  });
+
+  testWidgets('leaving a half-marked register asks first', (t) async {
+    await start(t);
+    await tap(t, find.text('Mark attendance'));
+    await tap(t, find.text('1. Asha Roy'));
+    await tap(t, find.byType(BackButton));
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tap(t, find.text('Keep editing'));
+    expect(find.text('5 present, 1 absent'), findsOneWidget);
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.text('Leave'));
+    expect(find.text('Mark attendance'), findsOneWidget);
+    expect(repo.sent, isEmpty);
+  });
+
+  testWidgets('enters marks, and stops a mark above the maximum or left half done', (t) async {
+    await start(t);
+    await tap(t, find.text('Marks'));
+    await tap(t, find.text('Mathematics, Class 5 A'));
+    final theory = find.byKey(const ValueKey('e2-theory'));
+    final practical = find.byKey(const ValueKey('e2-practical'));
+
+    await t.enterText(theory, '95');
+    await t.pumpAndSettle();
+    expect(find.text('At most 80'), findsOneWidget);
+    await t.enterText(theory, '72');
+    await tap(t, find.text('Save marks'));
+    expect(repo.savedMarks, isEmpty);
+    expect(find.text('Enter a mark or tick absent'), findsWidgets);
+
+    await t.enterText(practical, '17.5');
+    await tap(t, find.text('Save marks'));
+    expect(repo.savedMarks.firstWhere((r) => r.enrolmentId == 'e2').marks, {'theory': 72, 'practical': 17.5});
+    expect(repo.savedMarks.firstWhere((r) => r.enrolmentId == 'e1').absent, isTrue);
+    expect(find.text('Marks saved'), findsOneWidget);
+    expect(find.text('Mathematics, Class 5 A'), findsOneWidget);
+  });
+
+  testWidgets('writes a notice to one class and takes down only their own', (t) async {
+    await start(t);
+    await tap(t, find.text('Notices'));
+    await tap(t, find.text('Write a notice'));
+    await tap(t, find.text('Class 6 B'));
+    await t.enterText(find.byType(TextField).first, 'Bring a pencil');
+    await t.enterText(find.byType(TextField).last, 'For the drawing test.');
+    await t.pumpAndSettle();
+    t.view.viewInsets = const FakeViewPadding(bottom: 900); // the keyboard, 300 points
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(find.widgetWithText(FilledButton, 'Send')).dy, lessThanOrEqualTo(780 - 300));
+    t.view.viewInsets = FakeViewPadding.zero;
+    await t.pumpAndSettle();
+    await tap(t, find.text('Send'));
+    expect(find.text('Send this to parents and students of Class 6 B?'), findsOneWidget);
+    expect(repo.notes, isEmpty);
+    await tap(t, find.text('Send').last);
+    expect(repo.notes, ['s2: Bring a pencil']);
+
+    await tap(t, find.text('Staff meeting'));
+    expect(find.text('Take down this notice'), findsNothing);
+    await tap(t, find.byType(BackButton));
+    await tap(t, find.text('Bring your atlas'));
+    await tap(t, find.text('Take down this notice'));
+    await tap(t, find.text('Take down this notice').last);
+    expect(repo.notes.last, 'removed n1');
+  });
+
+  for (final code in ['en', 'bn', 'hi', 'ne']) {
+    testWidgets('fits a phone with large text in $code', (t) async {
+      final s = S(code);
+      await start(t, locale: Locale(code), textScale: 1.5);
+      await tap(t, find.text(s.markRegister));
+      await tap(t, find.text(s.sendAttendance));
+      await tap(t, find.text(s.cancel));
+      await tap(t, find.byType(BackButton));
+      for (final tab in [s.marksTab, s.notices, s.more]) {
+        await tap(t, find.text(tab).last);
+      }
+    });
+  }
+}
