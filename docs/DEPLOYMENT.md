@@ -268,6 +268,9 @@ Supabase takes daily backups on paid plans. An untested backup is not a backup.
 4. **Write down how long it took.** That number is your recovery time, and the
    school is entitled to know it.
 
+`scripts/backup-and-verify.sh` takes a backup, restores it into a throwaway
+local database and compares every table's row count.
+
 Also schedule a weekly `pg_dump` to storage you control. A single vendor
 holding both the system and its only backups is not a backup strategy.
 

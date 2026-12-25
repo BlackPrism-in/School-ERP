@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import {
   BellRing, CalendarCheck2, Check, IndianRupee, Languages, LockKeyhole, Menu,
   MessageCircle, ReceiptText, ShieldCheck, Users, X,
@@ -186,7 +186,7 @@ const promises = [
           <li><LockKeyhole :size="18" />Each school’s records are walled off from every other school inside the database itself.</li>
           <li><LockKeyhole :size="18" />Teachers see only their own sections. Parents see only their own children.</li>
           <li><LockKeyhole :size="18" />Every change is recorded with who made it and when, and the record cannot be edited.</li>
-          <li><LockKeyhole :size="18" />Two-step sign-in for staff, and consent records built for India’s data protection law.</li>
+          <li><LockKeyhole :size="18" />Two-step sign-in required for administrators, and consent records built for India’s data protection law.</li>
         </ul>
       </section>
     </main>
@@ -194,6 +194,12 @@ const promises = [
     <footer class="ln-foot">
       <BrandMark :size="30" />
       <p>Made by BlackPrism in Siliguri, West Bengal.</p>
+      <nav class="foot-links" aria-label="Policies">
+        <RouterLink to="/privacy">Privacy</RouterLink>
+        <RouterLink to="/terms">Terms</RouterLink>
+        <RouterLink to="/refunds">Refunds</RouterLink>
+        <RouterLink to="/contact">Contact</RouterLink>
+      </nav>
       <button class="ln-btn ln-btn--ghost" @click="signIn">Sign in</button>
     </footer>
   </div>
@@ -409,4 +415,7 @@ const promises = [
 @media (prefers-reduced-motion: reduce) {
   .ln-btn { transition: none; }
 }
+.foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+.foot-links a { color: var(--slate); font-weight: 600; text-decoration: none; }
+.foot-links a:hover { color: var(--indigo); text-decoration: underline; text-underline-offset: 4px; }
 </style>

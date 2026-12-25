@@ -163,8 +163,8 @@ async function signOut() {
 </template>
 
 <style scoped>
-.nav-planned { opacity: 0.55; }
-.nav-planned:hover { opacity: 0.8; }
+.nav-planned { opacity: 0.85; }
+.nav-planned:hover { opacity: 1; }
 .planned-mark { margin-left: auto; flex: none; opacity: 0.7; }
 
 .search { position: relative; }

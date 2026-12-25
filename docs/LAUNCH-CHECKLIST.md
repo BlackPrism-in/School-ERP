@@ -54,15 +54,20 @@ Live at https://schooldemo.blackprism.in. Last updated 16 Dec 2026.
 
 ## Phase 2: Pilot school
 
-- [ ] **Mobile app on live data:**
-  - [ ] Parent data API: children, attendance, notices, fees, receipts.
-  - [ ] App sign-in through `/auth/otp/request` and `/auth/otp/verify` with `client: "app"` and a bearer token.
-  - [ ] Delete `mobile/lib/data.dart` and the sample banner.
-- [ ] Separate dashboards per role. Teacher: own classes, attendance, marks. Accountant: fee counter and dues. Principal: reports, not data entry.
+- [x] **Mobile app on live data:**
+  - [x] Parent data API: children, attendance, notices, fees, receipts.
+  - [x] App sign-in through `/auth/otp/request` and `/auth/otp/verify` with `client: "app"` and a bearer token.
+  - [x] Sample data and the sample banner are gone; `mobile/lib/data.dart` now reads the live API.
+  - [ ] Try it on a phone as a real parent (needs a parent in the demo school).
+- [x] Separate dashboards per role. Teacher: own classes, today's registers, marks still to enter. Accountant: daybook and dues. Principal: reports and unmarked classes, not data entry.
 - [ ] Razorpay: finish KYC (board resolution), then test mode with linked accounts and webhook-confirmed, paid-once fees.
-- [ ] Privacy, terms, refund and contact pages, which Razorpay requires.
-- [ ] Fix `npm audit` findings (21, including 1 critical).
-- [ ] Error tracking, uptime alerts, and a tested database restore.
+- [x] Privacy, terms, refund and contact pages, which Razorpay requires.
+- [ ] Have a lawyer read those pages before a paying school signs.
+- [x] Fix `npm audit` findings: none left in the API; 4 moderate ones remain in the website's development tools.
+- [x] Uptime check every hour (`.github/workflows/keep-alive.yml`); GitHub emails when it fails.
+- [x] Backup script that proves the backup restores: `scripts/backup-and-verify.sh`, tested on a local database.
+- [ ] Run that script on the live database (needs its password), then weekly.
+- [ ] Error tracking (needs a Sentry account).
 - [ ] Remove the `smoke-school` and `other-school` test tenants (needs a yes).
 
 ## Phase 3: Public launch

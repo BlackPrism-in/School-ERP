@@ -333,6 +333,33 @@ test.describe('Staff', () => {
   })
 })
 
+test.describe('Role dashboards', () => {
+  test('a teacher goes from the dashboard straight to their own register', async ({ page }) => {
+    await signIn(page, 'teacher@e2e.school')
+    await expect(page.getByRole('heading', { name: 'My classes' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Fees' })).toHaveCount(0)
+    await page.getByRole('link', { name: /register for Class 10 A/ }).click()
+    await expect(page).toHaveURL(/\/app\/attendance\?section=/)
+    await expect(page.getByRole('cell', { name: /Aarav Mehta/ }).first()).toBeVisible()
+  })
+
+  test('an accountant sees the daybook and opens a student from the dues list', async ({ page }) => {
+    await signIn(page, 'accountant@e2e.school')
+    await expect(page.getByRole('heading', { name: 'Daybook' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Attendance' })).toHaveCount(0)
+    await page.getByRole('link', { name: /^Collect from/ }).first().click()
+    await expect(page).toHaveURL(/\/app\/fees\?student=/)
+    await expect(page.getByLabel('Amount')).toBeVisible()
+  })
+
+  test('the office sees reports, not data entry', async ({ page }) => {
+    await signIn(page, 'admin@e2e.school')
+    await expect(page.getByRole('link', { name: 'See the report' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Mark attendance' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'My classes' })).toHaveCount(0)
+  })
+})
+
 test.describe('Role separation', () => {
   test('a teacher is not offered fees or school setup', async ({ page }) => {
     await signIn(page, 'teacher@e2e.school')

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { AlertTriangle, Receipt, Search, Undo2, WalletCards } from 'lucide-vue-next'
 import { fees, students } from '../../api/endpoints'
@@ -12,7 +13,9 @@ const queryClient = useQueryClient()
 
 const search = ref('')
 const debounced = ref('')
-const selectedId = ref('')
+// The dues list links straight to a student's ledger.
+const route = useRoute()
+const selectedId = ref(typeof route.query.student === 'string' ? route.query.student : '')
 
 let timer: ReturnType<typeof setTimeout>
 watch(search, (v) => {

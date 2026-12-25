@@ -5,6 +5,8 @@ import type {
   ClassLevel,
   CurrentUser,
   DashboardSummary,
+  Daybook,
+  FeeDue,
   Enrolment,
   Holiday,
   LoginResponse,
@@ -212,8 +214,8 @@ export const fees = {
     api.post<{ paymentId: string; receiptNo: string }>('/fees/collect', input),
   reverse: (paymentId: string, reason: string) =>
     api.post<{ reversalReceiptNo: string }>(`/fees/payments/${paymentId}/reverse`, { reason }),
-  daybook: (date?: string) => api.get<Record<string, unknown>>('/fees/daybook', { date }),
-  outstanding: () => api.get<{ data: Record<string, unknown>[] }>('/fees/outstanding'),
+  daybook: (date?: string) => api.get<Daybook>('/fees/daybook', { date }),
+  outstanding: () => api.get<{ data: FeeDue[] }>('/fees/outstanding'),
 }
 
 // ------------------------------------------------------------ onboarding

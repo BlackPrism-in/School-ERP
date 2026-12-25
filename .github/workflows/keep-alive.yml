@@ -1,11 +1,12 @@
-name: Keep alive
+name: Uptime
 
 # Free Supabase projects pause after about a week without activity, which
 # takes the whole site down. /api/health runs `select 1` on the database, so
-# calling it twice a day keeps the project active (and wakes the Render API).
+# calling it keeps the project active. Hourly also makes this the outage alarm:
+# GitHub emails whoever last changed this schedule when a run fails.
 on:
   schedule:
-    - cron: '17 3,15 * * *' # 08:47 and 20:47 IST
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -15,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Website answers
+        run: curl -fsS --retry 3 --retry-all-errors --retry-delay 20 --max-time 30 -o /dev/null https://schooldemo.blackprism.in/login
       - name: Call the health check (retries while the free server wakes up)
         run: |
           for attempt in 1 2 3 4 5; do

@@ -30,6 +30,30 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'Sign in · EduNova' },
   },
   {
+    path: '/privacy',
+    name: 'privacy',
+    component: () => import('../views/LegalView.vue'),
+    meta: { allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Privacy policy · EduNova' },
+  },
+  {
+    path: '/terms',
+    name: 'terms',
+    component: () => import('../views/LegalView.vue'),
+    meta: { allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Terms of use · EduNova' },
+  },
+  {
+    path: '/refunds',
+    name: 'refunds',
+    component: () => import('../views/LegalView.vue'),
+    meta: { allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Refunds and cancellations · EduNova' },
+  },
+  {
+    path: '/contact',
+    name: 'contact',
+    component: () => import('../views/LegalView.vue'),
+    meta: { allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Contact · EduNova' },
+  },
+  {
     // Where the link in the password-reset email lands.
     path: '/reset-password',
     name: 'reset-password',

@@ -60,6 +60,48 @@ export type Paginated<T> = {
   total: number
 }
 
+export type ClassToday = {
+  sectionId: string
+  className: string
+  sectionName: string
+  students: number
+  marked: number
+  present: number
+  absent: number
+}
+export type MarksToEnter = {
+  examId: string
+  examName: string
+  subjectName: string
+  className: string
+  sectionName: string
+  left: number
+}
+export type Daybook = {
+  date: string
+  payments: {
+    receiptNo: string
+    amount: string
+    method: string
+    status: string
+    studentName: string
+    admissionNo: string
+    collectedBy: string | null
+  }[]
+  byMethod: { method: string; total: string; count: number }[]
+  totals: { collected: string; reversed: string }
+}
+export type FeeDue = {
+  studentId: string
+  name: string
+  admissionNo: string
+  className: string
+  sectionName: string
+  outstanding: string
+  earliestDue: string
+  overdue: boolean
+}
+
 export type DashboardSummary = {
   /** The school's calendar day, YYYY-MM-DD. */
   today: string
@@ -70,6 +112,10 @@ export type DashboardSummary = {
     absent: number
     other: number
   } | null
+  holiday: { name: string } | null
+  classes: ClassToday[]
+  /** Filled for teachers only. */
+  marksToEnter: MarksToEnter[]
   /** Money as strings; never parse into floats for arithmetic. */
   fees: {
     collectedToday: string

@@ -36,6 +36,25 @@ test.describe('public pages', () => {
     await page.goto('/login')
     expect(await scan(page)).toEqual([])
   })
+
+  for (const path of ['/privacy', '/terms', '/refunds', '/contact']) {
+    test(`${path} has no WCAG AA violations`, async ({ page }) => {
+      await page.goto(path)
+      await expect(page.getByRole('link', { name: 'contact@blackprism.in' })).toBeVisible()
+      expect(await scan(page)).toEqual([])
+    })
+  }
+})
+
+test.describe('role dashboards', () => {
+  for (const who of ['teacher', 'accountant']) {
+    test(`${who} dashboard has no WCAG AA violations`, async ({ page }) => {
+      await signIn(page, `${who}@e2e.school`)
+      await waitForLoaded(page)
+      await expect(page.getByRole('heading', { name: who === 'teacher' ? 'My classes' : 'Fees still due' })).toBeVisible()
+      expect(await scan(page)).toEqual([])
+    })
+  }
 })
 
 test.describe('signed-in pages', () => {

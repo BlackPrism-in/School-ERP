@@ -117,6 +117,89 @@ export async function dashboardRoutes(app: FastifyInstance) {
         }
       }
 
+      // Class by class: what a teacher works through, and what a principal
+      // checks is still missing.
+      let classes: {
+        sectionId: string
+        className: string
+        sectionName: string
+        students: number
+        marked: number
+        present: number
+        absent: number
+      }[] = []
+      if (attendance && (scope.kind === 'all' || (scope.kind === 'sections' && scope.sectionIds.length))) {
+        const rows = await tx<
+          { sectionId: string; className: string; sectionName: string; students: string; marked: string; present: string; absent: string }[]
+        >`
+          select sec.id as "sectionId", cl.name as "className", sec.name as "sectionName",
+                 count(e.id) as students,
+                 count(ar.id) as marked,
+                 count(ar.id) filter (where ar.status in ('present', 'late')) as present,
+                 count(ar.id) filter (where ar.status = 'absent') as absent
+            from section sec
+            join class_level cl on cl.id = sec.class_level_id
+            join academic_session s on s.id = sec.session_id and s.is_current
+            left join enrolment e on e.section_id = sec.id and e.status = 'enrolled'
+            left join attendance_record ar
+              on ar.enrolment_id = e.id and ar.date = ${today}::date and ar.period_id is null
+           where sec.deleted_at is null
+             and ${scope.kind === 'sections' ? tx`sec.id in ${tx(scope.sectionIds)}` : tx`true`}
+           group by sec.id, cl.name, cl.sort_order, sec.name
+           order by cl.sort_order, cl.name, sec.name
+        `
+        classes = rows.map((r) => ({
+          ...r,
+          students: Number(r.students),
+          marked: Number(r.marked),
+          present: Number(r.present),
+          absent: Number(r.absent),
+        }))
+      }
+
+      // The register refuses these days, so the dashboard must not ask for it.
+      const [holiday] = await tx<{ name: string }[]>`
+        select h.name from holiday h
+          join academic_session s on s.id = h.session_id and s.is_current
+         where h.date = ${today}::date and h.applies_to in ('all', 'students')
+         limit 1
+      `
+
+      // Papers this person teaches that are open for marks and not finished.
+      let marksToEnter: {
+        examId: string
+        examName: string
+        subjectName: string
+        className: string
+        sectionName: string
+        left: number
+      }[] = []
+      if (principal.permissions.has('exam.mark') && scope.kind === 'sections') {
+        const rows = await tx<
+          { examId: string; examName: string; subjectName: string; className: string; sectionName: string; left: string }[]
+        >`
+          select ex.id as "examId", ex.name as "examName", sub.name as "subjectName",
+                 cl.name as "className", sec.name as "sectionName",
+                 count(e.id) filter (where m.id is null) as "left"
+            from teaching_assignment ta
+            join staff st on st.id = ta.staff_id and st.user_id = ${principal.user.userId}
+            join academic_session s on s.id = ta.session_id and s.is_current
+            join section sec on sec.id = ta.section_id and sec.deleted_at is null
+            join class_level cl on cl.id = sec.class_level_id
+            join exam ex on ex.class_level_id = sec.class_level_id
+                        and ex.session_id = ta.session_id and ex.status = 'mark_entry'
+            join exam_subject es on es.exam_id = ex.id and es.subject_id = ta.subject_id
+            join subject sub on sub.id = es.subject_id
+            join enrolment e on e.section_id = sec.id and e.status = 'enrolled'
+            join student stu on stu.id = e.student_id and stu.deleted_at is null
+            left join mark m on m.enrolment_id = e.id and m.exam_subject_id = es.id
+           group by ex.id, sub.name, cl.name, cl.sort_order, sec.name
+          having count(e.id) filter (where m.id is null) > 0
+           order by cl.sort_order, sec.name, sub.name
+        `
+        marksToEnter = rows.map((r) => ({ ...r, left: Number(r.left) }))
+      }
+
       // School-wide money figures only for people who can see all fees.
       let fees: {
         collectedToday: string
@@ -146,6 +229,9 @@ export async function dashboardRoutes(app: FastifyInstance) {
       return {
         today,
         attendance,
+        holiday: holiday ? { name: holiday.name } : null,
+        classes,
+        marksToEnter,
         fees,
         school: school ? { name: school.name } : null,
         session: session

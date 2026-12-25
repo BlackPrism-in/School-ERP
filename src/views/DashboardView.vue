@@ -3,14 +3,28 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import {
-  ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, Plus, UserCog, Users,
+  ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, UserCog, Users,
 } from 'lucide-vue-next'
 import { dashboard, notices } from '../api/endpoints'
-import { can, currentUser, primaryRoleLabel } from '../session'
+import { can, currentUser, hasRole, primaryRoleLabel } from '../session'
+import ClassRegisters from '../components/ClassRegisters.vue'
+import FeeDesk from '../components/FeeDesk.vue'
 import LoadingPanel from '../components/LoadingPanel.vue'
 import ErrorPanel from '../components/ErrorPanel.vue'
 
 const user = currentUser
+
+/**
+ * One page, three jobs. The office runs the school and reads reports, the
+ * accountant works a fee counter, a teacher works through classes. Someone
+ * with two roles gets the wider view.
+ */
+const view = computed(() => {
+  if (hasRole('superadmin', 'admin')) return 'office'
+  if (hasRole('accountant')) return 'fees'
+  if (hasRole('teacher')) return 'teacher'
+  return 'other'
+})
 
 const { data, isPending, isError, error, refetch } = useQuery({
   queryKey: ['dashboard', 'summary'],
@@ -44,13 +58,17 @@ const todayLabel = computed(() => {
 /** Indian grouping, no decimals when whole. Display only; arithmetic stays on the server. */
 function rupees(value: string) {
   const n = Number(value)
-  return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: n % 1 === 0 ? 0 : 2 })
+  return '₹' + n.toLocaleString('en-IN', {
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })
 }
 
 const attendance = computed(() => data.value?.attendance ?? null)
 const attendanceLeft = computed(() =>
   attendance.value ? attendance.value.sectionsTotal - attendance.value.sectionsMarked : 0,
 )
+const notMarked = computed(() => (data.value?.classes ?? []).filter((c) => c.students > 0 && c.marked === 0))
 const presentRate = computed(() => {
   const a = attendance.value
   if (!a) return null
@@ -70,7 +88,7 @@ const people = computed(() => {
   return rows
 })
 
-const isEmpty = computed(() => data.value?.students?.total === 0)
+const isEmpty = computed(() => view.value !== 'teacher' && data.value?.students?.total === 0)
 
 function ago(iso: string) {
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
@@ -87,9 +105,6 @@ function ago(iso: string) {
         <p class="dash-meta">{{ todayLabel || primaryRoleLabel }}</p>
         <h1>{{ greeting }}</h1>
       </div>
-      <RouterLink v-if="can('student.write')" class="dash-btn" to="/app/students?new=1">
-        <Plus :size="17" /> Add student
-      </RouterLink>
     </div>
 
     <LoadingPanel v-if="isPending" label="Loading today…" />
@@ -106,14 +121,25 @@ function ago(iso: string) {
         </div>
       </div>
 
-      <section v-else class="today" aria-label="Today">
+      <ClassRegisters
+        v-if="view === 'teacher'"
+        :classes="data.classes"
+        :marks="data.marksToEnter"
+        :holiday="data.holiday?.name ?? null"
+      />
+
+      <section v-if="!isEmpty" class="today" aria-label="Today">
         <!-- Attendance -->
-        <article v-if="attendance" class="tile tile--leaf">
+        <article v-if="attendance && view === 'office'" class="tile tile--leaf">
           <div class="tile-head">
             <span class="tile-icon"><CalendarCheck2 :size="20" /></span>
             <h2>Attendance</h2>
           </div>
-          <template v-if="attendance.sectionsMarked === 0">
+          <template v-if="data.holiday">
+            <p class="big">Holiday</p>
+            <p class="sub">{{ data.holiday.name }}. No registers today.</p>
+          </template>
+          <template v-else-if="attendance.sectionsMarked === 0">
             <p class="big">Not marked yet</p>
             <p class="sub">{{ attendance.sectionsTotal }} {{ attendance.sectionsTotal === 1 ? 'class is' : 'classes are' }} waiting for today’s register.</p>
           </template>
@@ -129,8 +155,10 @@ function ago(iso: string) {
               {{ attendance.sectionsMarked }} of {{ attendance.sectionsTotal }} classes marked<template v-if="attendanceLeft">, {{ attendanceLeft }} to go</template>
             </p>
           </template>
-          <RouterLink v-if="can('attendance.mark')" class="tile-action" to="/app/attendance">Mark attendance <ArrowRight :size="16" /></RouterLink>
-          <RouterLink v-else class="tile-action" to="/app/attendance/report">See the report <ArrowRight :size="16" /></RouterLink>
+          <p v-if="attendance.sectionsMarked && notMarked.length && !data.holiday" class="sub">
+            Waiting for {{ notMarked.slice(0, 4).map((c) => `${c.className} ${c.sectionName}`).join(', ') }}{{ notMarked.length > 4 ? ` and ${notMarked.length - 4} more` : '' }}.
+          </p>
+          <RouterLink class="tile-action" to="/app/attendance/report">See the report <ArrowRight :size="16" /></RouterLink>
         </article>
 
         <!-- Fees -->
@@ -146,7 +174,7 @@ function ago(iso: string) {
             <div><dt>Overdue students</dt><dd :class="{ alert: fees.overdueStudents > 0 }">{{ fees.overdueStudents }}</dd></div>
           </dl>
           <RouterLink class="tile-action" to="/app/fees">
-            {{ can('fee.collect') ? 'Collect a fee' : 'Open fees' }} <ArrowRight :size="16" />
+            {{ view === 'fees' ? 'Collect a fee' : 'Open fees' }} <ArrowRight :size="16" />
           </RouterLink>
         </article>
 
@@ -171,7 +199,9 @@ function ago(iso: string) {
         </article>
       </section>
 
-      <section v-if="people.length" class="people" aria-label="School at a glance">
+      <FeeDesk v-if="view === 'fees' && !isEmpty" :today="data.today" />
+
+      <section v-if="people.length && view === 'office'" class="people" aria-label="School at a glance">
         <component
           :is="p.to ? RouterLink : 'div'"
           v-for="p in people"

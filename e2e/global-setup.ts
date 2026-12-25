@@ -78,6 +78,7 @@ export default async function globalSetup() {
   // Two-factor is compulsory for admins, so the main one already has it.
   const adminUser = makeUser('admin@e2e.school', 'Olivia Martin', 'admin')
   psql(`update app_user set mfa_enabled = true, mfa_secret = '${ADMIN_TOTP_SECRET}' where id = '${adminUser}'`)
+  makeUser('accountant@e2e.school', 'Bikash Das', 'accountant')
   makeUser('newadmin@e2e.school', 'Nita Rai', 'admin')
   const forgetful = makeUser('forgetful@e2e.school', 'Farah Khan', 'teacher')
   psql(
