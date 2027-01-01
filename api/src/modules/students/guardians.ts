@@ -25,7 +25,8 @@ export async function guardianRoutes(app: FastifyInstance) {
                g.phone, g.alt_phone as "altPhone", g.email, g.occupation,
                sg.relation, sg.is_primary_contact as "isPrimaryContact",
                sg.is_emergency_contact as "isEmergencyContact",
-               sg.is_consent_giver as "isConsentGiver"
+               sg.is_consent_giver as "isConsentGiver",
+               g.whatsapp_alerts as "whatsappAlerts"
           from student_guardian sg
           join guardian g on g.id = sg.guardian_id
          where sg.student_id = ${id} and g.deleted_at is null

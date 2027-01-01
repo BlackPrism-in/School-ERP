@@ -2,7 +2,11 @@ import type { Tx } from '../../db/client.js'
 import { withContext } from '../../db/context.js'
 import { env } from '../../env.js'
 import { sendPush } from '../../lib/fcm.js'
+import { normalizeIndianMobile } from '../../lib/phone.js'
+import { sendWhatsAppAlert, whatsappEnabled } from '../../lib/whatsapp.js'
 import { renderAlert, type AlertKind, type Locale } from './messages.js'
+import { loadAlertSetting } from './settings.js'
+import { whatsAppTemplate } from './whatsapp-messages.js'
 
 type Params = Record<string, string>
 
@@ -10,7 +14,17 @@ type Params = Record<string, string>
 const EXPIRES_HOURS = 12
 const MAX_ATTEMPTS = 5
 
-const on = () => env().PUSH_DRIVER !== 'off'
+const pushOn = () => env().PUSH_DRIVER !== 'off'
+/** Is there any way at all to send? Otherwise nothing is queued. */
+const canSend = (tx: Tx) =>
+  pushOn() ? tx`true` : whatsappEnabled() ? tx`exists (select 1 from alert_setting where whatsapp_on)` : tx`false`
+
+/** These are about right now, so they go out even in the school's quiet hours. */
+const AT_ONCE = new Set<AlertKind>([
+  'absent', 'attendance_corrected', 'fee_received', 'cover', 'leave_requested', 'leave_approved', 'leave_rejected',
+])
+const when = (tx: Tx, kind: AlertKind, at: Date, urgent: boolean) =>
+  urgent || AT_ONCE.has(kind) ? tx`${at}::timestamptz` : tx`after_quiet_hours(${at}::timestamptz)`
 
 /**
  * Queues one alert per person. The same key never alerts a person twice.
@@ -23,12 +37,13 @@ export async function alertUsers(
   params: Params,
   key: string,
   sendAfter: Date = new Date(),
+  urgent = false,
 ): Promise<number> {
-  if (!on() || !userIds.length) return 0
+  if (!userIds.length) return 0
   const rows = await tx`
     insert into alert (tenant_id, user_id, kind, params, dedupe_key, send_after)
-    select app_current_tenant(), u.id, ${kind}, ${tx.json(params)}, ${key}, ${sendAfter}
-      from app_user u where u.id in ${tx([...new Set(userIds)])} and u.status = 'active'
+    select app_current_tenant(), u.id, ${kind}, ${tx.json(params)}, ${key}, ${when(tx, kind, sendAfter, urgent)}
+      from app_user u where u.id in ${tx([...new Set(userIds)])} and u.status = 'active' and ${canSend(tx)}
     on conflict (user_id, dedupe_key) do nothing
     returning 1
   `
@@ -44,18 +59,18 @@ export async function alertFamilies(
   key: string,
   sendAfter: Date = new Date(),
 ): Promise<number> {
-  if (!on() || !enrolmentIds.length) return 0
+  if (!enrolmentIds.length) return 0
   const rows = await tx`
     insert into alert (tenant_id, user_id, kind, params, dedupe_key, send_after)
     select distinct on (g.user_id, e.id) app_current_tenant(), g.user_id, ${kind},
            ${tx.json(params)}::jsonb || jsonb_build_object('child', st.first_name, 'studentId', st.id),
-           ${key} || ':' || e.id, ${sendAfter}
+           ${key} || ':' || e.id, ${when(tx, kind, sendAfter, false)}
       from enrolment e
       join student st on st.id = e.student_id and st.deleted_at is null
       join student_guardian sg on sg.student_id = st.id
       join guardian g on g.id = sg.guardian_id and g.deleted_at is null
       join app_user u on u.id = g.user_id and u.status = 'active'
-     where e.id in ${tx([...new Set(enrolmentIds)])}
+     where e.id in ${tx([...new Set(enrolmentIds)])} and ${canSend(tx)}
     on conflict (user_id, dedupe_key) do nothing
     returning 1
   `
@@ -73,15 +88,42 @@ export async function withdrawAlerts(tx: Tx, kind: AlertKind, enrolmentId: strin
 }
 
 type Waiting = { id: string; user_id: string; kind: string; params: Params; attempts: number }
+type Device = { id: string; user_id: string; token: string; locale: Locale }
+type Ending = { outcome: 'sent' | 'whatsapp' | 'no_device' | 'failed' | null; whatsappId?: string | null; problem?: string }
 
-/** Sends what is waiting. Safe to run twice at once: each alert is claimed first. */
+/** Every phone this person is signed in on. */
+async function push(alert: Waiting, devices: Device[], gone: string[]): Promise<'sent' | 'none' | 'failed'> {
+  let result: 'sent' | 'none' | 'failed' = 'none'
+  for (const device of devices) {
+    const text = renderAlert(alert.kind, alert.params, device.locale)
+    if (!text) continue
+    const data: Record<string, string> = { kind: alert.kind }
+    if (alert.params.studentId) data.studentId = alert.params.studentId
+    const reply = await sendPush({ token: device.token, ...text, data, tag: alert.id }).catch((err: unknown) => {
+      console.error('[push]', err instanceof Error ? err.message : err)
+      return 'failed' as const
+    })
+    // One of two phones failing is not worth alerting the other twice.
+    if (reply === 'sent') result = 'sent'
+    else if (reply === 'gone') gone.push(device.id)
+    else if (result === 'none') result = 'failed'
+  }
+  return result
+}
+
+/**
+ * Sends what is waiting: to the app first, and by WhatsApp to a parent whose
+ * phone has no app, if the school has that on. Safe to run twice at once,
+ * because each alert is claimed first.
+ */
 export async function sendWaitingAlerts(tenantId: string): Promise<number> {
-  if (!on()) return 0
+  if (!pushOn() && !whatsappEnabled()) return 0
+  const inSchool = <T>(fn: (tx: Tx) => Promise<T>) => withContext({ tenantId, userId: null }, fn)
   let sent = 0
   for (;;) {
-    const batch = await withContext({ tenantId, userId: null }, async (tx) => {
+    const batch = await inSchool(async (tx) => {
       await tx`
-        update alert set outcome = 'expired', finished_at = now()
+        update alert set outcome = 'expired', finished_at = now(), problem = 'It was too late to be useful.'
          where outcome is null and attempts = 0 and send_after < now() - make_interval(hours => ${EXPIRES_HOURS})
       `
       // The later send_after is the claim: if this process dies, another
@@ -97,39 +139,60 @@ export async function sendWaitingAlerts(tenantId: string): Promise<number> {
     })
     if (!batch.length) return sent
 
-    const devices = await withContext({ tenantId, userId: null }, (tx) => tx<
-      { id: string; user_id: string; token: string; locale: Locale }[]
-    >`
-      select d.id, d.user_id, d.token, d.locale
-        from device d
-        join user_session s on s.id = d.session_id and s.expires_at > now()
-        join app_user u on u.id = d.user_id and u.status = 'active'
-       where d.user_id in ${tx(batch.map((a) => a.user_id))}
-    `)
+    const people = batch.map((a) => a.user_id)
+    const { devices, phones, setting } = await inSchool(async (tx) => {
+      const setting = await loadAlertSetting(tx)
+      const devices = pushOn()
+        ? await tx<Device[]>`
+            select d.id, d.user_id, d.token, d.locale
+              from device d
+              join user_session s on s.id = d.session_id and s.expires_at > now()
+              join app_user u on u.id = d.user_id and u.status = 'active'
+             where d.user_id in ${tx(people)}
+          `
+        : []
+      // Parents only, and only those who have not said no.
+      const phones = setting.whatsappOn && whatsappEnabled()
+        ? await tx<{ user_id: string; phone: string }[]>`
+            select g.user_id, g.phone from guardian g join app_user u on u.id = g.user_id and u.status = 'active'
+             where g.user_id in ${tx(people)} and g.deleted_at is null and g.whatsapp_alerts
+          `
+        : []
+      return { devices, phones, setting }
+    })
+    let left = setting.whatsappDailyLimit - setting.whatsappUsed
+
+    const byWhatsApp = async (alert: Waiting): Promise<Ending | null> => {
+      const phone = normalizeIndianMobile(phones.find((p) => p.user_id === alert.user_id)?.phone ?? '')
+      const template = setting.whatsappKinds.includes(alert.kind) ? whatsAppTemplate(alert.kind, alert.params, setting.school) : null
+      if (!phone || !template) return null
+      // Sign-in codes share the number's daily allowance, so alerts stop short of it.
+      if (left <= 0) return { outcome: 'failed', problem: 'Today’s WhatsApp limit for the school was reached.' }
+      left -= 1
+      const reply = await sendWhatsAppAlert({ to: phone, template: template.name, language: setting.whatsappLanguage, values: template.values })
+      if (reply.result === 'sent') return { outcome: 'whatsapp', whatsappId: reply.id }
+      left += 1
+      return { outcome: reply.result === 'retry' && alert.attempts < MAX_ATTEMPTS ? null : 'failed', problem: reply.problem }
+    }
 
     await Promise.all(batch.map(async (alert) => {
       const gone: string[] = []
-      let delivered = false
-      let failed = false
-      for (const device of devices.filter((d) => d.user_id === alert.user_id)) {
-        const text = renderAlert(alert.kind, alert.params, device.locale)
-        if (!text) continue
-        const data: Record<string, string> = { kind: alert.kind }
-        if (alert.params.studentId) data.studentId = alert.params.studentId
-        const result = await sendPush({ token: device.token, ...text, data, tag: alert.id }).catch((err: unknown) => {
-          console.error('[push]', err instanceof Error ? err.message : err)
-          return 'failed' as const
-        })
-        if (result === 'sent') delivered = true
-        else if (result === 'gone') gone.push(device.id)
-        else failed = true
-      }
-      // One of two phones failing is not worth alerting the other twice.
-      const outcome = delivered ? 'sent' : !failed ? 'no_device' : alert.attempts >= MAX_ATTEMPTS ? 'failed' : null
-      if (delivered) sent += 1
-      await withContext({ tenantId, userId: null }, async (tx) => {
+      const app = await push(alert, devices.filter((d) => d.user_id === alert.user_id), gone)
+      const ending: Ending =
+        app === 'sent'
+          ? { outcome: 'sent' }
+          : (await byWhatsApp(alert)) ??
+            (app === 'none' ? { outcome: 'no_device' } : { outcome: alert.attempts >= MAX_ATTEMPTS ? 'failed' : null, problem: 'Their phone could not be reached.' })
+      if (ending.outcome === 'sent' || ending.outcome === 'whatsapp') sent += 1
+      await inSchool(async (tx) => {
         if (gone.length) await tx`delete from device where id in ${tx(gone)}`
-        if (outcome) await tx`update alert set outcome = ${outcome}, finished_at = now() where id = ${alert.id}`
+        await tx`
+          update alert set outcome = ${ending.outcome}, problem = ${ending.problem ?? null},
+                 finished_at = ${ending.outcome ? tx`now()` : tx`null`},
+                 whatsapp_id = ${ending.whatsappId ?? null},
+                 whatsapp_status = ${ending.outcome === 'whatsapp' ? 'accepted' : null}
+           where id = ${alert.id}
+        `
       })
     }))
   }

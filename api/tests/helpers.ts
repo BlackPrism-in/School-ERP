@@ -35,6 +35,8 @@ export async function resetSchool(): Promise<Fixture> {
   `
   const tenantId = tenant!.id
   await sql`select seed_system_roles(${tenantId})`
+  // Tests run at any hour; the ones about quiet hours set their own.
+  await sql`insert into alert_setting (tenant_id, quiet_from, quiet_to) values (${tenantId}, null, null)`
 
   const [session] = await sql<{ id: string }[]>`
     insert into academic_session (tenant_id, name, start_date, end_date, is_current, status)

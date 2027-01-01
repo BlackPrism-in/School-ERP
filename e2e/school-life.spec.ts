@@ -361,6 +361,46 @@ test('a parent pays a fee online and gets one receipt', async ({ page, browser }
   await counter.context().close()
 })
 
+test('the principal sees who a notice reached and sets when alerts go out', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/notices')
+  const title = `Early closing ${stamp}`
+  await page.getByRole('button', { name: 'New notice' }).click()
+  await page.getByLabel('Title').fill(title)
+  await page.getByLabel('Message').fill('School closes at noon.')
+  await page.getByLabel('Audience kind').selectOption('role')
+  await page.getByLabel('Audience role').selectOption('guardian')
+  await page.getByRole('button', { name: 'Publish notice' }).click()
+  await page.getByRole('link', { name: `Who got ${title}` }).click()
+  // Nobody here has the app, so every parent is someone to ring.
+  await expect(page.getByRole('heading', { name: /^\d+ (person|people) not reached$/ })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('No app on their phone').first()).toBeVisible()
+  expect(await scan(page)).toEqual([])
+
+  await nav(page, 'alerts').click()
+  await page.getByLabel('About').selectOption('notice')
+  await expect(page.getByRole('heading', { name: /^\d+ (person|people) not reached$/ })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+
+  await page.getByRole('link', { name: 'Alert settings' }).click()
+  await page.getByLabel('Hold alerts at night').check()
+  await page.getByLabel('Until').fill('06:30')
+  await expect(page.getByText(/written after 9:00 pm go out at 6:30 am/)).toBeVisible()
+  await page.getByLabel('Exam results').check()
+  // BlackPrism pays for these, so the principal has no switch for them.
+  await expect(page.getByLabel('Send WhatsApp messages for this school')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Until')).toHaveValue('06:30')
+  await expect(page.getByLabel('Exam results')).toBeChecked()
+  expect(await scan(page)).toEqual([])
+  // Other tests may run at any hour of the night.
+  await page.getByLabel('Hold alerts at night').uncheck()
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+})
+
 // Last: everything above lives in the year this one leaves behind.
 test('the office adds next year, moves a class up and switches over', async ({ page }) => {
   await signIn(page, 'admin@e2e.school')

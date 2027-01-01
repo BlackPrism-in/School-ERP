@@ -304,10 +304,10 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 - [ ] R1-PAY-5 Tested: failed-but-debited, duplicate webhook, timeout, refund, partial refund
 
 **Messaging & notices**
-- [ ] R1-MSG-1 Job queue (pg-boss) + message/delivery-attempt model
-- [ ] ⚡ R1-MSG-2 Push → WhatsApp → SMS fallback with retries, quiet hours, per-recipient status
-- [ ] R1-MSG-3 Receipt and absence messages from approved templates
-- [ ] R1-NOT-1 Admin delivery/read dashboard with a failed-delivery fix list
+- [x] R1-MSG-1 Job queue + message/delivery-attempt model (the `alert` table is the queue; pg-boss was not needed)
+- [x] ⚡ R1-MSG-2 Push → WhatsApp fallback with retries, quiet hours, per-recipient status (no SMS for now)
+- [x] R1-MSG-3 Receipt and absence messages from templates (built; waiting for Meta's approval)
+- [x] R1-NOT-1 Admin delivery/read dashboard with a failed-delivery fix list
 - [ ] R1-NOT-2 Full-text notice search (Postgres)
 - [ ] 🔒 R1-NOT-3 Attachments in private storage, signed URLs, type/size limits
 

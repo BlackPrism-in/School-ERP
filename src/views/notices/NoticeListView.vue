@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Megaphone, Plus, Send, X, Archive } from 'lucide-vue-next'
+import { Megaphone, Plus, Send, X, Archive, BellRing } from 'lucide-vue-next'
 import { notices, school, type NoticeAudience } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can, hasRole } from '../../session'
@@ -169,6 +170,9 @@ function formatWhen(value: string) {
           <button v-if="n.status === 'draft'" class="mini" :disabled="publish.isPending.value" @click="publish.mutate(n.id)">
             <Send :size="14" /> Publish
           </button>
+          <RouterLink v-if="data.alertLog && n.status === 'published'" class="mini" :to="`/app/notices/${n.id}/alerts`" :aria-label="`Who got ${n.title}`">
+            <BellRing :size="14" /> Who got it
+          </RouterLink>
           <button v-if="n.status !== 'archived'" class="mini danger" :disabled="archive.isPending.value" @click="archive.mutate(n.id)">
             <Archive :size="14" /> Archive
           </button>
@@ -320,6 +324,8 @@ function formatWhen(value: string) {
   background: none;
   font: inherit;
   font-size: 0.82rem;
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
 .mini.danger { color: #b91c1c; border-color: rgba(220, 38, 38, 0.3); }

@@ -81,7 +81,7 @@ async function audienceKeysFor(tx: Tx, principal: Principal) {
 }
 
 /** The office writes to anyone and looks after every notice. */
-const isOffice = (p: Principal) => p.permissions.has('notice.write') && p.scope.kind === 'all'
+export const isOffice = (p: Principal) => p.permissions.has('notice.write') && p.scope.kind === 'all'
 
 /** A teacher writes only to classes they teach, one section at a time. */
 function assertAudiencesInScope(principal: Principal, audiences: z.infer<typeof audienceSchema>) {
@@ -93,7 +93,7 @@ function assertAudiencesInScope(principal: Principal, audiences: z.infer<typeof 
 }
 
 /** Loads a notice this person may change: the office any, everyone else their own. */
-async function loadEditable(tx: Tx, principal: Principal, id: string) {
+export async function loadEditable(tx: Tx, principal: Principal, id: string) {
   const [notice] = await tx<{ status: string; created_by: string }[]>`
     select status, created_by from notice where id = ${id}
   `
@@ -174,6 +174,8 @@ export async function noticeRoutes(app: FastifyInstance) {
         page: query.page,
         pageSize: query.pageSize,
         total: rows.length ? Number(rows[0]!.totalCount) : 0,
+        /** This server can say who was alerted. */
+        alertLog: true,
       }
     })
   })
@@ -322,9 +324,9 @@ export async function noticeRoutes(app: FastifyInstance) {
         update notice set status = 'published', published_by = ${principal.user.userId}
          where id = ${id}
       `
-      const [sent] = await tx<{ title: string; publish_at: Date }[]>`select title, publish_at from notice where id = ${id}`
+      const [sent] = await tx<{ title: string; publish_at: Date; priority: string }[]>`select title, publish_at, priority from notice where id = ${id}`
       const readers = (await readersOf(tx, id)).filter((userId) => userId !== principal.user.userId)
-      await alertUsers(tx, readers, 'notice', { title: sent!.title }, `notice:${id}`, sent!.publish_at)
+      await alertUsers(tx, readers, 'notice', { title: sent!.title }, `notice:${id}`, sent!.publish_at, sent!.priority === 'urgent')
       return { id, status: 'published' }
     })
   })

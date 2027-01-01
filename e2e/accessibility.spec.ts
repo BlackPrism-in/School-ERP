@@ -52,6 +52,8 @@ test.describe('signed-in pages', () => {
     ['attendance register', '/app/attendance'],
     ['attendance report', '/app/attendance/report'],
     ['notices', '/app/notices'],
+    ['alerts sent', '/app/alerts'],
+    ['alert settings', '/app/alerts/settings'],
     ['exams', '/app/exams'],
     ['fees', '/app/fees'],
     ['school setup', '/app/setup'],

@@ -4,9 +4,12 @@ import { badRequest, conflict, notFound } from '../../lib/errors.js'
 import { assertSchoolWide, assertStudentInScope } from '../../rbac/scope.js'
 import type { Tx } from '../../db/client.js'
 import { env } from '../../env.js'
+import { whatsappEnabled } from '../../lib/whatsapp.js'
 import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { alertFamilies } from '../alerts/alerts.js'
 import { renderAlert } from '../alerts/messages.js'
+import { loadAlertSetting } from '../alerts/settings.js'
+import { whatsAppPreview } from '../alerts/whatsapp-messages.js'
 import { latestEnrolment } from './bills.js'
 import { lockStudentFees, refreshInvoiceStatuses } from './receipts.js'
 
@@ -34,13 +37,13 @@ const fineRule = z.discriminatedUnion('type', [
 
 const chosen = z.object({ studentIds: z.array(z.string().uuid()).min(1).max(2000).optional() }).optional()
 
-type Target = { enrolmentId: string; name: string; state: 'ready' | 'off' | 'today' | 'no_phone' }
+type Target = { enrolmentId: string; name: string; state: 'ready' | 'whatsapp' | 'off' | 'today' | 'no_phone' }
 
 /**
  * The families a reminder would go to: the ones chosen, or everyone with a
  * fee late or due within a week. `state` says what would happen to each.
  */
-async function remindTargets(tx: Tx, today: string, studentIds?: string[]): Promise<Target[]> {
+async function remindTargets(tx: Tx, today: string, studentIds?: string[], byWhatsApp = false): Promise<Target[]> {
   return tx<Target[]>`
     with owing as (
       select e.student_id
@@ -52,8 +55,9 @@ async function remindTargets(tx: Tx, today: string, studentIds?: string[]): Prom
     select e.id as "enrolmentId", trim(st.first_name || ' ' || coalesce(st.last_name, '')) as name,
            case when not st.fee_reminders then 'off'
                 when reach.accounts > 0 and reach.reminded = reach.accounts then 'today'
-                when reach.phones = 0 then 'no_phone'
-                else 'ready' end as state
+                when reach.phones > 0 then 'ready'
+                when ${byWhatsApp} and reach.numbers > 0 then 'whatsapp'
+                else 'no_phone' end as state
       from owing
       join student st on st.id = owing.student_id and st.deleted_at is null
       cross join lateral (${latestEnrolment(tx, tx`st.id`)}) e
@@ -62,7 +66,8 @@ async function remindTargets(tx: Tx, today: string, studentIds?: string[]): Prom
                count(*) filter (where exists (
                  select 1 from alert a
                   where a.user_id = u.id and a.dedupe_key = 'reminder:' || ${today}::text || ':' || e.id)) as reminded,
-               count(*) filter (where exists (
+               count(*) filter (where g.whatsapp_alerts) as numbers,
+               count(*) filter (where ${env().PUSH_DRIVER !== 'off'} and exists (
                  select 1 from device d join user_session s on s.id = d.session_id and s.expires_at > now()
                   where d.user_id = u.id)) as phones
           from student_guardian sg
@@ -220,7 +225,7 @@ export async function duesRoutes(app: FastifyInstance) {
           -- The last reminder, and whether any of the family's phones got it.
           left join lateral (
             select split_part(a.dedupe_key, ':', 2) as sent_on,
-                   case when bool_or(a.outcome = 'sent') then 'sent'
+                   case when bool_or(a.outcome in ('sent', 'whatsapp')) then 'sent'
                         when bool_or(a.outcome is null) then 'waiting'
                         when bool_or(a.outcome in ('failed', 'expired')) then 'failed'
                         else 'no_phone' end as result
@@ -242,14 +247,20 @@ export async function duesRoutes(app: FastifyInstance) {
     assertSchoolWide(principal.scope)
     const body = chosen.parse(request.body ?? undefined)
     return request.tx(async (tx) => {
-      const targets = await remindTargets(tx, await schoolToday(tx), body?.studentIds)
+      const setting = await loadAlertSetting(tx)
+      const whatsapp = whatsappEnabled() && setting.whatsappOn && setting.whatsappKinds.includes('fee_reminder')
+      const targets = await remindTargets(tx, await schoolToday(tx), body?.studentIds, whatsapp)
       const names = (state: Target['state']) => targets.filter((t) => t.state === state).map((t) => t.name)
       const ready = names('ready')
+      const child = (ready[0] ?? targets[0]?.name ?? 'your child').split(' ')[0]!
       return {
-        alertsOn: env().PUSH_DRIVER !== 'off',
-        message: renderAlert('fee_reminder', { child: (ready[0] ?? targets[0]?.name ?? 'your child').split(' ')[0]! }, 'en'),
+        alertsOn: env().PUSH_DRIVER !== 'off' || whatsapp,
+        message: renderAlert('fee_reminder', { child }, 'en'),
+        whatsappMessage: whatsapp ? whatsAppPreview('fee_reminder', setting.whatsappLanguage, { child }, setting.school) : null,
+        whatsappLeft: whatsapp ? Math.max(0, setting.whatsappDailyLimit - setting.whatsappUsed) : 0,
         students: targets.length,
         ready,
+        byWhatsApp: names('whatsapp'),
         noPhone: names('no_phone'),
         remindedToday: names('today'),
         off: names('off'),

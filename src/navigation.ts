@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BellRing,
   BookOpen,
   CalendarClock,
   CalendarDays,
@@ -76,6 +77,7 @@ const items: NavItem[] = [
   { id: 'homework', label: 'Homework', icon: BookOpen, to: '/app/homework', permission: 'homework.write' },
   { id: 'timetable', label: 'Timetable', icon: CalendarDays, to: '/app/timetable', roles: TEACHING_ROLES },
   { id: 'notices', label: 'Notices', icon: Megaphone, to: '/app/notices', permission: 'notice.read' },
+  { id: 'alerts', label: 'Alerts sent', icon: BellRing, to: '/app/alerts', permission: 'notice.write', roles: ['superadmin', 'admin'] },
   { id: 'exams', label: 'Exams & Marks', icon: FileText, to: '/app/exams', permission: 'exam.read', roles: NOT_PARENTS },
   { id: 'fees', label: 'Fees', icon: WalletCards, to: '/app/fees', permission: 'fee.read', roles: NOT_PARENTS },
   { id: 'leave', label: 'Leave', icon: CalendarClock, to: '/app/leave', roles: STAFF_ROLES },

@@ -103,14 +103,25 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Signing in asks for the authenticator code after the WhatsApp code, or a recovery code. Without two-step sign-in set up, the app says to do that on the website first.
   - Someone with more than one role (a principal who teaches, or has a child at the school) switches sides in More.
   - Arranging cover is still on the website only.
-- [x] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4). Needs migration 0022.
+- [x] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4). Live since 2 Jan 2027, with migration 0022.
   - A fee plan can be split into up to 12 payments, each with its own amount and due date.
   - Late fine per school: fixed, or per day with a maximum, with extra days allowed. It is worked out live, stops the day the fee is paid, and comes back if a cheque bounces. The office can waive it with a reason.
   - "Who hasn't paid": by class, to print, open in Excel or remind. The reminder is shown before it is sent, families can be left out, and the list shows which ones arrived. Reminders only go out once `FIREBASE_SERVICE_ACCOUNT` is in Render.
   - Last year's dues can now be collected, and parents see them, after a student moves up.
   - Fixed: the first bill and the first receipt of a school's second year would have failed, because numbering started again from 00001. New numbers carry the year, like `RCT/2027-28/00001`. A school that already has receipts keeps its old style until its next year.
   - Still on the to-do list: no screen yet to give a student a concession, or to correct a plan after it is saved.
-- [ ] **D4 Alerts that arrive**: phone alerts, then WhatsApp or SMS, showing who got them (R1-MSG-1 to 3).
+- [x] **D4 Alerts that arrive** (R1-MSG-1 to 3, R1-NOT-1). Needs migration 0023.
+  - "Alerts sent" in the menu: for any day, who was not reached and their phone number, absences first. It also names absent children whose parents have no sign-in. Each notice has its own "Who got it", for teachers too.
+  - Quiet hours, 9 pm to 7 am unless the school changes them. Absences, payments, leave, cover and urgent notices still go at once.
+  - WhatsApp for parents without the app. Only BlackPrism can switch it on, because BlackPrism pays, and there is a daily limit. The principal chooses which alerts and the language (English, Bengali or Hindi; Meta has no Nepali).
+  - A parent who replies STOP gets no more, and the office can switch it off for a parent on the student's page.
+  - No SMS for now: Indian SMS needs its own registration (DLT), and WhatsApp covers the same parents.
+  - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render, for alerts in the app.
+  - [ ] Meta approves the messages in `docs/WHATSAPP-TEMPLATES.md`. Start with the two about absence, in English.
+  - [ ] A Bengali and a Hindi speaker check those versions first.
+  - [ ] `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` in Render, then the webhook `https://edunova-api-5sio.onrender.com/webhooks/whatsapp` in the EduNova app at Meta, subscribed to `messages`.
+  - [ ] Meta finishes BlackPrism's business verification (in review on 2 Jan 2027). Until then: 250 different people a day, sign-in codes included.
+  - [ ] Parents agree to WhatsApp messages on the admission form.
 - [ ] **D5 Staff attendance**, then payroll (R3-2, R3-3).
 - [ ] **D6 Marks from Excel**, and Excel student import (R1-IMP-1).
 - [ ] **D7 Lesson plans** the teacher writes and the principal reviews (new).

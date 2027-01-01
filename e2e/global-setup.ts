@@ -43,6 +43,8 @@ export default async function globalSetup() {
     `insert into tenant (slug, name) values ('e2e-school', 'Playwright High School') returning id`,
   )
   psql(`select seed_system_roles('${tenantId}')`)
+  // Tests run at any hour of the night.
+  psql(`insert into alert_setting (tenant_id, quiet_from, quiet_to) values ('${tenantId}', null, null)`)
   psql(`select set_config('app.tenant_id', '${tenantId}', false)`)
 
   const sessionId = psql(

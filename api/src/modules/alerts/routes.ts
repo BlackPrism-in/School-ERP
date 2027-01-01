@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { env } from '../../env.js'
+import { whatsappEnabled } from '../../lib/whatsapp.js'
 import { sendWaitingAlerts } from './alerts.js'
+import { alertOfficeRoutes } from './office.js'
+import { whatsAppWebhook } from './whatsapp-webhook.js'
 
 export async function alertRoutes(app: FastifyInstance) {
   /** PUT /devices — this phone wants alerts, in this language. Sent on every start. */
@@ -37,7 +40,10 @@ export async function alertRoutes(app: FastifyInstance) {
     })
   })
 
-  if (env().PUSH_DRIVER === 'off') return
+  await alertOfficeRoutes(app)
+  await whatsAppWebhook(app)
+
+  if (env().PUSH_DRIVER === 'off' && !whatsappEnabled()) return
 
   let tenantId: string | null = null
   let running: Promise<unknown> | null = null

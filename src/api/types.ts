@@ -115,8 +115,53 @@ export type FeeDue = {
   reminderResult?: 'sent' | 'waiting' | 'failed' | 'no_phone' | null
 }
 export type FineRule = { type: 'fixed' | 'per_day'; amount: string; max: string | null; graceDays: number }
+export type AlertState = 'opened' | 'app' | 'whatsapp' | 'whatsapp_sent' | 'waiting' | 'no_phone' | 'failed'
+export type AlertRow = {
+  id: string
+  kind: string
+  name: string
+  child: string | null
+  phone: string | null
+  state: AlertState
+  /** Nobody in this family got it. */
+  toCall: boolean
+  problem: string | null
+  at: string
+  finishedAt: string | null
+  goesAt: string
+}
+export type AlertLog = {
+  date: string
+  notice: { title: string } | null
+  phoneAlerts: boolean
+  whatsappOn: boolean
+  total: number
+  toCall: number
+  waiting: number
+  opened: number
+  data: AlertRow[]
+  noLogin: { studentId: string; child: string; className: string; name: string | null; phone: string | null }[]
+}
+export type AlertSettings = {
+  quietFrom: string | null
+  quietTo: string | null
+  whatsappOn: boolean
+  whatsappDailyLimit: number
+  whatsappUsed: number
+  whatsappKinds: string[]
+  whatsappLanguage: 'en' | 'bn' | 'hi'
+  phoneAlerts: boolean
+  whatsappConnected: boolean
+  whatsappReports: boolean
+  canSwitchWhatsapp: boolean
+  messages: { kind: string; text: Record<'en' | 'bn' | 'hi', string> }[]
+}
 export type ReminderPreview = {
   alertsOn: boolean
+  /** From here to whatsappLeft, missing from a server that has not been updated yet. */
+  byWhatsApp?: string[]
+  whatsappMessage?: string | null
+  whatsappLeft?: number
   message: { title: string; body: string } | null
   students: number
   ready: string[]
@@ -306,6 +351,7 @@ export type Guardian = {
   email: string | null
   relation: 'father' | 'mother' | 'guardian' | 'other'
   isPrimaryContact: boolean
+  whatsappAlerts?: boolean
 }
 
 // ----------------------------------------------------- timetable, leave

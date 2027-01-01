@@ -82,6 +82,13 @@ const schema = z.object({
   WHATSAPP_TEMPLATE: z.string().default('edunova_login'),
   WHATSAPP_TEMPLATE_LANG: z.string().default('en'),
   WHATSAPP_API_VERSION: z.string().default('v27.0'),
+  /**
+   * Meta's reports on what was delivered, and parents who reply STOP. The app
+   * secret proves a report is Meta's; the verify token is any phrase, typed
+   * here and in Meta's webhook page. Without both, reports are not accepted.
+   */
+  WHATSAPP_APP_SECRET: z.string().min(16).optional(),
+  WHATSAPP_VERIFY_TOKEN: z.string().min(8).optional(),
   LOGIN_CODE_TTL_MINUTES: z.coerce.number().int().positive().default(5),
   LOGIN_CODE_MAX_PER_HOUR: z.coerce.number().int().positive().default(5),
   // Super admin and admin must turn on two-factor before using anything else.
@@ -119,7 +126,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const withDefaults = { ...source }
   if (source.NODE_ENV === 'production' && !source.WHATSAPP_DRIVER) withDefaults.WHATSAPP_DRIVER = 'off'
   // A dashboard field left empty means "not set", not "set to nothing".
-  for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'FIREBASE_SERVICE_ACCOUNT']) {
+  for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'FIREBASE_SERVICE_ACCOUNT', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN']) {
     withDefaults[key] = withDefaults[key]?.trim() || undefined
   }
   if (withDefaults.FIREBASE_SERVICE_ACCOUNT && !withDefaults.PUSH_DRIVER) withDefaults.PUSH_DRIVER = 'fcm'

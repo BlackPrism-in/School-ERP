@@ -36,6 +36,14 @@ const add = useMutation({
   onError: (e) => (addError.value = problemText(e)),
 })
 
+const whatsappError = ref('')
+const whatsapp = useMutation({
+  mutationFn: (v: { id: string; on: boolean }) => onboarding.setWhatsapp(props.studentId, v.id, v.on),
+  onMutate: () => (whatsappError.value = ''),
+  onError: (e) => (whatsappError.value = problemText(e)),
+  onSettled: refresh,
+})
+
 const removing = ref<Guardian | null>(null)
 const removeError = ref('')
 const remove = useMutation({
@@ -58,9 +66,13 @@ const remove = useMutation({
       <li v-for="g in people" :key="g.id">
         <div><strong>{{ nameOf(g) }}</strong><small>{{ RELATION[g.relation] }}, {{ g.phone }}</small></div>
         <span v-if="g.isPrimaryContact" class="ui-chip">First to call</span>
+        <label v-if="g.whatsappAlerts !== undefined && can('student.write')" class="ui-check">
+          <input type="checkbox" :checked="g.whatsappAlerts" :disabled="whatsapp.isPending.value" :aria-label="`WhatsApp alerts for ${nameOf(g)}`" @change="whatsapp.mutate({ id: g.id, on: ($event.target as HTMLInputElement).checked })" /> WhatsApp alerts
+        </label>
         <button v-if="can('student.write')" type="button" class="ui-btn ui-btn--danger ui-btn--small" :aria-label="`Remove ${nameOf(g)}`" @click="removeError = ''; removing = g">Remove</button>
       </li>
     </ul>
+    <p v-if="whatsappError" class="ui-problem" role="alert">{{ whatsappError }}</p>
 
     <AppDialog v-if="adding" title="Add a parent or guardian" @close="adding = false">
       <form class="ui-form" @submit.prevent="add.mutate()">

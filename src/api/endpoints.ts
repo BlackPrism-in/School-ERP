@@ -30,6 +30,8 @@ import type {
   OnlineFee,
   OnlineFeeSettings,
   OpenCover,
+  AlertLog,
+  AlertSettings,
   Paginated,
   PaymentOrder,
   PaymentState,
@@ -273,11 +275,19 @@ export type NoticeSummary = {
 
 export const notices = {
   list: (query: { status?: string; unreadOnly?: boolean; page?: number; pageSize?: number } = {}) =>
-    api.get<Paginated<NoticeSummary>>('/notices', query as Record<string, string | number | undefined>),
+    api.get<Paginated<NoticeSummary> & { alertLog?: boolean }>('/notices', query as Record<string, string | number | undefined>),
   get: (id: string) => api.get<Record<string, unknown>>(`/notices/${id}`),
   create: (input: Record<string, unknown>) => api.post<{ id: string }>('/notices', input),
   publish: (id: string) => api.post<{ id: string; status: string }>(`/notices/${id}/publish`),
   archive: (id: string) => api.delete<{ id: string }>(`/notices/${id}`),
+}
+
+// --------------------------------------------------------------- alerts
+
+export const alerts = {
+  log: (query: { date?: string; kind?: string; noticeId?: string }) => api.get<AlertLog>('/alerts/log', query),
+  settings: () => api.get<AlertSettings>('/alerts/settings'),
+  saveSettings: (input: Record<string, unknown>) => api.put<{ ok: true }>('/alerts/settings', input),
 }
 
 // ---------------------------------------------------------------- exams
@@ -346,6 +356,9 @@ export const onboarding = {
     api.post<{ guardianId: string; reusedExisting: boolean }>(`/students/${studentId}/guardians`, input),
   removeGuardian: (studentId: string, guardianId: string) =>
     api.delete<{ removed: true }>(`/students/${studentId}/guardians/${guardianId}`),
+
+  setWhatsapp: (studentId: string, guardianId: string, on: boolean) =>
+    api.put<{ on: boolean }>(`/students/${studentId}/guardians/${guardianId}/whatsapp`, { on }),
 
   promotePreview: (input: { fromSectionId: string; toSectionId: string }) =>
     api.post<PromotionPlan>('/enrolment/promote/preview', input),

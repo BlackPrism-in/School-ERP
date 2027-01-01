@@ -65,11 +65,12 @@ const send = useMutation({
   mutationFn: () => fees.remind(ticked.value),
   onSuccess: async (r) => {
     asking.value = false
-    done.value = r.alerted ? `Reminder sent for ${plural(preview.data.value?.ready.length ?? 0, 'student')}. The last column shows which ones arrived.` : 'Nothing was sent.'
+    done.value = r.alerted ? `Reminder sent for ${plural(going.value, 'student')}. The last column shows which ones arrived.` : 'Nothing was sent.'
     await queryClient.invalidateQueries({ queryKey: ['fees', 'outstanding'] })
   },
   onError: (e) => (problem.value = problemText(e)),
 })
+const going = computed(() => (preview.data.value ? preview.data.value.ready.length + (preview.data.value.byWhatsApp?.length ?? 0) : 0))
 const names = (list: string[]) => (list.length > 12 ? `${list.slice(0, 12).join(', ')} and ${list.length - 12} more` : list.join(', '))
 </script>
 
@@ -146,7 +147,12 @@ const names = (list: string[]) => (list.length > 12 ? `${list.slice(0, 12).join(
           </div>
           <p class="ui-note">This appears on the parent’s phone, with their own child’s name and in the language they chose. The amount is not shown, because other people can see a phone’s screen.</p>
           <dl class="who">
-            <div><dt>Will get it now</dt><dd>{{ preview.data.value.ready.length ? names(preview.data.value.ready) : 'Nobody' }}</dd></div>
+            <div><dt>Will get it in the app</dt><dd>{{ preview.data.value.ready.length ? names(preview.data.value.ready) : 'Nobody' }}</dd></div>
+            <div v-if="preview.data.value.byWhatsApp?.length">
+              <dt>Will get it on WhatsApp</dt><dd>{{ names(preview.data.value.byWhatsApp) }}</dd>
+              <dd class="words">“{{ preview.data.value.whatsappMessage }}”</dd>
+              <dd v-if="preview.data.value.byWhatsApp.length > (preview.data.value.whatsappLeft ?? 0)" class="short">Only {{ preview.data.value.whatsappLeft }} WhatsApp messages are left today. Call the rest.</dd>
+            </div>
             <div v-if="preview.data.value.noPhone.length"><dt>No app on their phone: call them</dt><dd>{{ names(preview.data.value.noPhone) }}</dd></div>
             <div v-if="preview.data.value.remindedToday.length"><dt>Already reminded today</dt><dd>{{ names(preview.data.value.remindedToday) }}</dd></div>
             <div v-if="preview.data.value.off.length"><dt>Reminders off</dt><dd>{{ names(preview.data.value.off) }}</dd></div>
@@ -156,8 +162,8 @@ const names = (list: string[]) => (list.length > 12 ? `${list.slice(0, 12).join(
       <p v-if="problem" class="ui-problem" role="alert">{{ problem }}</p>
       <div class="ui-actions">
         <button type="button" class="ui-btn ui-btn--quiet" @click="asking = false">Cancel</button>
-        <button type="button" class="ui-btn" :disabled="!preview.data.value?.alertsOn || !preview.data.value.ready.length || send.isPending.value" @click="send.mutate()">
-          Send {{ plural(preview.data.value?.ready.length ?? 0, 'reminder') }}
+        <button type="button" class="ui-btn" :disabled="!preview.data.value?.alertsOn || !going || send.isPending.value" @click="send.mutate()">
+          Send {{ plural(going, 'reminder') }}
         </button>
       </div>
     </AppDialog>
@@ -179,6 +185,7 @@ td a.phone { font-weight: 400; white-space: nowrap; }
 .bubble { display: grid; gap: 3px; margin-bottom: 14px; padding: 13px 16px; border-radius: 16px; background: var(--indigo-50); color: var(--ink); font-size: 0.95rem; }
 .who { display: grid; gap: 12px; margin: 0 0 14px; font-size: 0.92rem; }
 .who dt { font-weight: 600; color: var(--ink); }
+.who .short { color: #9f1239; font-weight: 600; }
 .who dd { margin: 2px 0 0; color: var(--slate); overflow-wrap: anywhere; }
 
 @page dues { size: A4 landscape; margin: 12mm; }

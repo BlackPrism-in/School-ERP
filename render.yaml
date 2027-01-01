@@ -77,6 +77,11 @@ services:
         sync: false
       - key: WHATSAPP_PHONE_NUMBER_ID # from WhatsApp Manager → API setup
         sync: false
+      # Reports of which WhatsApp messages arrived, and STOP replies: both, or neither.
+      - key: WHATSAPP_APP_SECRET # Meta > EduNova app > App settings > Basic
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN # any phrase; the same one goes in Meta's webhook page
+        sync: false
       - key: DATABASE_URL # Supabase SESSION pooler URI (pooler host, port 5432) — not direct (IPv6-only), not 6543
         sync: false
       - key: TENANT_SLUG # must match what `npm run bootstrap` created

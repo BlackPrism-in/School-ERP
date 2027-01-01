@@ -178,6 +178,25 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'notice.read', title: 'Notices · EduNova' },
       },
       {
+        path: 'notices/:noticeId/alerts',
+        name: 'notice-alerts',
+        component: () => import('../views/alerts/AlertLogView.vue'),
+        props: true,
+        meta: { permission: 'notice.write', title: 'Who got this notice · EduNova' },
+      },
+      {
+        path: 'alerts',
+        name: 'alerts',
+        component: () => import('../views/alerts/AlertLogView.vue'),
+        meta: { permission: 'notice.write', roles: ['superadmin', 'admin'], title: 'Alerts sent · EduNova' },
+      },
+      {
+        path: 'alerts/settings',
+        name: 'alert-settings',
+        component: () => import('../views/alerts/AlertSettingsView.vue'),
+        meta: { permission: 'settings.manage', title: 'Alert settings · EduNova' },
+      },
+      {
         path: 'exams',
         name: 'exams',
         component: () => import('../views/exams/ExamListView.vue'),
