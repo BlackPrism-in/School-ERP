@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { ArrowLeft, Settings } from 'lucide-vue-next'
@@ -15,16 +15,18 @@ import type { AlertRow } from '../../api/types'
 
 /** Who was told, and who still needs a phone call: for a day, or for one notice. */
 const props = defineProps<{ noticeId?: string }>()
-const date = ref(isoDay())
+// Opens on the school's own day, which the server knows and this device may not.
+const picked = ref('')
+const today = ref('')
 const kind = ref('')
 const log = useQuery({
-  queryKey: computed(() => ['alerts', 'log', props.noticeId ?? date.value, kind.value]),
-  queryFn: () => alerts.log(props.noticeId ? { noticeId: props.noticeId } : { date: date.value, ...(kind.value ? { kind: kind.value } : {}) }),
-  enabled: computed(() => Boolean(props.noticeId || date.value)),
+  queryKey: computed(() => ['alerts', 'log', props.noticeId ?? picked.value, kind.value]),
+  queryFn: () => alerts.log(props.noticeId ? { noticeId: props.noticeId } : { ...(picked.value ? { date: picked.value } : {}), ...(kind.value ? { kind: kind.value } : {}) }),
   // Keep looking while something is still on its way.
   refetchInterval: (q) => (q.state.data?.waiting ? 20_000 : false),
 })
 const d = computed(() => log.data.value)
+watch(d, (v) => { if (v && !picked.value) today.value = v.date }, { immediate: true })
 const toCall = computed(() => d.value?.data.filter((r) => r.toCall) ?? [])
 const others = computed(() => d.value?.data.filter((r) => !r.toCall) ?? [])
 const calls = computed(() => (d.value ? d.value.toCall + d.value.noLogin.length : 0))
@@ -33,7 +35,7 @@ const notReady = computed(() => log.error.value instanceof ApiError && log.error
 const at = (iso: string) => {
   const t = new Date(iso)
   const time = clock(`${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`)
-  return isoDay(t) === (props.noticeId ? isoDay() : date.value) ? time : `${fullDay(isoDay(t))}, ${time}`
+  return isoDay(t) === (props.noticeId ? isoDay() : picked.value || today.value) ? time : `${fullDay(isoDay(t))}, ${time}`
 }
 const about = (r: AlertRow) => [props.noticeId ? '' : (ALERT_KIND[r.kind] ?? r.kind), r.child].filter(Boolean).join(', ')
 const why = (r: AlertRow) => {
@@ -58,7 +60,7 @@ const why = (r: AlertRow) => {
     </div>
 
     <form v-if="!noticeId" class="pick" @submit.prevent>
-      <label class="ui-field">Day<input v-model="date" type="date" :max="isoDay()" required /></label>
+      <label class="ui-field">Day<input :value="picked || today" type="date" :max="today" required @change="picked = ($event.target as HTMLInputElement).value" /></label>
       <label class="ui-field">About
         <select v-model="kind"><option value="">Everything</option><option v-for="(label, key) in ALERT_KIND" :key="key" :value="key">{{ label }}</option></select>
       </label>
