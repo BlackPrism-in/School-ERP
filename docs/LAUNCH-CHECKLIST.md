@@ -17,6 +17,7 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
 - Two-factor still applies: WhatsApp replaces the password, not the authenticator.
 - A temporary password from the admin stops working once its owner signs in by WhatsApp.
 - You stay signed in until you sign out. Only a session left unused for 90 days lapses. Sign-out, disabling an account and a password change end a session at once.
+- This long sign-in is for the live demo. It is one setting for the whole server (`SESSION_TTL_HOURS`), so decide the rule for real schools before the first one joins (see Phase 2).
 
 ## Done on 16 Dec 2026
 
@@ -38,7 +39,11 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
   - [x] Add a phone number to WhatsApp Business.
   - [ ] "edunova_login" authentication template approved by Meta (submitted, in review). Then set `WHATSAPP_TEMPLATE` to `edunova_login` in render.yaml. Until then codes go out on Meta's approved `login_code` template.
   - [x] `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` in Render, `WHATSAPP_DRIVER=cloud` in render.yaml.
-- [ ] Owner turns on two-factor on the Security page and saves the recovery codes.
+- [x] Owner turned on two-factor on the Security page.
+- [ ] Owner has the recovery codes saved (the Security page can download them or make new ones).
+- [x] Demo school set up: principal, accountant, teacher, one parent, Class 1 A and B, two test students, a timetable lesson and a ₹10 test bill.
+- [ ] Each of those people signs in once with their own WhatsApp code, then every role is tested on the website and the phone.
+- [ ] Store recovery codes scrambled (hashed) instead of as readable text in the database.
 - [ ] Owner sets a password through "Forgot password" (email), as the way in when WhatsApp is down.
 - [x] Two-factor is required for super admin and admin: the API refuses everything else until it is on.
 - [x] Recovery codes work with WhatsApp sign-in, and wrong authenticator codes are limited to five.
@@ -71,14 +76,16 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
 - [x] **Parents:** homework, timetable, results, "Call the school office", and their own pages on the website.
 - [ ] **Online fee payment with Razorpay** (built: the server makes the order, Razorpay's message confirms it, one receipt for each payment):
   - [x] Tested against a stand-in for Razorpay; the real payment window opens under the site's security rules.
-  - [ ] Apply database changes 0017 and 0018 and deploy the API.
+  - [x] Database changes 0017 and 0018 applied and the API deployed.
   - [ ] `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in Render, test keys first.
   - [ ] Webhook in Razorpay to `https://edunova-api-5sio.onrender.com/webhooks/razorpay` for `payment.captured`, `payment.failed` and `order.paid`.
   - [ ] The school's linked account (`acc_…`) entered under Fee setup, and online payment switched on.
   - [ ] Pay once in test mode on the website and once on a phone.
+- [ ] Decide how long people stay signed in at real schools, and make it a per-school setting if it differs from the demo.
+- [x] Supabase's own web API can no longer reach any table (database change 0019).
 - [ ] **Phone alerts with Firebase** (built: absence, homework, notices, results, fees, leave, cover):
   - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render.
-  - [ ] `google-services.json` in `mobile/android/app/`, then a new Android build. It is not kept in this public repository.
+  - [x] `google-services.json` in `mobile/android/app/` and a new Android build installed. The file is not kept in this public repository.
   - [ ] See an absence alert arrive on a real phone.
   - [ ] iPhone alerts need an Apple developer account.
 - [x] Privacy, terms, refund and contact pages, which Razorpay requires.
