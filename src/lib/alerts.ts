@@ -14,6 +14,8 @@ export const ALERT_KIND: Record<string, string> = {
   leave_approved: 'Leave approved',
   leave_rejected: 'Leave not approved',
   cover: 'Cover lesson',
+  plans_sent: 'Lesson plans sent',
+  plan_returned: 'Lesson plan to change',
 }
 
 /** "Sent to their phone" is as far as Google tells us; "Seen" is certain. */

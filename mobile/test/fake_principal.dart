@@ -1,5 +1,6 @@
 import 'package:edunova/api.dart';
 import 'package:edunova/data.dart';
+import 'package:edunova/lessons_data.dart';
 import 'package:edunova/principal_data.dart';
 import 'package:edunova/staff_data.dart';
 import 'package:edunova/teacher_data.dart';
@@ -41,6 +42,7 @@ class FakePrincipal implements PrincipalRepository {
         cover: [CoverGap(date: DateTime(2026, 12, 29), periods: 2, away: 'Anil Roy')],
         money: seesMoney ? const MoneyToday(collected: 1250050, payments: 3, due: 54600000, overdueStudents: 14) : null,
         leaveWaiting: _leave.where((l) => l.leave.status == LeaveStatus.pending).length,
+        plansWaiting: waitingPlans.length,
         // A holiday for everyone is one for the staff too.
         staff: holiday == null ? staff : null,
       );
@@ -89,4 +91,28 @@ class FakePrincipal implements PrincipalRepository {
   Future<void> sendNotice({required NoticeTarget to, required String title, required String body}) async => notes.add('${to.id ?? to.to.name}: $title');
   @override
   Future<void> removeNotice(String id) async => notes.add('removed $id');
+
+  List<LessonPlan> waitingPlans = [
+    LessonPlan(id: 'p1', week: DateTime(2027, 1, 4), topic: 'Fractions', how: 'Pages 40 to 44', status: PlanStatus.sent, version: 2, by: 'Maya Thomas'),
+  ];
+
+  @override
+  Future<PlanWeek> schoolPlans([DateTime? week]) async => PlanWeek(
+        week: week ?? DateTime(2026, 12, 28),
+        thisWeek: DateTime(2026, 12, 28),
+        waiting: [for (final p in waitingPlans) PlanRow(sectionId: 's1', subjectId: 'maths', className: 'Class 5 A', subject: 'Maths', plan: p)],
+        rows: [
+          PlanRow(sectionId: 's1', subjectId: 'maths', className: 'Class 5 A', subject: 'Maths', teachers: 'Maya Thomas', plan: LessonPlan(id: 'p0', week: DateTime(2026, 12, 28), topic: 'Long division', status: PlanStatus.approved)),
+          const PlanRow(sectionId: 's2', subjectId: 'science', className: 'Class 5 B', subject: 'Science', teachers: 'Anil Roy'),
+        ],
+      );
+
+  @override
+  Future<void> answerPlan(LessonPlan plan, {String? note}) async {
+    final r = refuse;
+    refuse = null;
+    if (r != null) throw r;
+    waitingPlans = [];
+    notes.add('plan ${plan.id} v${plan.version}: ${note ?? 'approved'}');
+  }
 }

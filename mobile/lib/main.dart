@@ -113,8 +113,8 @@ class _EduNovaAppState extends State<EduNovaApp> {
     final wanted = alert.forParent
         ? _Side.parent
         : switch (alert.kind) {
-            'leave_requested' => _Side.principal,
-            'leave_approved' || 'leave_rejected' || 'cover' => _Side.teacher,
+            'leave_requested' || 'plans_sent' => _Side.principal,
+            'leave_approved' || 'leave_rejected' || 'cover' || 'plan_returned' => _Side.teacher,
             // Staff notices and the like: anywhere but the parent side.
             _ => now == _Side.parent ? sides.firstOrNull : now,
           };

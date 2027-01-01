@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:edunova/api.dart';
 import 'package:edunova/data.dart';
+import 'package:edunova/lessons_data.dart';
 import 'package:edunova/staff_data.dart';
 import 'package:edunova/teacher_data.dart';
 
@@ -163,4 +164,41 @@ class FakeTeacher implements TeacherRepository {
       ],
     );
   }
+
+  final Map<String, LessonPlan?> plan = {
+    's1': LessonPlan(id: 'p1', week: DateTime(2026, 12, 28), topic: 'Fractions', how: 'Pages 40 to 44', status: PlanStatus.returned, note: 'Add a short test', by: 'Maya Thomas'),
+  };
+
+  @override
+  Future<PlanWeek> plans([DateTime? week]) async => PlanWeek(
+        week: week ?? DateTime(2026, 12, 28),
+        thisWeek: DateTime(2026, 12, 28),
+        canWrite: week == null || !week.isBefore(DateTime(2026, 12, 28)),
+        rows: [
+          for (final (id, name) in [('s1', 'Class 5 A'), ('s2', 'Class 5 B'), ('s3', 'Class 6 B')])
+            PlanRow(sectionId: id, subjectId: 'maths', className: name, subject: 'Maths', periods: 5, before: 'Long division', plan: week == null ? plan[id] : null),
+        ],
+      );
+
+  @override
+  Future<void> writePlan({required DateTime week, required String subjectId, required List<String> sectionIds, required String topic, required String how, required bool send}) async {
+    for (final id in sectionIds) {
+      plan[id] = LessonPlan(id: 'new $id', week: week, topic: topic, how: how, status: send ? PlanStatus.sent : PlanStatus.draft);
+    }
+    notes.add('plan ${isoDate(week)} ${sectionIds.join('+')} ${send ? 'sent' : 'draft'}: $topic');
+  }
+
+  @override
+  Future<void> changePlan(String id, {required String topic, required String how, required bool send}) async => notes.add('changed $id ${send ? 'sent' : 'draft'}: $topic, $how');
+
+  @override
+  Future<void> takeBackPlan(String id) async {
+    final r = refuse;
+    refuse = null;
+    if (r != null) throw r;
+    notes.add('took back $id');
+  }
+
+  @override
+  Future<void> removePlan(String id) async => notes.add('deleted $id');
 }

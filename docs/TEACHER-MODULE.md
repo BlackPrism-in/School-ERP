@@ -20,7 +20,7 @@ used the products. A blank means we did not see it mentioned, not that it is mis
 | Homework or class diary | Yes | Yes | | Yes | Yes | **Built** |
 | Timetable, next class | | | Yes | | | **Built** |
 | Staff leave | Approvals | Yes | Yes | Yes | Yes | **Built** |
-| Lesson plans | Yes | | | | | Later |
+| Lesson plans | Yes | | | | | **Built** |
 | Chat with parents | | | | Yes | | Not planned |
 
 What we took from this:
@@ -61,6 +61,7 @@ The server checks every rule. Hiding a button in the app is only for convenience
 | See students and registers | Classes they teach, or are class teacher of |
 | Mark attendance | Same classes. After the edit window (48 hours by default) only the office can correct it |
 | Set homework | Only the subjects they teach in that class. A class teacher can read everything set for their class |
+| Write a lesson plan | Only the subjects they teach in that class, this week or up to 8 weeks ahead. Teachers who share a subject share its plan |
 | Take a register as cover | Only that class, only that day |
 | Decide leave, arrange cover | The office |
 | Enter marks | Only the subject they are assigned in that class, and only while the exam is open for marks |
@@ -115,6 +116,8 @@ Postgres, each school separated by row-level security, every change audited
 | `GET`, `POST /attendance/register` | Read and save a register, with `version` / `baseVersion` |
 | `GET /teacher/papers` | Papers this teacher still has to mark |
 | `GET`, `POST /exams/subjects/:id/marks` | Mark sheet |
+| `GET /lesson-plans/mine`, `POST /lesson-plans`, `PATCH`, `DELETE /lesson-plans/:id`, `POST …/take-back` | The teacher's plans for a week |
+| `GET /lesson-plans`, `POST /lesson-plans/:id/review` | The principal: what waits, who has sent one, and the answer |
 | `GET /homework/options`, `GET`, `POST /homework`, `PATCH`, `DELETE /homework/:id` | Homework |
 | `POST /homework/:id/files`, `POST /files/:id/link` | A photo or PDF, and a five-minute link to open it |
 | `GET /timetable/mine` | My week and my cover |
@@ -139,13 +142,13 @@ restarts. They carry the phone owner's language. Signing out removes the phone.
 
 ### Not planned for now
 
-Lesson plans, question banks, online classes, open chat, attendance for each period. We will add one when a paying
+Question banks, online classes, open chat, attendance for each period. We will add one when a paying
 school asks for it.
 
 ## 7. Known limits
 
 - The app marks today only. Earlier days are changed on the website.
-- Setting homework, marks, notices and leave need a signal. Only attendance works without one.
+- Homework, marks, notices, leave and lesson plans need a signal. Only attendance works without one.
 - One class cannot have two subjects in the same period, such as a split language group.
 - The app adds photos only. PDFs are added on the website.
 - Attachments are kept in the database, which counts towards its size limit.

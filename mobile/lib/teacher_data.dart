@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
 import 'data.dart';
+import 'lessons_data.dart';
 import 'staff_data.dart';
 
 String isoDate(DateTime d) =>
@@ -220,7 +221,7 @@ class LeaveList {
   bool canCancel(Leave l) => l.status == LeaveStatus.pending || (l.status == LeaveStatus.approved && l.from.isAfter(today));
 }
 
-abstract class TeacherRepository implements NoticeWriter {
+abstract class TeacherRepository implements NoticeWriter, PlanWriter {
   Future<TeacherDay> day();
   Future<Register> register(String sectionId, String date);
   Future<Sent> sendRegister(RegisterDraft draft, {bool overwrite = false});
@@ -255,7 +256,7 @@ abstract class TeacherRepository implements NoticeWriter {
   Future<MyMonth> myAttendance([DateTime? month]);
 }
 
-class ApiTeacherRepository with ApiNoticeWriter implements TeacherRepository {
+class ApiTeacherRepository with ApiNoticeWriter, ApiPlanWriter implements TeacherRepository {
   ApiTeacherRepository(this.api, {FlutterSecureStorage? storage, DateTime Function()? now})
       : _store = storage ?? const FlutterSecureStorage(),
         _now = now ?? DateTime.now;

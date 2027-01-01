@@ -76,6 +76,18 @@ const MESSAGES = {
     hi: { title: 'आपकी छुट्टी मंज़ूर नहीं हुई', body: '{dates}। विवरण ऐप में देखें।' },
     ne: { title: 'तपाईंको बिदा स्वीकृत भएन', body: '{dates}। विवरण एपमा हेर्नुहोस्।' },
   },
+  plans_sent: {
+    en: { title: '{name} sent lesson plans', body: 'For the week of {week}.' },
+    bn: { title: '{name} পাঠ পরিকল্পনা পাঠিয়েছেন', body: '{week} থেকে শুরু সপ্তাহের জন্য।' },
+    hi: { title: '{name} ने पाठ योजना भेजी', body: '{week} से शुरू होने वाले सप्ताह के लिए।' },
+    ne: { title: '{name} ले पाठ योजना पठाउनुभयो', body: '{week} देखि सुरु हुने हप्ताका लागि।' },
+  },
+  plan_returned: {
+    en: { title: 'Please change a lesson plan', body: '{class}, {subject}. Open the app to see why.' },
+    bn: { title: 'একটি পাঠ পরিকল্পনা বদলাতে হবে', body: '{class}, {subject}। কারণ অ্যাপে দেখুন।' },
+    hi: { title: 'एक पाठ योजना बदलनी है', body: '{class}, {subject}। कारण ऐप में देखें।' },
+    ne: { title: 'एउटा पाठ योजना परिवर्तन गर्नुपर्छ', body: '{class}, {subject}। कारण एपमा हेर्नुहोस्।' },
+  },
   cover: {
     en: { title: 'You are covering {class}', body: '{date}, {period}: {subject}' },
     bn: { title: 'আপনি {class}-এর ক্লাস নেবেন', body: '{date}, {period}: {subject}' },

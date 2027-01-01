@@ -5,6 +5,7 @@ import 'alerts.dart';
 import 'api.dart';
 import 'data.dart';
 import 'l10n.dart';
+import 'lessons.dart';
 import 'more.dart';
 import 'notices.dart';
 import 'principal_data.dart';
@@ -74,6 +75,12 @@ class _PrincipalShellState extends State<PrincipalShell> with WidgetsBindingObse
       _tab = alert.kind.startsWith('leave_') ? 1 : alert.kind == 'notice' ? 2 : 0;
       _version++;
     });
+    if (alert.kind == 'plans_sent') _plans();
+  }
+
+  Future<void> _plans() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SchoolPlansPage(repo: widget.repo)));
+    if (mounted) setState(() => _version++);
   }
 
   Future<SchoolDay> _day() async {
@@ -113,10 +120,10 @@ class _PrincipalShellState extends State<PrincipalShell> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final s = S.of(context);
     final page = switch (_tab) {
-      0 => _SchoolToday(key: ValueKey('day$_version'), name: widget.name, load: _day, onLeave: () => setState(() => _tab = 1), onStaff: _staff),
+      0 => _SchoolToday(key: ValueKey('day$_version'), name: widget.name, load: _day, onLeave: () => setState(() => _tab = 1), onStaff: _staff, onPlans: _plans),
       1 => _Requests(key: ValueKey('leave$_version'), repo: widget.repo, load: _requests, onAnswered: () => setState(() => _version++)),
       2 => NoticesPage(repo: widget.repo, onWrite: _write),
-      _ => MorePage(school: _last?.school ?? '', onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switches: widget.switches),
+      _ => MorePage(links: [(Icons.auto_stories_outlined, s.lessonPlans, _plans)], school: _last?.school ?? '', onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switches: widget.switches),
     };
     Widget leaveIcon(Icon icon) => ValueListenableBuilder(
           valueListenable: _waiting,
@@ -139,10 +146,10 @@ class _PrincipalShellState extends State<PrincipalShell> with WidgetsBindingObse
 }
 
 class _SchoolToday extends StatelessWidget {
-  const _SchoolToday({super.key, required this.name, required this.load, required this.onLeave, required this.onStaff});
+  const _SchoolToday({super.key, required this.name, required this.load, required this.onLeave, required this.onStaff, required this.onPlans});
   final String name;
   final Future<SchoolDay> Function() load;
-  final VoidCallback onLeave, onStaff;
+  final VoidCallback onLeave, onStaff, onPlans;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +177,19 @@ class _SchoolToday extends StatelessWidget {
                 title: Text(s.requestsWaiting(day.leaveWaiting), style: t.titleMedium),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: onLeave,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (day.plansWaiting > 0) ...[
+            Card(
+              child: ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                leading: const ToneIcon(Icons.auto_stories_outlined, bg: Brand.indigo50, fg: Brand.indigo),
+                title: Text(s.plansWaiting(day.plansWaiting), style: t.titleMedium),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onPlans,
               ),
             ),
             const SizedBox(height: 12),
@@ -309,13 +329,7 @@ class _Requests extends StatelessWidget {
     if (approve) {
       if (!await confirm(context, title: s.approveFor(r.name), body: '${leaveDays(context, r.leave)}\n${r.leave.reason}', yes: s.approve)) return;
     } else {
-      note = await showModalBottomSheet<String>(
-        context: context,
-        backgroundColor: Colors.white,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (_) => _WhyNot(name: r.name),
-      );
+      note = await askWhy(context, title: s.turnDownFor(r.name), help: s.turnDownHelp, label: s.reason, yes: s.turnDown);
       if (note == null) return;
     }
     if (!context.mounted) return;
@@ -373,56 +387,6 @@ class _Requests extends StatelessWidget {
           ],
         ]);
       },
-    );
-  }
-}
-
-/// Turning leave down needs a reason: it is what the person is shown.
-class _WhyNot extends StatefulWidget {
-  const _WhyNot({required this.name});
-  final String name;
-
-  @override
-  State<_WhyNot> createState() => _WhyNotState();
-}
-
-class _WhyNotState extends State<_WhyNot> {
-  final _why = TextEditingController();
-
-  @override
-  void dispose() {
-    _why.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final t = Theme.of(context).textTheme;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(s.turnDownFor(widget.name), style: t.headlineSmall),
-          const SizedBox(height: 8),
-          Text(s.turnDownHelp, style: t.bodyLarge!.copyWith(color: Brand.slate, height: 1.5)),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _why,
-            autofocus: true,
-            minLines: 2,
-            maxLines: 5,
-            maxLength: 300,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(labelText: s.reason, alignLabelWithHint: true),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _why.text.trim().length >= 3 ? () => Navigator.of(context).pop(_why.text.trim()) : null, child: Text(s.turnDown)),
-          const SizedBox(height: 10),
-          OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.cancel)),
-        ]),
-      ),
     );
   }
 }

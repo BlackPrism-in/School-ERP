@@ -210,6 +210,66 @@ Future<bool?> choose(BuildContext context, {required String title, required Stri
       },
     );
 
+/// Saying no needs a reason: it is what the other person is shown. Null when closed.
+Future<String?> askWhy(BuildContext context, {required String title, required String help, required String label, required String yes, int maxLength = 300}) =>
+    showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _Why(title: title, help: help, label: label, yes: yes, maxLength: maxLength),
+    );
+
+class _Why extends StatefulWidget {
+  const _Why({required this.title, required this.help, required this.label, required this.yes, required this.maxLength});
+  final String title, help, label, yes;
+  final int maxLength;
+
+  @override
+  State<_Why> createState() => _WhyState();
+}
+
+class _WhyState extends State<_Why> {
+  final _why = TextEditingController();
+
+  @override
+  void dispose() {
+    _why.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final why = _why.text.trim();
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(widget.title, style: t.headlineSmall),
+          const SizedBox(height: 8),
+          Text(widget.help, style: t.bodyLarge!.copyWith(color: Brand.slate, height: 1.5)),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _why,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 5,
+            maxLength: widget.maxLength,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: widget.label, alignLabelWithHint: true),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: why.length >= 3 ? () => Navigator.of(context).pop(why) : null, child: Text(widget.yes)),
+          const SizedBox(height: 10),
+          OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: Text(S.of(context).cancel)),
+        ]),
+      ),
+    );
+  }
+}
+
 /// A page that only explains why there is nothing to show.
 class ExplainPage extends StatelessWidget {
   const ExplainPage({super.key, required this.title, required this.body, required this.action, required this.onAction, this.onRetry});

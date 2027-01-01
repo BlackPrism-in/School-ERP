@@ -6,7 +6,7 @@ import {
   ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, UserCheck, UserCog, Users,
 } from 'lucide-vue-next'
 import { dashboard, notices } from '../api/endpoints'
-import { shortDay } from '../lib/format'
+import { plural, shortDay } from '../lib/format'
 import { can, currentUser, hasRole, primaryRoleLabel } from '../session'
 import ClassRegisters from '../components/ClassRegisters.vue'
 import FeeDesk from '../components/FeeDesk.vue'
@@ -149,6 +149,18 @@ function ago(iso: string) {
               <small>Away: {{ c.away }}</small>
             </div>
             <RouterLink class="dash-btn" :to="{ path: '/app/timetable', query: { tab: 'cover', date: c.date } }" :aria-label="`Arrange cover for ${c.date === data.today ? 'today' : shortDay(c.date)}`">Arrange cover</RouterLink>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="data.plansWaiting" class="cover" aria-label="Lesson plans to read">
+        <ul>
+          <li>
+            <div>
+              <strong>{{ plural(data.plansWaiting, 'lesson plan') }} to read</strong>
+              <small>The teachers are waiting for your answer.</small>
+            </div>
+            <RouterLink class="dash-btn" to="/app/lesson-plans">Read {{ data.plansWaiting === 1 ? 'it' : 'them' }}</RouterLink>
           </li>
         </ul>
       </section>

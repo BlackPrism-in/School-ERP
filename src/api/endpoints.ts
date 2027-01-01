@@ -53,6 +53,8 @@ import type {
   StudentFees,
   Subject,
   TimetableEntry,
+  MyPlans,
+  SchoolPlans,
 } from './types'
 
 export const auth = {
@@ -175,6 +177,18 @@ export const leave = {
   cancel: (id: string) => api.post<{ id: string }>(`/leave/${id}/cancel`),
   all: () => api.get<{ today: string; data: StaffLeave[] }>('/leave'),
   decide: (id: string, input: { approve: boolean; note?: string }) => api.post<{ id: string; coverFrom?: string | null }>(`/leave/${id}/decide`, input),
+}
+
+type PlanText = { topic: string; how: string; send: boolean }
+
+export const lessonPlans = {
+  mine: (week?: string) => api.get<MyPlans>('/lesson-plans/mine', { week }),
+  create: (input: PlanText & { week: string; subjectId: string; sectionIds: string[] }) => api.post<{ ids: string[] }>('/lesson-plans', input),
+  update: (id: string, input: PlanText) => api.patch<{ id: string }>(`/lesson-plans/${id}`, input),
+  takeBack: (id: string) => api.post<{ id: string }>(`/lesson-plans/${id}/take-back`),
+  remove: (id: string) => api.delete<{ id: string }>(`/lesson-plans/${id}`),
+  school: (week?: string) => api.get<SchoolPlans>('/lesson-plans', { week }),
+  review: (id: string, input: { approve: boolean; version: number; note?: string }) => api.post<{ id: string }>(`/lesson-plans/${id}/review`, input),
 }
 
 export type HomeworkInput = { sectionId: string; subjectId: string; title: string; body: string; dueDate: string }

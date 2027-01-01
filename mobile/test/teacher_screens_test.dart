@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:edunova/api.dart';
 import 'package:edunova/l10n.dart';
+import 'package:edunova/lessons_data.dart';
 import 'package:edunova/teacher.dart';
 import 'package:edunova/teacher_data.dart';
 import 'package:edunova/teacher_homework.dart';
@@ -351,7 +352,87 @@ void main() {
     expect(repo.notes.last, 'leave 2026-12-28 2026-12-28: Fever');
   });
 
+  Future<void> openPlans(WidgetTester t) async {
+    await start(t);
+    await tap(t, find.text('More'));
+    await tap(t, find.text('Lesson plans'));
+  }
+
+  testWidgets('writes one lesson plan for two classes and sends it', (t) async {
+    await openPlans(t);
+    expect(find.text('This week'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Write plan').first, 200, scrollable: find.byType(Scrollable).first);
+    await tap(t, find.text('Write plan').first);
+    expect(find.text('Plan before this: Long division'), findsOneWidget);
+    // Class 5 A has a plan already, so it is not offered.
+    expect(find.byType(FilterChip), findsOneWidget);
+    expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await t.enterText(find.byType(TextField).first, 'Decimals');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Class 6 B'));
+    await tap(t, find.text('Send to the principal'));
+    expect(repo.notes, ['plan 2026-12-28 s2+s3 sent: Decimals']);
+    expect(find.text('Sent to the principal'), findsOneWidget);
+  });
+
+  testWidgets('changes a plan the principal sent back, or deletes it', (t) async {
+    await openPlans(t);
+    expect(find.text('Please change'), findsOneWidget);
+    expect(find.text('Principal: Add a short test'), findsOneWidget);
+    await tap(t, find.text('Change'));
+    expect(find.byType(FilterChip), findsNothing);
+    await t.enterText(find.byType(TextField).last, 'Pages 40 to 44, test on Friday');
+    await t.pumpAndSettle();
+    await tap(t, find.byType(BackButton));
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tap(t, find.text('Keep editing'));
+    await tap(t, find.text('Save draft'));
+    expect(repo.notes, ['changed p1 draft: Fractions, Pages 40 to 44, test on Friday']);
+
+    await tap(t, find.text('Change'));
+    await tap(t, find.byTooltip('Delete this plan'));
+    await tap(t, find.text('Delete'));
+    expect(repo.notes.last, 'deleted p1');
+  });
+
+  testWidgets('takes a sent plan back, unless it was answered meanwhile', (t) async {
+    repo.plan['s1'] = LessonPlan(id: 'p1', week: DateTime(2026, 12, 28), topic: 'Fractions', status: PlanStatus.sent);
+    await openPlans(t);
+    expect(find.text('With the principal'), findsOneWidget);
+    repo.refuse = const ApiException('plan_answered', 'The principal has already answered this plan.');
+    await tap(t, find.text('Take back'));
+    expect(find.text('The principal has already answered this plan.'), findsOneWidget);
+    await tap(t, find.text('Take back'));
+    expect(repo.notes, ['took back p1']);
+  });
+
+  testWidgets('a week that has passed can only be read', (t) async {
+    await openPlans(t);
+    await tap(t, find.byTooltip('Week before'));
+    expect(find.text('Last week'), findsOneWidget);
+    expect(find.text('Write plan'), findsNothing);
+    expect(find.text('No plan was written.'), findsWidgets);
+  });
+
   for (final code in ['en', 'bn', 'hi', 'ne']) {
+    testWidgets('lesson plans fit large text in $code, with one kind of digit', (t) async {
+      final s = S(code);
+      await start(t, locale: Locale(code), textScale: 2);
+      await tap(t, find.text(s.more));
+      await tap(t, find.text(s.lessonPlans));
+      void check() {
+        expect(t.takeException(), isNull);
+        for (final w in t.widgetList<RichText>(find.byType(RichText))) {
+          expect(w.text.toPlainText(), isNot(matches(RegExp('[০-৯०-९]'))));
+        }
+      }
+
+      check();
+      await t.ensureVisible(find.text(s.change));
+      await tap(t, find.text(s.change));
+      check();
+    });
+
     testWidgets('their own attendance fits large text in $code, with one kind of digit', (t) async {
       final s = S(code);
       await start(t, locale: Locale(code), textScale: 2);

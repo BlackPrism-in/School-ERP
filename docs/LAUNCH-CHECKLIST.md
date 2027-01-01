@@ -134,14 +134,20 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] The salary parts the school pays (basic, DA, HRA, others) and how a day's pay is worked out for absence.
   - [ ] Which leave is paid, and how many days a year.
   - [ ] A payslip and a salary sheet the school uses today, to match.
-- [x] **D6 Marks from Excel**, and Excel student import (R1-IMP-1). Built 2 Jan 2027, no migration needed.
+- [x] **D6 Marks from Excel**, and Excel student import (R1-IMP-1). Live since 2 Jan 2027.
   - Marks: a teacher gets the class as an Excel sheet, or uses their own list, and the marks fill in on the screen. Nothing is kept until they press Save marks.
   - A sheet made for another exam, subject or class is refused. A row whose roll number and name don't match is left out and listed.
   - Students: an `.xlsx` or CSV file as the school keeps it, with its columns matched on screen. Every mistake is listed with its row, and the file can be downloaded with the mistakes marked.
   - Brothers and sisters share one parent. A mobile number that belongs to someone with another name is pointed out before anything is saved.
   - The file is read on the person's own computer and is not stored.
   - Not yet: fee plans and old dues from Excel (the rest of R1-IMP-1).
-- [ ] **D7 Lesson plans** the teacher writes and the principal reviews (new).
+- [x] **D7 Lesson plans** the teacher writes and the principal reviews (new). Built 2 Jan 2027. Needs migration 0024 before the server is deployed.
+  - One plan for each subject in each class, week by week: what they will learn, and how. The same plan can go to several classes at once.
+  - The principal approves it or asks for a change in writing. The teacher gets an alert, changes it and sends it again.
+  - A plan that was changed after the principal opened it can't be approved unread.
+  - The principal also sees which classes have no plan for the week. Drafts stay private to the teachers of that subject.
+  - On the website and in the app. Parents and students don't see plans.
+  - Not yet: files on a plan, and marking what was really taught.
 - [ ] **D8 Certificates and ID cards** (R2-4), then government exports (R2-5).
 - [ ] **D9 A screen showing who changed what.** The records exist; the principal can't see them.
 

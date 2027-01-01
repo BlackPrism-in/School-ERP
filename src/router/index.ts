@@ -166,6 +166,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'homework.write', title: 'Homework · EduNova' },
       },
       {
+        path: 'lesson-plans',
+        name: 'lesson-plans',
+        component: () => import('../views/lessons/LessonPlansView.vue'),
+        meta: { permission: 'homework.write', title: 'Lesson plans · EduNova' },
+      },
+      {
         path: 'timetable',
         name: 'timetable',
         component: () => import('../views/timetable/TimetableView.vue'),

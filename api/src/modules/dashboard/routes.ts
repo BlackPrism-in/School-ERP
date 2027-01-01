@@ -33,7 +33,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
       // None of these needs another's answer, so they are asked all at once:
       // one trip to the database instead of ten.
-      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due], cover, [staffToday]] =
+      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due], cover, [staffToday], [plans]] =
         await Promise.all([
           tx<{ today: string; school: string }[]>`
             select to_char(${today}, 'YYYY-MM-DD') as today, name as school from tenant where id = app_current_tenant()
@@ -141,6 +141,11 @@ export async function dashboardRoutes(app: FastifyInstance) {
                        and (st.join_date is null or st.join_date <= ${today}) and (st.exit_date is null or st.exit_date >= ${today})) d
               `
             : [],
+          may('staff.write')
+            ? tx<{ waiting: number }[]>`
+                select count(*)::int as waiting from lesson_plan where status = 'sent' and session_id = ${thisYear}
+              `
+            : [],
         ])
 
       return {
@@ -151,6 +156,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
         classes: classes.map((c) => ({ ...c, cover: covers.includes(c.sectionId) })),
         coverNeeded: cover,
         staffToday: staffToday ?? null,
+        plansWaiting: plans?.waiting ?? 0,
         marksToEnter: papers.filter((p) => p.left > 0),
         fees: paid && due ? { ...paid, ...due } : null,
         school: { name: day!.school },

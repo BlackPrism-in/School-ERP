@@ -21,6 +21,13 @@ export const shortDay = (iso: string) => calendar(iso).toLocaleDateString('en-IN
 export const fullDay = (iso: string) => calendar(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 export const dayRange = (from: string, to: string) => (from === to ? shortDay(from) : `${shortDay(from)} to ${shortDay(to)}`)
 
+/** A calendar date some days on, or back. */
+export function addDays(iso: string, days: number): string {
+  const d = calendar(iso)
+  d.setDate(d.getDate() + days)
+  return isoDay(d)
+}
+
 /** "Today", "Tomorrow" or the day, counted from the school's own date. */
 export function dueLabel(iso: string, today: string): string {
   const days = Math.round((calendar(iso).getTime() - calendar(today).getTime()) / 86_400_000)

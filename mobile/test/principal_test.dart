@@ -241,6 +241,38 @@ void main() {
     expect(tapped.value, isNull);
   });
 
+  testWidgets('reads a lesson plan from Today and approves it', (t) async {
+    await start(t);
+    await tap(t, find.text('1 lesson plan to read'));
+    expect(find.text('Pages 40 to 44'), findsOneWidget);
+    await tap(t, find.text('Approve'));
+    expect(repo.notes, ['plan p1 v2: approved']);
+    expect(find.text('No plans are waiting for your answer.'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Not sent'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('1 of 2 plans sent'), findsOneWidget);
+    await tap(t, find.byType(BackButton));
+    expect(find.text('1 lesson plan to read'), findsNothing);
+  });
+
+  testWidgets('a tapped plan alert opens the plans; asking for a change needs words', (t) async {
+    final tapped = ValueNotifier<Alert?>(const Alert(kind: 'plans_sent'));
+    addTearDown(tapped.dispose);
+    await start(t, tapped: tapped);
+    await tap(t, find.text('Ask for a change'));
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send back')).onPressed, isNull);
+    await t.enterText(find.byType(TextField), 'Add a test');
+    await t.pumpAndSettle();
+    repo.refuse = const ApiException('plan_changed', 'The teacher has changed this plan since you opened it. Read it again.');
+    await tap(t, find.text('Send back'));
+    expect(find.textContaining('Read it again'), findsOneWidget);
+    expect(repo.notes, isEmpty);
+    await tap(t, find.text('Ask for a change'));
+    await t.enterText(find.byType(TextField), 'Add a test');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Send back'));
+    expect(repo.notes, ['plan p1 v2: Add a test']);
+  });
+
   testWidgets('More switches to the other sides of the app', (t) async {
     final went = <String>[];
     await start(t, switches: [('Switch to my classes', () => went.add('teacher')), ('Switch to my children', () => went.add('parent'))]);
@@ -269,6 +301,19 @@ void main() {
       expect(t.takeException(), isNull, reason: s.staffAttendance);
       await tap(t, find.text(s.save));
       expect(t.takeException(), isNull, reason: s.saveStaffQuestion);
+    });
+
+    testWidgets('$code: lesson plans fit at twice the text size, with one kind of digit', (t) async {
+      final s = S(code);
+      final tapped = ValueNotifier<Alert?>(const Alert(kind: 'plans_sent'));
+      addTearDown(tapped.dispose);
+      await start(t, locale: Locale(code), textScale: 2, tapped: tapped);
+      expect(t.takeException(), isNull);
+      for (final w in t.widgetList<RichText>(find.byType(RichText))) {
+        expect(w.text.toPlainText(), isNot(matches(RegExp('[০-৯०-९]'))));
+      }
+      await t.scrollUntilVisible(find.text(s.planNotSent), 200, scrollable: find.byType(Scrollable).first);
+      expect(t.takeException(), isNull);
     });
   }
 
@@ -357,6 +402,8 @@ void main() {
           '/api/staff-attendance' => http.Response(
               '{"date":"2026-12-28","today":"2026-12-28","holiday":null,"data":[{"staffId":"p1","name":"Maya Thomas","employeeNo":"1","designation":null,"status":null,"onLeave":true}]}', 200),
           '/api/leave/l1/decide' => http.Response('{"id":"l1","status":"approved","coverFrom":"2027-01-04"}', 200),
+          '/api/lesson-plans' => http.Response(
+              '{"today":"2026-12-28","week":"2026-12-28","thisWeek":"2026-12-28","waiting":[{"id":"p1","weekStart":"2027-01-04","topic":"Fractions","how":"","status":"sent","version":3,"note":null,"writtenBy":"Maya Thomas","reviewedBy":null,"className":"Class 5","sectionName":"A","subjectName":"Maths"}],"data":[{"sectionId":"a","subjectId":"m","className":"Class 5","sectionName":"A","subjectName":"Maths","teachers":"Maya Thomas","plan":null}]}', 200),
           '/api/notices' when req.method == 'POST' => http.Response('{"id":"n1"}', 201),
           '/api/notices' => http.Response('{"data":[]}', 200),
           _ => http.Response('{}', 200),
@@ -384,6 +431,22 @@ void main() {
     test('with no signal the error is the plain one', () async {
       down = true;
       await expectLater(live.day(), throwsA(isA<ApiException>().having((e) => e.offline, 'offline', isTrue)));
+    });
+
+    test('reads lesson plans and answers the words that were read', () async {
+      expect((await live.day()).plansWaiting, 0, reason: 'an older server does not send it');
+      calls.clear();
+      final page = await live.schoolPlans(DateTime(2026, 12, 28));
+      expect((page.rows.single.plan, page.waiting.single.className), (null, 'Class 5 A'));
+      final plan = page.waiting.single.plan!;
+      expect((plan.week, plan.by), (DateTime(2027, 1, 4), 'Maya Thomas'));
+      await live.answerPlan(plan);
+      await live.answerPlan(plan, note: 'Add a test');
+      expect(calls, [
+        'GET /api/lesson-plans?week=2026-12-28',
+        'POST /api/lesson-plans/p1/review {"approve":true,"version":3}',
+        'POST /api/lesson-plans/p1/review {"approve":false,"version":3,"note":"Add a test"}',
+      ]);
     });
 
     test('answers leave, and asks only for notices that were sent', () async {

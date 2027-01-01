@@ -339,4 +339,43 @@ class S {
   String approveFor(String name) => _t({'en': 'Approve leave for $name?', 'bn': '$name-এর ছুটি অনুমোদন করবেন?', 'hi': '$name की छुट्टी मंज़ूर करें?', 'ne': '$name को बिदा स्वीकृत गर्ने?'});
   String turnDownFor(String name) => _t({'en': 'Turn down leave for $name?', 'bn': '$name-এর ছুটি নামঞ্জুর করবেন?', 'hi': '$name की छुट्टी नामंज़ूर करें?', 'ne': '$name को बिदा अस्वीकृत गर्ने?'});
   String approvedNeedsCover(String date) => _t({'en': 'Approved. Their classes need cover from $date. Arrange it on the website.', 'bn': 'অনুমোদিত। $date থেকে তাঁদের ক্লাসে বদলি শিক্ষক লাগবে। ওয়েবসাইটে ঠিক করুন।', 'hi': 'मंज़ूर। $date से उनकी कक्षाओं के लिए दूसरा शिक्षक चाहिए। वेबसाइट पर तय करें।', 'ne': 'स्वीकृत। $date देखि उहाँका कक्षामा सट्टा शिक्षक चाहिन्छ। वेबसाइटमा मिलाउनुहोस्।'});
+
+  // ---- Lesson plans
+  String get lessonPlans => _t({'en': 'Lesson plans', 'bn': 'পাঠ পরিকল্পনা', 'hi': 'पाठ योजनाएँ', 'ne': 'पाठ योजनाहरू'});
+  String get lessonPlan => _t({'en': 'Lesson plan', 'bn': 'পাঠ পরিকল্পনা', 'hi': 'पाठ योजना', 'ne': 'पाठ योजना'});
+  String get nextWeek => _t({'en': 'Next week', 'bn': 'পরের সপ্তাহ', 'hi': 'अगले सप्ताह', 'ne': 'अर्को हप्ता'});
+  String get lastWeek => _t({'en': 'Last week', 'bn': 'গত সপ্তাহ', 'hi': 'पिछले सप्ताह', 'ne': 'गएको हप्ता'});
+  String get weekBefore => _t({'en': 'Week before', 'bn': 'আগের সপ্তাহে যান', 'hi': 'एक सप्ताह पीछे', 'ne': 'एक हप्ता अघि'});
+  String get weekAfter => _t({'en': 'Week after', 'bn': 'পরের সপ্তাহে যান', 'hi': 'एक सप्ताह आगे', 'ne': 'एक हप्ता पछि'});
+  String get writePlan => _t({'en': 'Write plan', 'bn': 'পরিকল্পনা লিখুন', 'hi': 'योजना लिखें', 'ne': 'योजना लेख्नुहोस्'});
+  String get noPlan => _t({'en': 'No plan was written.', 'bn': 'কোনো পরিকল্পনা লেখা হয়নি।', 'hi': 'कोई योजना नहीं लिखी गई।', 'ne': 'कुनै योजना लेखिएन।'});
+  String get planDraft => _t({'en': 'Draft', 'bn': 'খসড়া', 'hi': 'ड्राफ़्ट', 'ne': 'मस्यौदा'});
+  String get planSent => _t({'en': 'With the principal', 'bn': 'প্রধান শিক্ষকের কাছে', 'hi': 'प्रधानाचार्य के पास', 'ne': 'प्रधानाध्यापककहाँ'});
+  String get planReturned => _t({'en': 'Please change', 'bn': 'বদলাতে হবে', 'hi': 'बदलाव करें', 'ne': 'परिवर्तन गर्नुहोस्'});
+  String get planTopic => _t({'en': 'What they will learn', 'bn': 'তারা কী শিখবে', 'hi': 'वे क्या सीखेंगे', 'ne': 'उनीहरूले के सिक्नेछन्'});
+  String get planHow => _t({'en': 'How you will teach it (optional)', 'bn': 'কীভাবে পড়াবেন (ঐচ্ছিক)', 'hi': 'कैसे पढ़ाएँगे (वैकल्पिक)', 'ne': 'कसरी पढाउनुहुनेछ (ऐच्छिक)'});
+  String get samePlanFor => _t({'en': 'Use the same plan for', 'bn': 'একই পরিকল্পনা আর কোন ক্লাসে', 'hi': 'यही योजना और किस कक्षा के लिए', 'ne': 'यही योजना अरू कुन कक्षामा'});
+  String get sendToPrincipal => _t({'en': 'Send to the principal', 'bn': 'প্রধান শিক্ষককে পাঠান', 'hi': 'प्रधानाचार्य को भेजें', 'ne': 'प्रधानाध्यापकलाई पठाउनुहोस्'});
+  String get saveDraft => _t({'en': 'Save draft', 'bn': 'খসড়া সেভ করুন', 'hi': 'ड्राफ़्ट सहेजें', 'ne': 'मस्यौदा सेभ गर्नुहोस्'});
+  String get planIsSent => _t({'en': 'Sent to the principal', 'bn': 'প্রধান শিক্ষককে পাঠানো হয়েছে', 'hi': 'प्रधानाचार्य को भेज दी गई', 'ne': 'प्रधानाध्यापकलाई पठाइयो'});
+  String get draftSaved => _t({'en': 'Draft saved. The principal sees it once you send it.', 'bn': 'খসড়া সেভ হয়েছে। পাঠালে তবেই প্রধান শিক্ষক দেখতে পাবেন।', 'hi': 'ड्राफ़्ट सहेजा गया। भेजने के बाद ही प्रधानाचार्य इसे देखेंगे।', 'ne': 'मस्यौदा सेभ भयो। पठाएपछि मात्र प्रधानाध्यापकले देख्नुहुनेछ।'});
+  String get takeBack => _t({'en': 'Take back', 'bn': 'ফেরত নিন', 'hi': 'वापस लें', 'ne': 'फिर्ता लिनुहोस्'});
+  String get delete => _t({'en': 'Delete', 'bn': 'মুছুন', 'hi': 'हटाएँ', 'ne': 'मेटाउनुहोस्'});
+  String get deletePlan => _t({'en': 'Delete this plan', 'bn': 'এই পরিকল্পনা মুছুন', 'hi': 'यह योजना हटाएँ', 'ne': 'यो योजना मेटाउनुहोस्'});
+  String get planDeleted => _t({'en': 'Plan deleted', 'bn': 'পরিকল্পনা মোছা হয়েছে', 'hi': 'योजना हटा दी गई', 'ne': 'योजना मेटाइयो'});
+  String get noPlanSubjects => _t({'en': 'You have no class and subject yet. Ask the school office to add them.', 'bn': 'আপনার এখনও কোনো ক্লাস ও বিষয় নেই। স্কুল অফিসকে যোগ করতে বলুন।', 'hi': 'आपकी अभी कोई कक्षा और विषय नहीं है। स्कूल ऑफ़िस से जोड़ने को कहें।', 'ne': 'तपाईंको अहिलेसम्म कुनै कक्षा र विषय छैन। विद्यालय कार्यालयलाई थप्न भन्नुहोस्।'});
+  String get noPlansWaiting => _t({'en': 'No plans are waiting for your answer.', 'bn': 'আপনার উত্তরের অপেক্ষায় কোনো পরিকল্পনা নেই।', 'hi': 'आपके जवाब के इंतज़ार में कोई योजना नहीं है।', 'ne': 'तपाईंको जवाफको प्रतीक्षामा कुनै योजना छैन।'});
+  String get askChange => _t({'en': 'Ask for a change', 'bn': 'বদলাতে বলুন', 'hi': 'बदलने को कहें', 'ne': 'परिवर्तन गर्न भन्नुहोस्'});
+  String get askChangeHelp => _t({'en': 'The teacher will see what you write.', 'bn': 'আপনি যা লিখবেন শিক্ষক তা দেখতে পাবেন।', 'hi': 'आप जो लिखेंगे, शिक्षक उसे देखेंगे।', 'ne': 'तपाईंले लेखेको कुरा शिक्षकले देख्नुहुनेछ।'});
+  String get whatToChange => _t({'en': 'What should change', 'bn': 'কী বদলাতে হবে', 'hi': 'क्या बदलना है', 'ne': 'के परिवर्तन गर्ने'});
+  String get sendBack => _t({'en': 'Send back', 'bn': 'ফেরত পাঠান', 'hi': 'वापस भेजें', 'ne': 'फिर्ता पठाउनुहोस्'});
+  String get sentBack => _t({'en': 'Sent back to the teacher', 'bn': 'শিক্ষকের কাছে ফেরত পাঠানো হয়েছে', 'hi': 'शिक्षक को वापस भेज दी गई', 'ne': 'शिक्षकलाई फिर्ता पठाइयो'});
+  String get planSentBack => _t({'en': 'Sent back', 'bn': 'ফেরত পাঠানো', 'hi': 'वापस भेजी गई', 'ne': 'फिर्ता पठाइएको'});
+  String get planNotSent => _t({'en': 'Not sent', 'bn': 'পাঠানো হয়নি', 'hi': 'नहीं भेजी गई', 'ne': 'पठाइएको छैन'});
+  String principalSays(String note) => _t({'en': 'Principal: $note', 'bn': 'প্রধান শিক্ষক: $note', 'hi': 'प्रधानाचार्य: $note', 'ne': 'प्रधानाध्यापक: $note'});
+  String planBefore(String topic) => _t({'en': 'Plan before this: $topic', 'bn': 'আগের পরিকল্পনা: $topic', 'hi': 'पिछली योजना: $topic', 'ne': 'अघिल्लो योजना: $topic'});
+  String periodsWeekly(int n) => _t({'en': n == 1 ? '1 period a week' : '$n periods a week', 'bn': 'সপ্তাহে $nটি পিরিয়ড', 'hi': 'सप्ताह में $n पीरियड', 'ne': 'हप्तामा $n पिरियड'});
+  String askChangeFor(String plan) => _t({'en': 'Change the plan for $plan?', 'bn': '$plan: পরিকল্পনা বদলাতে বলবেন?', 'hi': '$plan: योजना बदलने को कहें?', 'ne': '$plan: योजना परिवर्तन गर्न भन्ने?'});
+  String plansCame(int sent, int all) => _t({'en': '$sent of $all plans sent', 'bn': '$allটির মধ্যে $sentটি পরিকল্পনা এসেছে', 'hi': '$all में से $sent योजनाएँ आईं', 'ne': '$all मध्ये $sent योजना आए'});
+  String plansWaiting(int n) => _t({'en': n == 1 ? '1 lesson plan to read' : '$n lesson plans to read', 'bn': '$nটি পাঠ পরিকল্পনা পড়ার অপেক্ষায়', 'hi': '$n पाठ योजनाएँ पढ़नी हैं', 'ne': '$n पाठ योजना पढ्न बाँकी'});
 }

@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'api.dart';
 import 'data.dart';
+import 'lessons_data.dart';
 import 'staff_data.dart';
 import 'teacher_data.dart';
 
@@ -37,7 +38,7 @@ class StaffToday {
 }
 
 class SchoolDay {
-  const SchoolDay({required this.date, required this.school, this.holiday, this.classes = const [], this.cover = const [], this.money, this.leaveWaiting = 0, this.staff});
+  const SchoolDay({required this.date, required this.school, this.holiday, this.classes = const [], this.cover = const [], this.money, this.leaveWaiting = 0, this.plansWaiting = 0, this.staff});
   final DateTime date;
   final String school;
   final String? holiday;
@@ -49,6 +50,9 @@ class SchoolDay {
   /// Null for someone who may not see the school's fees.
   final MoneyToday? money;
   final int leaveWaiting;
+
+  /// Lesson plans nobody has answered.
+  final int plansWaiting;
 
   /// Null on a staff holiday.
   final StaffToday? staff;
@@ -66,7 +70,7 @@ class StaffLeave {
   final String name, job;
 }
 
-abstract class PrincipalRepository implements NoticeWriter {
+abstract class PrincipalRepository implements NoticeWriter, PlanReviewer {
   Future<SchoolDay> day();
 
   /// Today's staff register.
@@ -82,7 +86,7 @@ abstract class PrincipalRepository implements NoticeWriter {
   Future<DateTime?> decide(String id, {required bool approve, String? note});
 }
 
-class ApiPrincipalRepository with ApiNoticeWriter implements PrincipalRepository {
+class ApiPrincipalRepository with ApiNoticeWriter, ApiPlanReviewer implements PrincipalRepository {
   ApiPrincipalRepository(this.api);
   @override
   final Api api;
@@ -122,6 +126,7 @@ class ApiPrincipalRepository with ApiNoticeWriter implements PrincipalRepository
               overdueStudents: fees['overdueStudents'] as int,
             ),
       leaveWaiting: (leave['data'] as List).length,
+      plansWaiting: j['plansWaiting'] as int? ?? 0,
       staff: staff == null || staff['holiday'] == true || staff['total'] == 0
           ? null
           : StaffToday(

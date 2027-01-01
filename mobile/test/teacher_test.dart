@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:edunova/api.dart';
 import 'package:edunova/data.dart';
+import 'package:edunova/lessons_data.dart';
 import 'package:edunova/teacher_data.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -260,4 +261,36 @@ void main() {
     expect(sheet.maxima.keys, ['theory', 'practical']);
     expect(sheet.rows.single.marks, {'theory': 61.5});
   });
+
+  test('lesson plans: one for several classes, changed, taken back, deleted', () async {
+    final calls = <String>[];
+    final writer = _Plans(Api(client: MockClient((req) async {
+      calls.add('${req.method} ${req.url.path}${req.url.hasQuery ? '?${req.url.query}' : ''} ${req.body}'.trim());
+      return http.Response(
+          req.method == 'GET'
+              ? '{"today":"2026-12-28","week":"2026-12-28","thisWeek":"2026-12-28","canWrite":true,"data":[{"sectionId":"a","subjectId":"m","className":"Class 5","sectionName":"A","subjectName":"Maths","periods":5,"before":{"weekStart":"2026-12-21","topic":"Division"},"plan":{"id":"p1","weekStart":"2026-12-28","topic":"Fractions","how":"","status":"returned","version":1,"note":"Add a test","writtenBy":"Maya","reviewedBy":"Nisha"}}]}'
+              : '{}',
+          200);
+    })));
+    final page = await writer.plans();
+    final row = page.rows.single;
+    expect((page.canWrite, row.className, row.periods, row.before, row.plan!.open, row.plan!.note), (true, 'Class 5 A', 5, 'Division', true, 'Add a test'));
+    await writer.writePlan(week: page.week, subjectId: 'm', sectionIds: ['a', 'b'], topic: 'T', how: 'H', send: true);
+    await writer.changePlan('p1', topic: 'T', how: '', send: false);
+    await writer.takeBackPlan('p1');
+    await writer.removePlan('p1');
+    expect(calls, [
+      'GET /api/lesson-plans/mine',
+      'POST /api/lesson-plans {"week":"2026-12-28","subjectId":"m","sectionIds":["a","b"],"topic":"T","how":"H","send":true}',
+      'PATCH /api/lesson-plans/p1 {"topic":"T","how":"","send":false}',
+      'POST /api/lesson-plans/p1/take-back',
+      'DELETE /api/lesson-plans/p1',
+    ]);
+  });
+}
+
+class _Plans with ApiPlanWriter {
+  _Plans(this.api);
+  @override
+  final Api api;
 }

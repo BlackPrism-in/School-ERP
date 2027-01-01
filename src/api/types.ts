@@ -223,6 +223,8 @@ export type DashboardSummary = {
   coverNeeded?: OpenCover[]
   /** For whoever keeps the staff register. Missing from an older server. */
   staffToday?: { total: number; marked: number; present: number; away: { name: string; leave: boolean }[]; holiday: boolean } | null
+  /** Lesson plans to read, for the office. Missing from an older server. */
+  plansWaiting?: number
 }
 
 // ---------------------------------------------------------------- school
@@ -420,6 +422,39 @@ export type Leave = {
   decidedBy: string | null
 }
 export type StaffLeave = Leave & { staffId: string; staffName: string; designation: string | null }
+
+// ---------------------------------------------------------- lesson plans
+
+export type PlanStatus = 'draft' | 'sent' | 'approved' | 'returned'
+export type LessonPlan = {
+  id: string
+  weekStart: string
+  topic: string
+  how: string
+  status: PlanStatus
+  /** Sent back with the answer, so nobody approves words they have not read. */
+  version: number
+  note: string | null
+  writtenBy: string
+  reviewedBy: string | null
+}
+type Taught = { className: string; sectionName: string; subjectName: string }
+export type MyPlanRow = Taught & {
+  sectionId: string
+  subjectId: string
+  /** Each week, from the timetable. */
+  periods: number
+  before: { weekStart: string; topic: string } | null
+  plan: LessonPlan | null
+}
+export type MyPlans = { today: string; week: string; thisWeek: string; canWrite: boolean; data: MyPlanRow[] }
+export type SchoolPlans = {
+  today: string
+  week: string
+  thisWeek: string
+  waiting: (LessonPlan & Taught)[]
+  data: (Taught & { sectionId: string; subjectId: string; teachers: string; plan: LessonPlan | null })[]
+}
 
 // -------------------------------------------------------------- homework
 

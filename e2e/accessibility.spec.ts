@@ -61,6 +61,7 @@ test.describe('signed-in pages', () => {
     ['fee setup', '/app/fees/setup'],
     ['who hasn’t paid', '/app/fees/dues'],
     ['homework', '/app/homework'],
+    ['lesson plans', '/app/lesson-plans'],
     ['timetable', '/app/timetable'],
     ['cover', '/app/timetable?tab=cover'],
     ['leave', '/app/leave'],

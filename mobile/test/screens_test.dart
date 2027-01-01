@@ -128,6 +128,8 @@ void main() {
     ('15-teacher-timetable-en', ['More', 'Timetable']),
     ('15-teacher-leave-en', ['More', 'My leave']),
     ('15-teacher-attendance-en', ['More', 'My attendance']),
+    ('15-teacher-plans-en', ['More', 'Lesson plans']),
+    ('15-teacher-plan-form-en', ['More', 'Lesson plans', 'Change']),
   ]) {
     testWidgets(name, (t) => shoot(t, name, const Locale('en'), teacher(), act: () async {
           for (final step in steps) {
@@ -141,6 +143,7 @@ void main() {
     ('16-principal-today-en', <String>[]),
     ('16-principal-today-bn', <String>[]),
     ('16-principal-staff-en', ['Mark staff attendance']),
+    ('16-principal-plans-en', ['1 lesson plan to read']),
     ('17-principal-leave-en', ['Leave']),
     ('17-principal-turn-down-en', ['Leave', 'Turn down']),
     ('18-principal-notice-en', ['Notices', 'Write a notice', 'One class']),

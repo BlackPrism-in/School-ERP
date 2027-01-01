@@ -7,6 +7,7 @@ import 'alerts.dart';
 import 'api.dart';
 import 'data.dart';
 import 'l10n.dart';
+import 'lessons.dart';
 import 'more.dart';
 import 'notices.dart';
 import 'staff.dart';
@@ -91,6 +92,7 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
     setState(() => _tab = alert.kind == 'notice' ? 3 : 0);
     if (alert.kind == 'cover') _week();
     if (alert.kind.startsWith('leave_')) _leave();
+    if (alert.kind == 'plan_returned') _plans();
   }
 
   void _week() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
@@ -99,6 +101,8 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
       )));
 
   void _leave() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeavePage(repo: widget.repo)));
+
+  void _plans() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyPlansPage(repo: widget.repo)));
 
   void _mine() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyAttendancePage(load: widget.repo.myAttendance)));
 
@@ -145,7 +149,7 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
       1 => TeacherHomeworkPage(repo: widget.repo),
       2 => PapersPage(repo: widget.repo),
       3 => NoticesPage(repo: widget.repo, onWrite: _write),
-      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.beach_access_outlined, s.myLeave, _leave), (Icons.how_to_reg_outlined, s.myAttendance, _mine)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switches: widget.switches),
+      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.auto_stories_outlined, s.lessonPlans, _plans), (Icons.beach_access_outlined, s.myLeave, _leave), (Icons.how_to_reg_outlined, s.myAttendance, _mine)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switches: widget.switches),
     };
     return Scaffold(
       body: SafeArea(bottom: false, child: Padding(padding: EdgeInsets.only(top: _tab == 0 ? 0 : 12), child: page)),
