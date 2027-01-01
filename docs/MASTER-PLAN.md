@@ -19,13 +19,13 @@
 | Area | State |
 |---|---|
 | Live demo web (schooldemo.blackprism.in) | 🟢 Up (HTTP 200, 15 Dec) |
-| Live demo API (api.schooldemo.blackprism.in) | 🟡 Old Render service suspended; being recreated on the new Render account (free plan) |
-| Database (Supabase EduNova, Mumbai, free plan) | 🟡 Was paused; restore started 15 Dec |
+| Live demo API (edunova-api on Render, Singapore) | 🟡 Up on the free plan, so it sleeps; requests take 1.1–3.5 s |
+| Database (Supabase EduNova, Mumbai, free plan) | 🟢 Up, migrations 0001–0019 applied; free plan pauses when unused |
 | Office web app (8 modules) | 🟢 Built, demo-ready |
-| Parent / teacher mobile apps | 🟡 Built on live data; not yet tried on a real phone by a school. Teacher design: [TEACHER-MODULE.md](TEACHER-MODULE.md) |
-| Online payments, messaging, Tally | ⚪ Not started |
+| Parent / teacher mobile apps | 🟡 Teacher app tested on an Android phone against the live school (1 Jan 2027); parent app still to test. Teacher design: [TEACHER-MODULE.md](TEACHER-MODULE.md) |
+| Online payments, messaging, Tally | 🟡 Razorpay payments and phone alerts built, waiting for keys; WhatsApp used for sign-in codes only; Tally not started |
 | Security baseline | 🟡 Strong design; dependency advisories open |
-| Performance | 🟡 Not measured under load yet |
+| Performance | 🔴 Too slow even with one user; see B1–B3 in [LAUNCH-CHECKLIST.md](LAUNCH-CHECKLIST.md) |
 
 ---
 
@@ -245,9 +245,9 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 **Live demo**
 - [x] Web deployed on Vercel at schooldemo.blackprism.in (HTTP 200, 15 Dec)
 - [x] API deployed on Render; demo data seeded in Supabase (login verified earlier)
-- [ ] ⛔ **R0-LIVE-1** Un-suspend the Render API service and confirm `/health` returns 200
+- [x] ⛔ **R0-LIVE-1** Un-suspend the Render API service and confirm `/health` returns 200
 - [ ] R0-LIVE-2 Upgrade Render to a non-sleeping paid plan before any school demo
-- [ ] R0-LIVE-3 Push the merged `main` to GitHub so Vercel/Render deploy from the same commit
+- [x] R0-LIVE-3 Push the merged `main` to GitHub so Vercel/Render deploy from the same commit
 
 **Security**
 - [ ] 🔒⛔ **R0-SEC-1** Patch runtime advisories (API: fastify, nodemailer, zod, fast-uri; web: vue); `npm audit --omit=dev` clean in CI
@@ -261,7 +261,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 
 **Ops**
 - [ ] R0-OPS-1 Sentry on web and API, with alert routing to a phone
-- [ ] R0-OPS-2 Uptime monitor on web + `/health`
+- [x] R0-OPS-2 Uptime monitor on web + `/health`
 - [ ] ⛔ R0-OPS-3 Off-site backup + **restore drill**, with recovery time and data-loss window recorded
 - [ ] R0-OPS-4 Incident + rollback runbook
 - [ ] ⚡ **R0-PERF-1** k6 load test (fee deadline, attendance burst, result publish); record p95 against Section 6
@@ -272,7 +272,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 ### Release 1: Phase 1 MVP (Jan → mid-Mar), pilot live 1 Apr
 
 **External tasks with long lead times (start this week)**
-- [ ] R1-EXT-1 D-U-N-S number for BlackPrism
+- [x] R1-EXT-1 D-U-N-S number for BlackPrism
 - [x] R1-EXT-2 Google Play **organisation** developer account (avoids the 12-tester/14-day rule for personal accounts); confirmed by founder (15 Dec)
 - [ ] R1-WL-1 `tenant_branding` (logo, colours, display name, receipt header/signature) + web theming + Flutter app loads branding after school selection/login
 - [ ] R1-WL-2 Receipts, notices, emails and WhatsApp templates carry the school's name and logo
@@ -285,10 +285,10 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 
 **Auth & API for mobile**
 - [ ] 🔒 R1-AUTH-1 Mobile token sessions (same hashed session table, `client=mobile`, device id); list/revoke devices
-- [ ] 🔒 R1-AUTH-2 Parent phone OTP login, only for numbers on a verified guardian link (D6)
+- [x] 🔒 R1-AUTH-2 Parent phone OTP login, only for numbers on a verified guardian link (D6)
 - [ ] R1-AUTH-3 `device` table (FCM token, platform, app version); force-upgrade check
 - [ ] R1-API-1 `/v1` prefix + OpenAPI generated from Zod; contract check in CI
-- [ ] 🔒 R1-API-2 Guardian read APIs (children, dues, receipts, notices, attendance, results) + sibling/cross-family isolation tests
+- [x] 🔒 R1-API-2 Guardian read APIs (children, dues, receipts, notices, attendance, results) + sibling/cross-family isolation tests
 
 **Fees v2**
 - [ ] R1-FEE-1 Multiple instalments with due dates per structure

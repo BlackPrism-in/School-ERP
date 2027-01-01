@@ -57,6 +57,49 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
 - [ ] Put the API and the database in the same region: Render is in Singapore, Supabase in Mumbai, and the dashboard takes about 2 s.
 - [ ] Delete the stale `api.schooldemo` DNS record and the old EduNova project in the other Vercel account.
 
+## Found while testing the principal and teacher (1 Jan 2027)
+
+Tested on the live demo school: the principal on the website, the teacher on an Android phone. All 337 API tests also pass. Order below is the order to fix them in.
+
+**A. Fix first: someone can get stuck or locked out**
+
+- [ ] **A1 Reopen an exam.** After "Close entry" the website has no way back, so one missing mark blocks the exam. The API already allows it; the button is missing.
+- [ ] **A2 No empty exams.** Refuse to open marks or publish when an exam has no papers, warn on "Close entry" when marks are missing, and allow deleting an exam that has no marks.
+- [ ] **A3 Ask before Publish and Lock.** One click does it today, families see the results, and it can't be undone.
+- [ ] **A4 The principal can mark themselves as left** and lose their own login. Refuse it for yourself, for the owner, and for the last principal.
+- [ ] **A5 Clearing a student detail doesn't save.** An emptied City came back after saving.
+- [ ] **A6 Absent students get a rank and grade E.** Show "Absent" with no rank or grade.
+- [ ] **A7 Recovery codes** stored hashed, and check whether `trustProxy: true` lets someone get round the sign-in limits.
+
+**B. Speed**
+
+- [ ] **B1 API and database in the same region.** Signed-in requests take 1.1 to 3.5 s (target under 0.3 s), while `/health`, which skips the database, takes 0.2 s.
+- [ ] **B2 Fewer database trips per request** (sign-in, roles and scope are looked up one after another).
+- [ ] **B3 A server that never sleeps** before any school demo.
+
+**C. Everyday polish**
+
+- [ ] **C1** Approving leave should lead straight to arranging cover, and the dashboard should show periods with nobody to take them.
+- [ ] **C2** Ask for a reason when turning leave down.
+- [ ] **C3** Hide the add-paper form and "Enter marks" once an exam is closed.
+- [ ] **C4** Class counts in School setup include next year's sections (shows 4 instead of 2).
+- [ ] **C5** "No classes available" shows while the register is still loading.
+- [ ] **C6** Larger text in office tables; "Principal" instead of "Administrator"; remove the "Being built in phases" panel and locked modules from a school's menu.
+- [ ] **C7** In the app, attendance waiting to send shows the old present and absent counts.
+- [ ] **C8** In Bengali the app mixes ১ and 1, and "AM" stays in English.
+
+**D. To match competitors, in this order**
+
+- [ ] **D1 Report cards and admit cards as PDFs**, printed for a whole class (R2-1).
+- [ ] **D2 Principal on the phone**: today's attendance, unmarked classes, fees collected and due, approve leave, publish a notice (R2-6).
+- [ ] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4).
+- [ ] **D4 Alerts that arrive**: phone alerts, then WhatsApp or SMS, showing who got them (R1-MSG-1 to 3).
+- [ ] **D5 Staff attendance**, then payroll (R3-2, R3-3).
+- [ ] **D6 Marks from Excel**, and Excel student import (R1-IMP-1).
+- [ ] **D7 Lesson plans** the teacher writes and the principal reviews (new).
+- [ ] **D8 Certificates and ID cards** (R2-4), then government exports (R2-5).
+- [ ] **D9 A screen showing who changed what.** The records exist; the principal can't see them.
+
 ## Phase 2: Pilot school
 
 - [x] **Mobile app on live data:**
@@ -68,7 +111,7 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
   - [x] Classes, attendance (also with no signal), marks, class notices, switch to "my children".
   - [x] Server rules: teachers write only to their own classes and enter marks only for their own subject; a family sees only its own child's results.
   - [x] Tested end to end in the iPhone simulator on a local server.
-  - [ ] Try it on an Android phone as a real teacher (needs a teacher in the demo school).
+  - [x] Tried on an Android phone as a real teacher, on the live school: attendance (also with no signal), homework, marks, notices, timetable, leave, languages.
   - [ ] Native speakers check the Bengali, Hindi and Nepali wording.
 - [x] Separate dashboards per role. Teacher: own classes, today's registers, marks still to enter. Accountant: daybook and dues. Principal: reports and unmarked classes, not data entry.
 - [x] **Office setup on the website:** staff details and teaching assignments, class teachers, parents on a student, fee types and plans, billing a class, periods, office phone, next school year and moving classes up.

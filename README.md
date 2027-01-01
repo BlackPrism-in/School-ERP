@@ -18,7 +18,7 @@ API, PostgreSQL (Supabase).
 | Area | Status |
 |---|---|
 | Authentication | Argon2id passwords, hashed opaque sessions, lockout, per-IP throttling, password reset, TOTP two-factor with recovery codes |
-| Authorization | 26 permissions across 6 roles, enforced server-side, plus row-level scope (teachers see their sections, students see themselves) |
+| Authorization | 27 permissions across 6 roles, enforced server-side, plus row-level scope (teachers see their sections, students see themselves) |
 | Students | List with search and pagination, detail, create, edit, withdraw |
 | School setup | Sessions, classes, sections, subjects, holidays; deletes refused while in use |
 | Enrolment | One enrolment per student per session; moving sections keeps their history |
