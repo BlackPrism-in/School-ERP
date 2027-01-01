@@ -304,6 +304,8 @@ test.describe('Account security', () => {
 
     await page.getByRole('button', { name: 'Set up two-factor authentication' }).click()
     const secret = await page.locator('code.secret').textContent()
+    await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible()
+    await expect(page.locator('a[href^="otpauth://totp/EduNova"]')).toHaveAttribute('href', new RegExp(`secret=${secret!.trim()}&`))
     await page.getByPlaceholder('123456').fill(generateCode(secret!.trim()))
     await page.getByRole('button', { name: 'Verify and turn on' }).click()
     await expect(page.getByText('Two-factor authentication is now on')).toBeVisible()

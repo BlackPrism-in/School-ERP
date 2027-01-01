@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/vue-query'
 import { CheckCircle2, Copy, KeyRound, LogOut, ShieldCheck, ShieldAlert } from 'lucide-vue-next'
 import { auth } from '../api/endpoints'
 import { ApiError } from '../api/client'
+import QrCode from '../components/QrCode.vue'
 import { clearSession, currentUser, refreshSession, primaryRoleLabel } from '../session'
 
 const user = currentUser
@@ -34,6 +35,7 @@ const confirm = useMutation({
   onSuccess: async (result) => {
     recoveryCodes.value = result.recoveryCodes
     secret.value = ''
+    otpauthUri.value = ''
     error.value = ''
     await refreshSession()
   },
@@ -130,10 +132,15 @@ async function copyRecovery() {
     <!-- Enrolment in progress -->
     <div v-else-if="secret" class="enrol">
       <ol>
-        <li>Open your authenticator app (Google Authenticator, Authy, 1Password…).</li>
+        <li>On your phone, open an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…).</li>
         <li>
-          Add an account and enter this key:
-          <code class="secret">{{ secret }}</code>
+          Add an account and scan this QR code:
+          <QrCode class="qr-code" :text="otpauthUri" label="QR code for your authenticator app" />
+          <a class="action-link same-phone" :href="otpauthUri">On this phone? Open your authenticator app</a>
+          <details>
+            <summary>Can’t scan it? Type this key instead</summary>
+            <code class="secret">{{ secret }}</code>
+          </details>
         </li>
         <li>Enter the 6-digit code it shows.</li>
       </ol>
@@ -197,6 +204,11 @@ async function copyRecovery() {
 .status-row.warn { background: rgba(249, 115, 22, 0.09); border: 1px solid rgba(249, 115, 22, 0.26); color: #9a3412; }
 
 .enrol ol { margin: 0 0 18px; padding-left: 20px; line-height: 1.9; font-size: 0.9rem; }
+.qr-code { margin: 8px 0 10px; }
+.enrol summary { cursor: pointer; font-weight: 600; }
+/* A phone can't scan its own screen; a computer has no authenticator to open. */
+.same-phone { display: none; margin-bottom: 8px; line-height: 1.4; }
+@media (pointer: coarse) { .same-phone { display: inline-flex; } }
 .secret {
   display: block;
   margin-top: 6px;
