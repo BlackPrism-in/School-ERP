@@ -63,7 +63,7 @@ Tested on the live demo school: the principal on the website, the teacher on an 
 
 **A. Fix first: someone can get stuck or locked out**
 
-Built and tested on 1 Jan 2027. The website part is live with the push; the server part needs the next Render deploy, then migration 0020.
+Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migration 0020, checked on the live site.
 
 - [x] **A1 Reopen an exam.** After "Close entry" the website has no way back, so one missing mark blocks the exam. The API already allows it; the button is missing.
 - [x] **A2 No empty exams.** Refuse to open marks or publish when an exam has no papers, warn on "Close entry" when marks are missing, and allow deleting an exam that has no marks.
@@ -72,7 +72,7 @@ Built and tested on 1 Jan 2027. The website part is live with the push; the serv
 - [x] **A5 Clearing a student detail doesn't save.** An emptied City came back after saving.
 - [x] **A6 Absent students get a rank and grade E.** Show "Absent" with no rank or grade.
 - [x] **A7 Recovery codes** stored hashed, and check whether `trustProxy: true` lets someone get round the sign-in limits. Both done, and the change history no longer copies login details.
-- [ ] **A8 After the deploy and 0020:** everyone with two-factor sets up the authenticator again and saves new recovery codes.
+- [ ] **A8 Renew two-factor.** Everyone who has it makes new recovery codes (possible now). Then add a "Change authenticator app" button, which doesn't exist yet, and everyone uses it once.
 
 **B. Speed**
 
