@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, ShieldCheck, CheckCircle2, KeyRound, MessageCircle } from 'lucide-vue-next'
 import { auth } from '../api/endpoints'
 import { ApiError } from '../api/client'
 import { refreshSession } from '../session'
+import CodeInput from '../components/CodeInput.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,7 +17,9 @@ const showPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
 const needsTotp = ref(false)
-const totpInput = ref<HTMLInputElement | null>(null)
+const totpInput = ref<InstanceType<typeof CodeInput> | null>(null)
+// Recovery codes have letters, so they need an ordinary box and keyboard.
+const useRecoveryCode = ref(false)
 
 // WhatsApp number is the normal way in, for every role. Email and password
 // stays as a fallback for the administrator and for when WhatsApp is down.
@@ -24,9 +27,26 @@ const method = ref<'phone' | 'password'>('phone')
 const phone = ref('')
 const code = ref('')
 const codeSent = ref(false)
-const codeInput = ref<HTMLInputElement | null>(null)
-const phoneDigits = computed(() => phone.value.replace(/\D/g, '').slice(-10))
+const codeInput = ref<InstanceType<typeof CodeInput> | null>(null)
+/** Ten digits, whether typed plainly or pasted as +91 98765 43210 or 098765 43210. */
+const phoneDigits = computed(() => phone.value.replace(/\D/g, '').replace(/^(?:91|0)(?=\d{10}$)/, ''))
 const canSendCode = computed(() => /^[6-9]\d{9}$/.test(phoneDigits.value) && !loading.value)
+
+// The server allows a new code after 30 seconds.
+const RESEND_SECONDS = 30
+const resendIn = ref(0)
+let resendTimer: number | undefined
+
+function startResendCountdown() {
+  const until = Date.now() + RESEND_SECONDS * 1000
+  window.clearInterval(resendTimer)
+  resendIn.value = RESEND_SECONDS
+  resendTimer = window.setInterval(() => {
+    resendIn.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    if (resendIn.value === 0) window.clearInterval(resendTimer)
+  }, 500)
+}
+onUnmounted(() => window.clearInterval(resendTimer))
 
 const recoveryMode = ref(false)
 const recoverySent = ref(false)
@@ -41,12 +61,14 @@ async function finishSignIn() {
 }
 
 async function sendCode() {
+  if (loading.value) return
   error.value = ''
   loading.value = true
   try {
     await auth.otpRequest(phoneDigits.value)
     codeSent.value = true
     code.value = ''
+    startResendCountdown()
     await nextTick()
     codeInput.value?.focus()
   } catch (caught) {
@@ -58,6 +80,7 @@ async function sendCode() {
 }
 
 async function verifyCode() {
+  if (loading.value) return
   error.value = ''
   loading.value = true
   try {
@@ -70,16 +93,33 @@ async function verifyCode() {
         await nextTick()
         totpInput.value?.focus()
       } else {
-        error.value = 'That code was not accepted. Try the next one from your app.'
+        error.value = totpRejected()
         totp.value = ''
       }
       return
     }
     error.value = caught instanceof ApiError ? caught.message : 'Something went wrong. Please try again.'
+    // The WhatsApp code can run out while the app code is being typed.
+    needsTotp.value = false
+    totp.value = ''
     code.value = ''
+    await nextTick()
+    codeInput.value?.focus()
   } finally {
     loading.value = false
   }
+}
+
+function totpRejected() {
+  return useRecoveryCode.value
+    ? 'That recovery code was not accepted. Each one works only once.'
+    : 'That code was not accepted. Try the next one from your app.'
+}
+
+function toggleRecoveryCode() {
+  useRecoveryCode.value = !useRecoveryCode.value
+  totp.value = ''
+  error.value = ''
 }
 
 function submitSecondFactor() {
@@ -87,6 +127,7 @@ function submitSecondFactor() {
 }
 
 async function submit() {
+  if (loading.value) return
   error.value = ''
   loading.value = true
 
@@ -108,7 +149,7 @@ async function submit() {
         await nextTick()
         totpInput.value?.focus()
       } else {
-        error.value = 'That code was not accepted. Try the next one from your app.'
+        error.value = totpRejected()
         totp.value = ''
       }
       return
@@ -136,6 +177,7 @@ async function sendRecovery() {
 
 function startOver() {
   needsTotp.value = false
+  useRecoveryCode.value = false
   totp.value = ''
   code.value = ''
   codeSent.value = false
@@ -183,7 +225,7 @@ function switchMethod(to: 'phone' | 'password') {
                 <input v-model="recoveryEmail" type="email" required autocomplete="email" :placeholder="email || 'you@school.edu'" />
               </div>
             </label>
-            <div v-if="error" class="login-error">{{ error }}</div>
+            <div v-if="error" class="login-error" role="alert">{{ error }}</div>
             <button class="login-submit" :disabled="loading">
               <span v-if="loading" class="spinner"></span>
               <template v-else>Send reset link <ArrowRight :size="17" /></template>
@@ -197,42 +239,48 @@ function switchMethod(to: 'phone' | 'password') {
 
         <!-- Second factor -->
         <template v-else-if="needsTotp">
-          <p class="login-kicker">TWO-FACTOR AUTHENTICATION</p>
-          <h2>Enter your code</h2>
-          <p class="login-sub">Open your authenticator app and enter the 6-digit code. You can also use a recovery code.</p>
+          <h2>{{ useRecoveryCode ? 'Enter a recovery code' : 'Enter your app code' }}</h2>
+          <p v-if="useRecoveryCode" class="login-sub">Use one of the codes you saved when you turned on two-factor. Each works once.</p>
+          <p v-else class="login-sub">Open your authenticator app and enter the 6-digit code for EduNova.</p>
 
           <form @submit.prevent="submitSecondFactor">
-            <label>
-              Authentication code
+            <label v-if="useRecoveryCode">
+              Recovery code
               <div class="field">
-                <input
-                  ref="totpInput"
-                  v-model="totp"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
-                  placeholder="123456"
-                  required
-                  @input="error = ''"
-                />
+                <input v-model="totp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB12C-34DE5" required @input="error = ''" />
                 <KeyRound :size="17" />
               </div>
             </label>
-            <div v-if="error" class="login-error">{{ error }}</div>
-            <button class="login-submit" :disabled="loading || !totp">
+            <CodeInput
+              v-else ref="totpInput" v-model="totp" label="Authentication code"
+              :busy="loading" :invalid="!!error && !totp" @complete="submitSecondFactor" @update:model-value="error = ''"
+            />
+            <div v-if="error" class="login-error" role="alert">{{ error }}</div>
+            <button class="login-submit" :disabled="loading || (useRecoveryCode ? !totp.trim() : totp.length < 6)">
               <span v-if="loading" class="spinner"></span>
               <template v-else>Verify <ArrowRight :size="17" /></template>
             </button>
           </form>
 
-          <button class="link-button" @click="startOver">Use a different account</button>
+          <div class="code-actions">
+            <button type="button" class="link-button" @click="toggleRecoveryCode">{{ useRecoveryCode ? 'Use my authenticator app' : 'Use a recovery code' }}</button>
+            <button type="button" class="link-button" @click="startOver">Use a different account</button>
+          </div>
         </template>
 
         <!-- WhatsApp number -->
         <template v-else-if="method === 'phone'">
-          <p class="login-kicker">WELCOME BACK</p>
-          <h2>Sign in with WhatsApp</h2>
-          <p class="login-sub" v-if="!codeSent">Use the mobile number your school has for you. We’ll send a 6-digit code on WhatsApp. No password needed.</p>
-          <p class="login-sub" v-else>Enter the code sent on WhatsApp to +91 {{ phoneDigits.slice(0, 5) }} {{ phoneDigits.slice(5) }}.</p>
+          <template v-if="!codeSent">
+            <h2>Sign in with WhatsApp</h2>
+            <p class="login-sub">Use the mobile number your school has for you. We’ll send a 6-digit code on WhatsApp. No password needed.</p>
+          </template>
+          <template v-else>
+            <h2>Enter the 6-digit code</h2>
+            <p class="login-sub" role="status">
+              If the school has <strong>+91 {{ phoneDigits.slice(0, 5) }} {{ phoneDigits.slice(5) }}</strong>, a code is on its way on WhatsApp.
+              <button type="button" class="link-button inline" @click="startOver">Change number</button>
+            </p>
+          </template>
 
           <form v-if="!codeSent" @submit.prevent="sendCode">
             <label>
@@ -241,10 +289,10 @@ function switchMethod(to: 'phone' | 'password') {
                 <span class="prefix">+91</span>
                 <input
 v-model="phone" type="tel" inputmode="numeric" required autocomplete="tel-national"
-                       placeholder="98765 43210" maxlength="14" @input="error = ''" />
+                       placeholder="98765 43210" maxlength="20" @input="error = ''" />
               </div>
             </label>
-            <div v-if="error" class="login-error">{{ error }}</div>
+            <div v-if="error" class="login-error" role="alert">{{ error }}</div>
             <button class="login-submit" :disabled="!canSendCode">
               <span v-if="loading" class="spinner"></span>
               <template v-else><MessageCircle :size="17" /> Send code on WhatsApp</template>
@@ -252,24 +300,20 @@ v-model="phone" type="tel" inputmode="numeric" required autocomplete="tel-nation
           </form>
 
           <form v-else @submit.prevent="verifyCode">
-            <label>
-              6-digit code
-              <div class="field">
-                <input
-ref="codeInput" v-model="code" inputmode="numeric" autocomplete="one-time-code"
-                       maxlength="6" placeholder="123456" required @input="error = ''" />
-                <KeyRound :size="17" />
-              </div>
-            </label>
-            <div v-if="error" class="login-error">{{ error }}</div>
-            <button class="login-submit" :disabled="loading || !/^\d{6}$/.test(code)">
+            <CodeInput
+              ref="codeInput" v-model="code" label="6-digit code"
+              :busy="loading" :invalid="!!error && !code" @complete="verifyCode" @update:model-value="error = ''"
+            />
+            <div v-if="error" class="login-error" role="alert">{{ error }}</div>
+            <button class="login-submit" :disabled="loading || code.length < 6">
               <span v-if="loading" class="spinner"></span>
               <template v-else>Sign in <ArrowRight :size="17" /></template>
             </button>
-            <div class="form-row">
-              <a href="#" @click.prevent="startOver">Change number</a>
-              <a href="#" @click.prevent="sendCode">Send a new code</a>
-            </div>
+            <p class="resend">
+              <span>Didn’t get it?</span>
+              <span v-if="resendIn">Send a new code in {{ resendIn }}s</span>
+              <button v-else type="button" class="link-button inline" :disabled="loading" @click="sendCode">Send a new code</button>
+            </p>
           </form>
 
           <button class="link-button" @click="switchMethod('password')">Use email and password instead</button>
@@ -277,7 +321,6 @@ ref="codeInput" v-model="code" inputmode="numeric" autocomplete="one-time-code"
 
         <!-- Password -->
         <template v-else>
-          <p class="login-kicker">WELCOME BACK</p>
           <h2>Sign in to your workspace</h2>
           <p class="login-sub">For administrators, or when WhatsApp is unavailable.</p>
 
@@ -311,7 +354,7 @@ ref="codeInput" v-model="code" inputmode="numeric" autocomplete="one-time-code"
               <a href="#" @click.prevent="recoveryMode = true; recoveryEmail = email; error = ''">Forgot password?</a>
             </div>
 
-            <div v-if="error" class="login-error">{{ error }}</div>
+            <div v-if="error" class="login-error" role="alert">{{ error }}</div>
 
             <button class="login-submit" :disabled="!canSubmit">
               <span v-if="loading" class="spinner"></span>
@@ -346,7 +389,10 @@ ref="codeInput" v-model="code" inputmode="numeric" autocomplete="one-time-code"
   cursor: pointer;
 }
 .link-button:hover { text-decoration: underline; }
+.link-button.inline { margin: 0; font-weight: 600; text-decoration: underline; }
+.code-actions { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 20px; }
+.resend { display: flex; gap: 6px; margin: 18px 0 0; font-size: 14px; color: #5f6275; }
 .form-row span { flex: 1; }
 .form-row { justify-content: space-between; }
-.prefix { padding-left: 14px; color: var(--muted, #6b7280); font-weight: 600; }
+.prefix { margin-right: 10px; padding-right: 10px; border-right: 1px solid #dedfe7; color: #44475b; font-size: 16px; font-weight: 600; }
 </style>

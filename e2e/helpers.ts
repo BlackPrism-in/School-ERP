@@ -7,9 +7,9 @@ export const PASSWORD = 'E2eTestPassword99'
 export const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXP'
 export const RESET_TOKEN = 'e2e-reset-token'
 
+/** The form sends itself on the sixth digit. */
 export async function enterAdminCode(page: Page) {
   await page.getByLabel('Authentication code').fill(generateCode(ADMIN_TOTP_SECRET))
-  await page.getByRole('button', { name: 'Verify' }).click()
 }
 
 /** WhatsApp is the default way in; tests use the email form behind it. */
