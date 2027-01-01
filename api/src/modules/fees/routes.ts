@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
 import { assertSchoolWide, assertStudentInScope } from '../../rbac/scope.js'
 import type { Tx } from '../../db/client.js'
+import { schoolToday } from '../../lib/school-day.js'
+import { alertFamilies } from '../alerts/alerts.js'
+import { nextNumber, recordPayment, refreshInvoiceStatuses } from './receipts.js'
 
 /**
  * Fees. The module where a bug costs a school real money and real trust.
@@ -21,6 +24,11 @@ const money = z
   .union([z.number(), z.string()])
   .transform((v) => String(v))
   .refine((v) => /^\d+(\.\d{1,2})?$/.test(v), 'Must be an amount with at most two decimal places')
+
+/** An online payment was collected by nobody: the parent paid it themselves. */
+const collectedBy = (tx: Tx) => tx`
+  case when exists (select 1 from online_payment op where op.payment_id = p.id) then 'Paid online'
+       else u.display_name end`
 
 export async function feeRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ fee heads
@@ -174,8 +182,8 @@ export async function feeRoutes(app: FastifyInstance) {
          where fee_structure_id = ${structure.id} order by sequence limit 1
       `
 
-      let created = 0
       let skipped = 0
+      const billed: string[] = []
 
       for (const enrolment of enrolments) {
         const [already] = await tx<{ id: string }[]>`
@@ -240,11 +248,12 @@ export async function feeRoutes(app: FastifyInstance) {
             ) t
            where i.id = ${invoice!.id}
         `
-        created += 1
+        billed.push(enrolment.id)
       }
+      await alertFamilies(tx, billed, 'fee_due', {}, `bill:${structure.id}`)
 
       reply.code(201)
-      return { created, skipped }
+      return { created: billed.length, skipped }
     })
   })
 
@@ -276,7 +285,7 @@ export async function feeRoutes(app: FastifyInstance) {
       const payments = await tx<Record<string, unknown>[]>`
         select p.id, p.receipt_no as "receiptNo", p.paid_on as "paidOn",
                p.amount::text as amount, p.method, p.reference_no as "referenceNo",
-               p.status, u.display_name as "collectedBy",
+               p.status, ${collectedBy(tx)} as "collectedBy",
                pr.reason as "reversalReason"
           from payment p
           join enrolment e on e.id = p.enrolment_id
@@ -330,61 +339,20 @@ export async function feeRoutes(app: FastifyInstance) {
       `
       if (!enrolment) throw badRequest('That student is not enrolled in the current session.')
 
-      const outstanding = await tx<{ invoice_id: string; balance_amount: string }[]>`
-        select b.invoice_id, b.balance_amount::text
-          from invoice_balance b
-         where b.enrolment_id = ${enrolment.id} and b.balance_amount > 0
-         order by (select due_date from invoice where id = b.invoice_id)
-      `
-      if (!outstanding.length) throw badRequest('That student has nothing outstanding.', 'nothing_due')
-
-      // Comparison in SQL, not JavaScript — floats must never touch money.
-      const [check] = await tx<{ total: string; over: boolean }[]>`
-        select coalesce(sum(balance_amount), 0)::text as total,
-               ${body.amount}::numeric > coalesce(sum(balance_amount), 0) as over
-          from invoice_balance where enrolment_id = ${enrolment.id}
-      `
-      if (check!.over) {
-        throw badRequest(
-          `That is more than the ₹${check!.total} outstanding. Collect the exact amount or less.`,
-          'overpayment',
-        )
-      }
-
-      const receiptNo = await nextNumber(tx, 'receipt', enrolment.session_id, 'RCT/')
-
-      const [payment] = await tx<{ id: string }[]>`
-        insert into payment (tenant_id, session_id, enrolment_id, receipt_no, paid_on,
-                             amount, method, reference_no, notes, collected_by)
-        values (app_current_tenant(), ${enrolment.session_id}, ${enrolment.id}, ${receiptNo},
-                ${body.paidOn ?? new Date().toISOString().slice(0, 10)}, ${body.amount}::numeric,
-                ${body.method}, ${body.referenceNo ?? null}, ${body.notes ?? null},
-                ${principal.user.userId})
-        returning id
-      `
-
-      let remaining = body.amount
-      const allocations: { invoiceId: string; amount: string }[] = []
-
-      for (const invoice of outstanding) {
-        const [step] = await tx<{ apply: string; left: string }[]>`
-          select least(${remaining}::numeric, ${invoice.balance_amount}::numeric)::text as apply,
-                 greatest(${remaining}::numeric - ${invoice.balance_amount}::numeric, 0)::text as left
-        `
-        if (Number(step!.apply) <= 0) break
-
-        await tx`
-          insert into payment_allocation (tenant_id, payment_id, invoice_id, amount)
-          values (app_current_tenant(), ${payment!.id}, ${invoice.invoice_id}, ${step!.apply}::numeric)
-        `
-        allocations.push({ invoiceId: invoice.invoice_id, amount: step!.apply })
-        remaining = step!.left
-      }
-
-      await refreshInvoiceStatuses(tx, enrolment.id)
+      const taken = await recordPayment(tx, {
+        enrolmentId: enrolment.id,
+        sessionId: enrolment.session_id,
+        amount: body.amount,
+        method: body.method,
+        referenceNo: body.referenceNo ?? null,
+        notes: body.notes ?? null,
+        paidOn: body.paidOn ?? (await schoolToday(tx)),
+        collectedBy: principal.user.userId,
+      })
+      await alertFamilies(tx, [enrolment.id], 'fee_received', { amount: body.amount, receiptNo: taken.receiptNo }, `receipt:${taken.paymentId}`)
 
       reply.code(201)
-      return { paymentId: payment!.id, receiptNo, allocations }
+      return { paymentId: taken.paymentId, receiptNo: taken.receiptNo, allocations: taken.allocations }
     })
   })
 
@@ -435,7 +403,7 @@ export async function feeRoutes(app: FastifyInstance) {
       const rows = await tx<Record<string, unknown>[]>`
         select p.receipt_no as "receiptNo", p.amount::text as amount, p.method, p.status,
                trim(st.first_name || ' ' || coalesce(st.last_name, '')) as "studentName",
-               st.admission_no as "admissionNo", u.display_name as "collectedBy"
+               st.admission_no as "admissionNo", ${collectedBy(tx)} as "collectedBy"
           from payment p
           join enrolment e on e.id = p.enrolment_id
           join student st on st.id = e.student_id
@@ -490,36 +458,22 @@ export async function feeRoutes(app: FastifyInstance) {
       return { data: rows }
     })
   })
-}
 
-/** Gapless numbering, per migration 0001. Creates the counter on first use. */
-async function nextNumber(tx: Tx, scope: string, scopeKey: string, prefix: string): Promise<string> {
-  await tx`
-    insert into document_sequence (tenant_id, scope, scope_key, prefix, padding)
-    values (app_current_tenant(), ${scope}, ${scopeKey}, ${prefix}, 5)
-    on conflict (tenant_id, scope, scope_key) do nothing
-  `
-  const [row] = await tx<{ n: string }[]>`
-    select next_document_number(app_current_tenant(), ${scope}, ${scopeKey}) as n
-  `
-  return row!.n
-}
-
-/**
- * Invoice status is derived from the balance view, so it can never disagree
- * with the payments actually recorded against it.
- */
-async function refreshInvoiceStatuses(tx: Tx, enrolmentId: string) {
-  await tx`
-    update invoice i
-       set status = case
-             when b.balance_amount <= 0 then 'paid'
-             when b.paid_amount > 0 then 'partly_paid'
-             else 'issued'
-           end
-      from invoice_balance b
-     where b.invoice_id = i.id
-       and i.enrolment_id = ${enrolmentId}
-       and i.status <> 'cancelled'
-  `
+  /** Alerts every family with something due. At most once a day each. */
+  app.post('/fees/remind', async (request) => {
+    const principal = request.require('fee.collect')
+    assertSchoolWide(principal.scope)
+    return request.tx(async (tx) => {
+      const today = await schoolToday(tx)
+      const rows = await tx<{ id: string }[]>`
+        select distinct b.enrolment_id as id
+          from invoice_balance b
+          join enrolment e on e.id = b.enrolment_id and e.status = 'enrolled'
+          join academic_session s on s.id = e.session_id and s.is_current
+         where b.balance_amount > 0 and b.due_date <= ${today}::date + 7
+      `
+      const alerted = await alertFamilies(tx, rows.map((r) => r.id), 'fee_reminder', {}, `reminder:${today}`)
+      return { students: rows.length, alerted }
+    })
+  })
 }

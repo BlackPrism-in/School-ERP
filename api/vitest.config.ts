@@ -33,6 +33,7 @@ export default defineConfig({
       // Keeps sent mail in memory so tests can assert on it.
       MAIL_DRIVER: 'capture',
       WHATSAPP_DRIVER: 'capture',
+      PUSH_DRIVER: 'capture',
       // Most suites sign in as admin without two-factor; the gate itself is
       // tested in tests/mfa-enforcement.test.ts, which turns it on.
       MFA_ENFORCEMENT: 'off',

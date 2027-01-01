@@ -128,8 +128,10 @@ export async function dashboardRoutes(app: FastifyInstance) {
         marked: number
         present: number
         absent: number
+        /** Theirs for today only, for an absent colleague. */
+        cover: boolean
       }[] = []
-      if (attendance && (scope.kind === 'all' || (scope.kind === 'sections' && scope.sectionIds.length))) {
+      if (attendance && (scope.kind === 'all' || (scope.kind === 'sections' && (scope.sectionIds.length || scope.coverIds.length)))) {
         const rows = await tx<
           { sectionId: string; className: string; sectionName: string; students: string; marked: string; present: string; absent: string }[]
         >`
@@ -145,7 +147,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
             left join attendance_record ar
               on ar.enrolment_id = e.id and ar.date = ${today}::date and ar.period_id is null
            where sec.deleted_at is null
-             and ${scope.kind === 'sections' ? tx`sec.id in ${tx(scope.sectionIds)}` : tx`true`}
+             and ${scope.kind === 'sections' ? tx`sec.id in ${tx([...scope.sectionIds, ...scope.coverIds])}` : tx`true`}
            group by sec.id, cl.name, cl.sort_order, sec.name
            order by cl.sort_order, cl.name, sec.name
         `
@@ -155,6 +157,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
           marked: Number(r.marked),
           present: Number(r.present),
           absent: Number(r.absent),
+          cover: scope.kind === 'sections' && scope.coverIds.includes(r.sectionId),
         }))
       }
 

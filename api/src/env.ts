@@ -88,6 +88,19 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
 
+  /**
+   * Online fee payment. All three together switch it on; a key starting
+   * rzp_test_ takes no real money. Each school is then set up in the app.
+   */
+  RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_\w+$/, 'Must start with rzp_test_ or rzp_live_').optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(8).optional(),
+  RAZORPAY_API_URL: z.string().url().default('https://api.razorpay.com/v1'),
+
+  /** Phone alerts. Pasting the Firebase service-account JSON switches them on. */
+  FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
+  PUSH_DRIVER: z.enum(['fcm', 'console', 'capture', 'off']).default('off'),
+
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 })
@@ -98,8 +111,13 @@ let cached: Env | null = null
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   // Production never falls back to printing codes: unset means off.
-  const withDefaults =
-    source.NODE_ENV === 'production' && !source.WHATSAPP_DRIVER ? { ...source, WHATSAPP_DRIVER: 'off' } : source
+  const withDefaults = { ...source }
+  if (source.NODE_ENV === 'production' && !source.WHATSAPP_DRIVER) withDefaults.WHATSAPP_DRIVER = 'off'
+  // A dashboard field left empty means "not set", not "set to nothing".
+  for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'FIREBASE_SERVICE_ACCOUNT']) {
+    withDefaults[key] = withDefaults[key]?.trim() || undefined
+  }
+  if (withDefaults.FIREBASE_SERVICE_ACCOUNT && !withDefaults.PUSH_DRIVER) withDefaults.PUSH_DRIVER = 'fcm'
   const parsed = schema.safeParse(withDefaults)
   if (!parsed.success) {
     const issues = parsed.error.issues
@@ -136,8 +154,32 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       throw new Error('WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID are required when WHATSAPP_DRIVER is "cloud".')
     }
   }
+  const razorpay = [parsed.data.RAZORPAY_KEY_ID, parsed.data.RAZORPAY_KEY_SECRET, parsed.data.RAZORPAY_WEBHOOK_SECRET]
+  if (razorpay.some(Boolean) && !razorpay.every(Boolean)) {
+    throw new Error('Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET together, or none of them.')
+  }
+  // Here rather than on the first alert, so a bad paste stops the deploy.
+  if (parsed.data.PUSH_DRIVER === 'fcm') parseServiceAccount(parsed.data.FIREBASE_SERVICE_ACCOUNT)
+  if (parsed.data.NODE_ENV === 'production' && (parsed.data.PUSH_DRIVER === 'console' || parsed.data.PUSH_DRIVER === 'capture')) {
+    throw new Error('PUSH_DRIVER must be "fcm" or "off" in production.')
+  }
 
   return parsed.data
+}
+
+export type ServiceAccount = { project_id: string; client_email: string; private_key: string }
+
+/** The JSON file Firebase downloads, pasted as it is or base64-encoded. */
+export function parseServiceAccount(value: string | undefined): ServiceAccount {
+  try {
+    const text = value!.trim().startsWith('{') ? value! : Buffer.from(value!, 'base64').toString('utf8')
+    return z
+      .object({ project_id: z.string().min(1), client_email: z.string().min(1), private_key: z.string().includes('PRIVATE KEY') })
+      .parse(JSON.parse(text))
+  } catch {
+    // Never include the value: it is a private key.
+    throw new Error('FIREBASE_SERVICE_ACCOUNT must be the whole service-account JSON file from Firebase.')
+  }
 }
 
 export function env(): Env {

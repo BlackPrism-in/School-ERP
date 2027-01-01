@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { env } from '../../env.js'
-import { assertSectionInScope } from '../../rbac/scope.js'
+import { assertRegisterInScope, assertSectionInScope } from '../../rbac/scope.js'
+import { schoolToday } from '../../lib/school-day.js'
+import { alertFamilies, withdrawAlerts } from '../alerts/alerts.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
 
@@ -118,9 +120,9 @@ export async function attendanceRoutes(app: FastifyInstance) {
   app.get('/attendance/register', async (request) => {
     const principal = request.require('attendance.read')
     const query = registerQuery.parse(request.query)
-    assertSectionInScope(principal.scope, query.sectionId)
 
     return request.tx(async (tx) => {
+      assertRegisterInScope(principal.scope, query.sectionId, query.date === (await schoolToday(tx)))
       const { section, holiday } = await loadSectionForDate(tx, query.sectionId, query.date)
 
       const rows = await tx<
@@ -206,9 +208,10 @@ export async function attendanceRoutes(app: FastifyInstance) {
   app.post('/attendance/register', async (request) => {
     const principal = request.require('attendance.mark')
     const body = saveBody.parse(request.body)
-    assertSectionInScope(principal.scope, body.sectionId)
 
     return request.tx(async (tx) => {
+      const today = await schoolToday(tx)
+      assertRegisterInScope(principal.scope, body.sectionId, body.date === today)
       const { section, holiday } = await loadSectionForDate(tx, body.sectionId, body.date)
 
       if (holiday) {
@@ -257,6 +260,8 @@ export async function attendanceRoutes(app: FastifyInstance) {
       let created = 0
       let updated = 0
       let corrected = 0
+      const nowAbsent: string[] = []
+      const noLongerAbsent: string[] = []
 
       for (const entry of body.entries) {
         const prior = byEnrolment.get(entry.enrolmentId)
@@ -270,10 +275,14 @@ export async function attendanceRoutes(app: FastifyInstance) {
                     ${entry.remarks ?? null}, ${principal.user.userId})
           `
           created += 1
+          if (entry.status === 'absent') nowAbsent.push(entry.enrolmentId)
           continue
         }
 
         if (prior.status === entry.status && !entry.remarks) continue
+
+        if (entry.status === 'absent' && prior.status !== 'absent') nowAbsent.push(entry.enrolmentId)
+        if (prior.status === 'absent' && ['present', 'late', 'half_day'].includes(entry.status)) noLongerAbsent.push(entry.enrolmentId)
 
         const pastWindow = Date.now() - prior.marked_at.getTime() > windowMs
 
@@ -312,6 +321,17 @@ export async function attendanceRoutes(app: FastifyInstance) {
                  marked_at = clock_timestamp()
            where id = ${prior.id}
         `
+      }
+
+      // Parents hear about today only, never about an old register being tidied.
+      if (body.date === today && !body.periodId) {
+        const stamp = Date.now()
+        // Two minutes' grace, so a mis-tap put right at once alarms nobody.
+        await alertFamilies(tx, nowAbsent, 'absent', {}, `absent:${body.date}:${stamp}`, new Date(stamp + 120_000))
+        for (const enrolmentId of noLongerAbsent) {
+          const unsent = await withdrawAlerts(tx, 'absent', enrolmentId)
+          if (!unsent) await alertFamilies(tx, [enrolmentId], 'attendance_corrected', {}, `corrected:${body.date}:${stamp}`)
+        }
       }
 
       return { saved: body.entries.length, created, updated, corrected }

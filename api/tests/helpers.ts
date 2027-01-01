@@ -172,3 +172,19 @@ export async function login(
   if (!cookie) throw new Error('No session cookie returned')
   return `edunova_session=${cookie.value}`
 }
+
+/** A parent with an account, linked to these children. Returns the user id. */
+export async function createGuardian(input: { tenantId: string; email: string; studentIds: string[] }): Promise<string> {
+  const userId = await createUser({ tenantId: input.tenantId, email: input.email, role: 'guardian' })
+  const [g] = await db()<{ id: string }[]>`
+    insert into guardian (tenant_id, first_name, phone, user_id)
+    values (${input.tenantId}, 'Parent', ${`+9198${String(Math.random()).slice(2, 10)}`}, ${userId}) returning id
+  `
+  for (const studentId of input.studentIds) {
+    await db()`insert into student_guardian (student_id, guardian_id, tenant_id, relation) values (${studentId}, ${g!.id}, ${input.tenantId}, 'mother')`
+  }
+  return userId
+}
+
+/** The school's calendar day, some days from now. */
+export const schoolDay = (days = 0): string => new Date(Date.now() + 5.5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)

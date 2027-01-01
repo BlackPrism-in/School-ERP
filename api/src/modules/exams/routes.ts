@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { alertFamilies } from '../alerts/alerts.js'
 import { assertSectionInScope, assertTeachesSubject, teachesSubject } from '../../rbac/scope.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
@@ -196,6 +197,10 @@ export async function examRoutes(app: FastifyInstance) {
 
       if (body.status === 'published') {
         await publishResults(tx, id, principal.user.userId)
+        const sat = await tx<{ id: string; name: string }[]>`
+          select r.enrolment_id as id, ex.name from exam_result r join exam ex on ex.id = r.exam_id where ex.id = ${id}
+        `
+        await alertFamilies(tx, sat.map((r) => r.id), 'results', { exam: sat[0]?.name ?? '' }, `results:${id}`)
       } else {
         await tx`update exam set status = ${body.status} where id = ${id}`
       }

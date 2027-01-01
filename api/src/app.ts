@@ -24,6 +24,11 @@ import { feeRoutes } from './modules/fees/routes.js'
 import { studentImportRoutes } from './modules/students/import.js'
 import { guardianRoutes } from './modules/students/guardians.js'
 import { promotionRoutes } from './modules/enrolment/promotion.js'
+import { onlinePaymentRoutes } from './modules/fees/online.js'
+import { alertRoutes } from './modules/alerts/routes.js'
+import { fileRoutes } from './modules/files/routes.js'
+import { timetableRoutes } from './modules/timetable/routes.js'
+import { leaveRoutes } from './modules/leave/routes.js'
 import { AppError } from './lib/errors.js'
 import { db } from './db/client.js'
 
@@ -95,6 +100,14 @@ export async function buildApp(): Promise<FastifyInstance> {
       })
     }
 
+    // Fastify's own refusals: too big, wrong type, broken JSON.
+    const status = (error as { statusCode?: number }).statusCode
+    if (status && status >= 400 && status < 500) {
+      const message =
+        status === 413 ? 'That is too big to send.' : status === 415 ? 'That kind of file is not accepted.' : 'That request could not be read.'
+      return reply.code(status).send({ error: { code: 'bad_request', message } })
+    }
+
     request.log.error({ err: error }, 'unhandled error')
     return reply
       .code(500)
@@ -140,6 +153,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(studentImportRoutes)
   await app.register(guardianRoutes)
   await app.register(promotionRoutes)
+  await app.register(onlinePaymentRoutes)
+  await app.register(fileRoutes)
+  await app.register(timetableRoutes)
+  await app.register(leaveRoutes)
+  // fp-style: its onResponse hook must see every route, so it is not encapsulated.
+  await alertRoutes(app)
 
   return app
 }

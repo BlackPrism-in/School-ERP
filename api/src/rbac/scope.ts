@@ -14,7 +14,12 @@ export type AccessScope =
   /** Admin and superadmin: every record in the tenant. */
   | { kind: 'all' }
   /** Teacher: the sections they teach or are class teacher of. */
-  | { kind: 'sections'; sectionIds: string[] }
+  | {
+      kind: 'sections'
+      sectionIds: string[]
+      /** Classes they cover today for an absent colleague: today's register only. */
+      coverIds: string[]
+    }
   /** Student and guardian: specific enrolments. */
   | { kind: 'enrolments'; enrolmentIds: string[] }
 
@@ -42,7 +47,21 @@ export async function resolveAccessScope(
          where st.user_id = ${input.userId}
       ) scoped
     `
-    return { kind: 'sections', sectionIds: rows.map((r) => r.section_id) }
+    const sectionIds = rows.map((r) => r.section_id)
+    const covers = await tx<{ section_id: string }[]>`
+      select distinct te.section_id
+        from substitution su
+        join timetable_entry te on te.id = su.timetable_entry_id
+        join staff st on st.id = su.staff_id
+        join tenant t on t.id = su.tenant_id
+       where st.user_id = ${input.userId}
+         and su.date = (now() at time zone t.timezone)::date
+    `
+    return {
+      kind: 'sections',
+      sectionIds,
+      coverIds: covers.map((r) => r.section_id).filter((id) => !sectionIds.includes(id)),
+    }
   }
 
   if (input.roles.includes('student')) {
@@ -95,6 +114,12 @@ export function assertSectionInScope(scope: AccessScope, sectionId: string): voi
   }
   // Students and guardians have no business addressing a whole section.
   throw forbidden('You do not have access to class registers.')
+}
+
+/** The register of a class they teach, or of one they cover, today only. */
+export function assertRegisterInScope(scope: AccessScope, sectionId: string, isToday: boolean): void {
+  if (isToday && scope.kind === 'sections' && scope.coverIds.includes(sectionId)) return
+  assertSectionInScope(scope, sectionId)
 }
 
 /**

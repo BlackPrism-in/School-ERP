@@ -3,6 +3,10 @@ import { z } from 'zod'
 import type { Tx } from '../../db/client.js'
 import { forbidden, notFound } from '../../lib/errors.js'
 import { schoolProfile } from '../school/routes.js'
+import { attachments } from '../files/routes.js'
+import { onlinePaymentOffer } from '../fees/online.js'
+import { timetableOf } from '../timetable/routes.js'
+import { schoolToday } from '../../lib/school-day.js'
 
 /**
  * What a parent sees in the app: their own children, and nothing else.
@@ -57,6 +61,7 @@ type HomeworkItem = {
   subjectName: string
   setBy: string | null
   seen: boolean
+  files: { id: string; name: string; type: string; size: number }[]
 }
 
 /** Homework for the child's present class: what is due, and the last two weeks. */
@@ -65,7 +70,8 @@ async function homeworkFor(tx: Tx, child: Child, today: string): Promise<Homewor
   return tx<HomeworkItem[]>`
     select h.id, h.title, h.body, to_char(h.due_date, 'YYYY-MM-DD') as "dueDate",
            sub.name as "subjectName", u.display_name as "setBy",
-           (hs.homework_id is not null) as seen
+           (hs.homework_id is not null) as seen,
+           ${attachments(tx, 'homework', tx`h.id`)} as files
       from homework h
       join subject sub on sub.id = h.subject_id
       left join app_user u on u.id = h.created_by
@@ -77,14 +83,6 @@ async function homeworkFor(tx: Tx, child: Child, today: string): Promise<Homewor
               case when h.due_date >= ${today}::date then h.due_date end,
               h.due_date desc, h.created_at
   `
-}
-
-async function schoolToday(tx: Tx): Promise<string> {
-  const [row] = await tx<{ today: string }[]>`
-    select to_char((now() at time zone timezone)::date, 'YYYY-MM-DD') as today
-      from tenant where id = app_current_tenant()
-  `
-  return row!.today
 }
 
 const idParam = z.object({ studentId: z.string().uuid() })
@@ -165,8 +163,8 @@ export async function parentRoutes(app: FastifyInstance) {
       const child = await childOf(tx, user.userId, studentId)
       if (!child.enrolmentId) return { child, dueNow: [], upcoming: [], receipts: [] }
 
-      const open = await tx<{ invoiceNo: string; title: string | null; dueDate: string; overdue: boolean; balance: string }[]>`
-        select b.invoice_no as "invoiceNo", fi.name as title,
+      const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; overdue: boolean; balance: string }[]>`
+        select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo", fi.name as title,
                to_char(b.due_date, 'YYYY-MM-DD') as "dueDate",
                b.due_date <= (now() at time zone t.timezone)::date + 30 as overdue,
                b.balance_amount as balance
@@ -183,7 +181,9 @@ export async function parentRoutes(app: FastifyInstance) {
          where enrolment_id = ${child.enrolmentId} and status = 'completed'
          order by paid_on desc, created_at desc
       `
+      const offer = await onlinePaymentOffer(tx)
       const shape = (r: (typeof open)[number]) => ({
+        invoiceId: r.invoiceId,
         invoiceNo: r.invoiceNo,
         title: r.title,
         dueDate: r.dueDate,
@@ -195,9 +195,11 @@ export async function parentRoutes(app: FastifyInstance) {
         dueNow: open.filter((r) => r.overdue).map(shape),
         upcoming: open.filter((r) => !r.overdue).map(shape),
         receipts: receipts.map((r) => ({ ...r, amount: Number(r.amount) })),
-        // Online payment is switched on with Razorpay; until then the app says
-        // to pay at the school office rather than showing a button that fails.
-        onlinePayment: false,
+        // Off until the school is set up with Razorpay: the app then says to
+        // pay at the school office rather than showing a button that fails.
+        onlinePayment: offer.enabled,
+        convenienceFee: offer.convenienceFee,
+        testMode: offer.testMode,
       }
     })
   })
@@ -210,6 +212,15 @@ export async function parentRoutes(app: FastifyInstance) {
       const child = await childOf(tx, user.userId, studentId)
       const today = await schoolToday(tx)
       return { child, today, data: await homeworkFor(tx, child, today) }
+    })
+  })
+
+  app.get('/parent/children/:studentId/timetable', async (request) => {
+    const { user } = request.requirePrincipal()
+    const { studentId } = idParam.parse(request.params)
+    return request.tx(async (tx) => {
+      const child = await childOf(tx, user.userId, studentId)
+      return { child, today: await schoolToday(tx), data: child.sectionId ? await timetableOf(tx, child.sectionId) : [] }
     })
   })
 

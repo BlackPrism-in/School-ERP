@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import { alertUsers } from '../alerts/alerts.js'
 import type { Tx } from '../../db/client.js'
 import { badRequest, forbidden, notFound } from '../../lib/errors.js'
 import type { Principal } from '../../plugins/context.js'
@@ -321,6 +322,9 @@ export async function noticeRoutes(app: FastifyInstance) {
         update notice set status = 'published', published_by = ${principal.user.userId}
          where id = ${id}
       `
+      const [sent] = await tx<{ title: string; publish_at: Date }[]>`select title, publish_at from notice where id = ${id}`
+      const readers = (await readersOf(tx, id)).filter((userId) => userId !== principal.user.userId)
+      await alertUsers(tx, readers, 'notice', { title: sent!.title }, `notice:${id}`, sent!.publish_at)
       return { id, status: 'published' }
     })
   })
@@ -332,6 +336,7 @@ export async function noticeRoutes(app: FastifyInstance) {
     return request.tx(async (tx) => {
       await loadEditable(tx, principal, id)
       await tx`update notice set status = 'archived' where id = ${id}`
+      await tx`delete from alert where outcome is null and dedupe_key = ${`notice:${id}`}`
       return { id, status: 'archived' }
     })
   })
@@ -349,6 +354,41 @@ export async function noticeRoutes(app: FastifyInstance) {
       return { id, read: true }
     })
   })
+}
+
+/** Everyone a notice is addressed to: the reverse of audienceKeysFor. */
+async function readersOf(tx: Tx, noticeId: string): Promise<string[]> {
+  const rows = await tx<{ id: string }[]>`
+    with belongs as (
+      select st.user_id, e.section_id, e.class_level_id, st.id as student_id
+        from enrolment e
+        join academic_session s on s.id = e.session_id and s.is_current
+        join student st on st.id = e.student_id and st.deleted_at is null
+      union all
+      select g.user_id, e.section_id, e.class_level_id, e.student_id
+        from enrolment e
+        join academic_session s on s.id = e.session_id and s.is_current
+        join student_guardian sg on sg.student_id = e.student_id
+        join guardian g on g.id = sg.guardian_id and g.deleted_at is null
+      union all
+      select sf.user_id, sec.id, sec.class_level_id, null
+        from section sec
+        join academic_session s on s.id = sec.session_id and s.is_current
+        join staff sf on sf.id = sec.class_teacher_id
+          or sf.id in (select staff_id from teaching_assignment where section_id = sec.id and session_id = s.id)
+       where sec.deleted_at is null
+    )
+    select u.id from app_user u
+     where u.status = 'active' and exists (
+       select 1 from notice_audience na
+        where na.notice_id = ${noticeId}
+          and (na.audience_type = 'everyone'
+            or (na.audience_type = 'role' and exists (select 1 from user_role ur where ur.user_id = u.id and ur.role_id = na.role_id))
+            or exists (select 1 from belongs b where b.user_id = u.id
+                 and (b.section_id = na.section_id or b.class_level_id = na.class_level_id or b.student_id = na.student_id)))
+     )
+  `
+  return rows.map((r) => r.id)
 }
 
 async function insertAudiences(

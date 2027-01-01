@@ -89,3 +89,12 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
+      # Online fee payment: all three, or none. Test keys start rzp_test_.
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET # the one typed into Razorpay > Webhooks
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT # the whole JSON file; switches phone alerts on
+        sync: false

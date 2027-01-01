@@ -4,6 +4,9 @@ import type { Tx } from '../../db/client.js'
 import type { Principal } from '../../plugins/context.js'
 import { badRequest, forbidden, notFound } from '../../lib/errors.js'
 import { teachesSubject } from '../../rbac/scope.js'
+import { alertFamilies } from '../alerts/alerts.js'
+import { attachments } from '../files/routes.js'
+import { schoolToday } from '../../lib/school-day.js'
 
 /**
  * Homework: set by the teacher of that subject in that class, read by the
@@ -14,16 +17,8 @@ import { teachesSubject } from '../../rbac/scope.js'
 const title = z.string().trim().min(1).max(200)
 const body = z.string().trim().max(5000)
 
-async function schoolToday(tx: Tx): Promise<string> {
-  const [row] = await tx<{ today: string }[]>`
-    select to_char((now() at time zone timezone)::date, 'YYYY-MM-DD') as today
-      from tenant where id = app_current_tenant()
-  `
-  return row!.today
-}
-
 /** Loads homework this person may change: whoever teaches that subject there now, or the office. */
-async function loadEditable(tx: Tx, principal: Principal, id: string) {
+export async function loadEditable(tx: Tx, principal: Principal, id: string) {
   const [row] = await tx<{ section_id: string; subject_id: string; due_date: string }[]>`
     select section_id, subject_id, to_char(due_date, 'YYYY-MM-DD') as due_date
       from homework where id = ${id} and deleted_at is null
@@ -75,6 +70,7 @@ export async function homeworkRoutes(app: FastifyInstance) {
                h.section_id as "sectionId", cl.name as "className", sec.name as "sectionName",
                h.subject_id as "subjectId", sub.name as "subjectName",
                (${all} or ${teaches}) as "canEdit",
+               ${attachments(tx, 'homework', tx`h.id`)} as files,
                (select count(*) from enrolment e
                  where e.section_id = h.section_id and e.status = 'enrolled') as "studentCount",
                (select count(*) from homework_seen hs
@@ -135,6 +131,9 @@ export async function homeworkRoutes(app: FastifyInstance) {
                 ${input.title}, ${input.body}, ${input.dueDate}, ${principal.user.userId})
         returning id
       `
+      const [subjectRow] = await tx<{ name: string }[]>`select name from subject where id = ${input.subjectId}`
+      const families = await tx<{ id: string }[]>`select id from enrolment where section_id = ${input.sectionId} and status = 'enrolled'`
+      await alertFamilies(tx, families.map((f) => f.id), 'homework', { subject: subjectRow!.name, title: input.title }, `homework:${row!.id}`)
       reply.code(201)
       return { id: row!.id }
     })
