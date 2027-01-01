@@ -3,14 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'alerts.dart';
 import 'api.dart';
+import 'data.dart';
 import 'l10n.dart';
 import 'more.dart';
 import 'notices.dart';
 import 'teacher_data.dart';
+import 'teacher_homework.dart';
+import 'teacher_leave.dart';
 import 'teacher_marks.dart';
 import 'teacher_register.dart';
 import 'theme.dart';
+import 'week.dart';
 import 'widgets.dart';
 
 /// Signing out wipes the phone's copy, so attendance that has not been sent
@@ -22,10 +27,13 @@ Future<bool> mayDropUnsent(BuildContext context, TeacherRepository repo) async {
   return confirm(context, title: s.unsentTitle, body: s.unsentHelp, yes: s.signOut);
 }
 
-/// The teacher's side: today's classes, marks, notices, more.
+/// The teacher's side: today's classes, homework, marks, notices, more.
 class TeacherShell extends StatefulWidget {
-  const TeacherShell({super.key, required this.repo, required this.name, required this.onLanguage, required this.onSignOut, this.onParentView});
+  const TeacherShell({super.key, required this.repo, required this.name, required this.onLanguage, required this.onSignOut, this.onParentView, this.tapped});
   final TeacherRepository repo;
+
+  /// An alert that was tapped, to open the page it is about.
+  final ValueNotifier<Alert?>? tapped;
   final String name;
   final VoidCallback onLanguage;
   final VoidCallback onSignOut;
@@ -49,10 +57,13 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
     // waiting this only reads the phone, so it costs nothing.
     _retry = Timer.periodic(const Duration(seconds: 30), (_) => _flush());
     _flush();
+    widget.tapped?.addListener(_follow);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
 
   @override
   void dispose() {
+    widget.tapped?.removeListener(_follow);
     _retry?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -67,10 +78,33 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
     if (await widget.repo.flush() && mounted) setState(() => _version++);
   }
 
-  Future<TeacherDay> _day() async {
-    final day = await widget.repo.day();
+  /// Opens what a tapped alert is about.
+  void _follow() {
+    final alert = widget.tapped?.value;
+    // One about a child belongs to the parent side.
+    if (!mounted || alert == null || alert.forParent) return;
+    widget.tapped!.value = null;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _tab = alert.kind == 'notice' ? 3 : 0);
+    if (alert.kind == 'cover') _week();
+    if (alert.kind.startsWith('leave_')) _leave();
+  }
+
+  void _week() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(S.of(context).timetable)),
+        body: Loader<Week>(load: widget.repo.week, builder: (_, week) => WeekView(week: week)),
+      )));
+
+  void _leave() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeavePage(repo: widget.repo)));
+
+  Future<(TeacherDay, Week?)> _day() async {
+    final (day, week) = await (
+      widget.repo.day(),
+      // The register matters more: it opens even if the timetable cannot.
+      widget.repo.week().then<Week?>((w) => w, onError: (Object _) => null),
+    ).wait;
     _school = day.school;
-    return day;
+    return (day, week);
   }
 
   Future<void> _open(String sectionId, String date) async {
@@ -102,10 +136,11 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     final s = S.of(context);
     final page = switch (_tab) {
-      0 => _TodayPage(key: ValueKey(_version), name: widget.name, load: _day, onOpen: _open),
-      1 => PapersPage(repo: widget.repo),
-      2 => NoticesPage(repo: widget.repo, onWrite: _write),
-      _ => MorePage(school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switchLabel: s.parentView, onSwitch: widget.onParentView),
+      0 => _TodayPage(key: ValueKey(_version), name: widget.name, load: _day, onOpen: _open, onWeek: _week),
+      1 => TeacherHomeworkPage(repo: widget.repo),
+      2 => PapersPage(repo: widget.repo),
+      3 => NoticesPage(repo: widget.repo, onWrite: _write),
+      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.beach_access_outlined, s.myLeave, _leave)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switchLabel: s.parentView, onSwitch: widget.onParentView),
     };
     return Scaffold(
       body: SafeArea(bottom: false, child: Padding(padding: EdgeInsets.only(top: _tab == 0 ? 0 : 12), child: page)),
@@ -114,6 +149,7 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.fact_check_outlined), selectedIcon: const Icon(Icons.fact_check, color: Brand.indigo), label: s.classesTab),
+          NavigationDestination(icon: const Icon(Icons.menu_book_outlined), selectedIcon: const Icon(Icons.menu_book, color: Brand.indigo), label: s.homework),
           NavigationDestination(icon: const Icon(Icons.edit_note), selectedIcon: const Icon(Icons.edit_note, color: Brand.indigo), label: s.marksTab),
           NavigationDestination(icon: const Icon(Icons.campaign_outlined), selectedIcon: const Icon(Icons.campaign, color: Brand.indigo), label: s.notices),
           NavigationDestination(icon: const Icon(Icons.menu), selectedIcon: const Icon(Icons.menu, color: Brand.indigo), label: s.more),
@@ -124,9 +160,10 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
 }
 
 class _TodayPage extends StatelessWidget {
-  const _TodayPage({super.key, required this.name, required this.load, required this.onOpen});
+  const _TodayPage({super.key, required this.name, required this.load, required this.onOpen, required this.onWeek});
   final String name;
-  final Future<TeacherDay> Function() load;
+  final VoidCallback onWeek;
+  final Future<(TeacherDay, Week?)> Function() load;
   final void Function(String sectionId, String date) onOpen;
 
   @override
@@ -134,9 +171,11 @@ class _TodayPage extends StatelessWidget {
     final s = S.of(context);
     final t = Theme.of(context).textTheme;
     final lang = Localizations.localeOf(context).languageCode;
-    return Loader<TeacherDay>(
+    return Loader<(TeacherDay, Week?)>(
       load: load,
-      builder: (context, day) {
+      builder: (context, both) {
+        final (day, week) = both;
+        final lessons = week == null || day.holiday != null ? const <Lesson>[] : lessonsOn(week, DateTime.parse(day.date));
         final older = day.drafts.where((d) => d.date != day.date).toList();
         return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
           Text(DateFormat('EEEE, d MMMM', lang).format(DateTime.parse(day.date)), style: t.bodyLarge!.copyWith(color: Brand.slate)),
@@ -163,6 +202,12 @@ class _TodayPage extends StatelessWidget {
             _ClassCard(cls: c, draft: day.draftFor(c.id), holiday: day.holiday != null, onOpen: () => onOpen(c.id, day.date)),
             const SizedBox(height: 12),
           ],
+          if (lessons.isNotEmpty)
+            Panel(
+              title: s.todaysPeriods,
+              trailing: IconButton(tooltip: s.timetable, onPressed: onWeek, icon: const Icon(Icons.calendar_view_week_outlined, color: Brand.indigo)),
+              children: [for (final l in lessons) LessonTile(l)],
+            ),
         ]);
       },
     );

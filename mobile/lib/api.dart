@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -29,6 +30,7 @@ class Api {
   static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://schooldemo.blackprism.in/api');
   static const _tokenKey = 'edunova_session';
   static const _meKey = 'edunova_me';
+  static const _languageKey = 'edunova_language';
 
   /// Everything saved for working offline starts with this.
   static const dataPrefix = 'edunova_data_';
@@ -41,10 +43,16 @@ class Api {
   /// to the sign-in screen.
   void Function()? onSignedOut;
 
+  bool get signedIn => _token != null;
+
   Future<bool> restore() async {
     _token = await _store.read(key: _tokenKey);
     return _token != null;
   }
+
+  /// Kept through signing out: the phone's owner still reads the same language.
+  Future<String?> language() => _store.read(key: _languageKey);
+  Future<void> saveLanguage(String code) => _store.write(key: _languageKey, value: code);
 
   Future<void> requestCode(String phone) async {
     await _send('POST', '/auth/otp/request', {'phone': phone});
@@ -92,20 +100,28 @@ class Api {
 
   Future<Map<String, dynamic>> get(String path) => _send('GET', path, null);
   Future<Map<String, dynamic>> post(String path, [Object? body]) => _send('POST', path, body);
+  Future<Map<String, dynamic>> put(String path, Object body) => _send('PUT', path, body);
   Future<Map<String, dynamic>> patch(String path, Object body) => _send('PATCH', path, body);
   Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path, null);
 
-  Future<Map<String, dynamic>> _send(String method, String path, Object? body) async {
+  /// Sends a file as it is, with its own [type].
+  Future<Map<String, dynamic>> upload(String path, Uint8List bytes, String type) => _send('POST', path, bytes, type: type);
+
+  Future<Map<String, dynamic>> _send(String method, String path, Object? body, {String type = 'application/json'}) async {
     final uri = Uri.parse('$baseUrl$path');
     final headers = {
       'accept': 'application/json',
-      if (body != null) 'content-type': 'application/json',
+      if (body != null) 'content-type': type,
       if (_token != null) 'authorization': 'Bearer $_token',
     };
     final http.Response res;
     try {
       final request = http.Request(method, uri)..headers.addAll(headers);
-      if (body != null) request.body = jsonEncode(body);
+      if (body is Uint8List) {
+        request.bodyBytes = body;
+      } else if (body != null) {
+        request.body = jsonEncode(body);
+      }
       res = await _http
           .send(request)
           .then(http.Response.fromStream)

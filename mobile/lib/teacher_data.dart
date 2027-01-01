@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -162,6 +163,49 @@ class MarkSheet {
   final List<MarkRow> rows;
 }
 
+/// A class and subject this teacher may set homework for.
+class HomeworkTarget {
+  const HomeworkTarget({required this.sectionId, required this.subjectId, required this.className, required this.subject});
+  final String sectionId, subjectId, className, subject;
+}
+
+class TeacherHomework {
+  const TeacherHomework({required this.id, required this.title, required this.body, required this.subject, required this.className, required this.due, this.setBy = '', this.canEdit = false, this.files = const [], this.seen = 0, this.students = 0});
+  final String id, title, body, subject, className, setBy;
+  final DateTime due;
+  final bool canEdit;
+  final List<Attachment> files;
+  final int seen, students;
+}
+
+class TeacherHomeworkList {
+  const TeacherHomeworkList({required this.today, required this.items});
+  final DateTime today;
+  final List<TeacherHomework> items;
+}
+
+enum LeaveStatus { pending, approved, rejected, cancelled }
+
+class Leave {
+  const Leave({required this.id, required this.from, required this.to, required this.reason, required this.status, this.note});
+  final String id, reason;
+  final DateTime from, to;
+  final LeaveStatus status;
+  final String? note;
+}
+
+class LeaveList {
+  const LeaveList({required this.canAsk, required this.today, required this.items});
+
+  /// False until the office links this sign-in to a staff record.
+  final bool canAsk;
+  final DateTime today;
+  final List<Leave> items;
+
+  /// The server's own rule: not answered yet, or approved but not started.
+  bool canCancel(Leave l) => l.status == LeaveStatus.pending || (l.status == LeaveStatus.approved && l.from.isAfter(today));
+}
+
 abstract class TeacherRepository implements NoticeSource {
   Future<TeacherDay> day();
   Future<Register> register(String sectionId, String date);
@@ -178,6 +222,23 @@ abstract class TeacherRepository implements NoticeSource {
 
   Future<void> sendNotice({required String sectionId, required String title, required String body});
   Future<void> removeNotice(String id);
+
+  /// This teacher's own periods, then any cover they have been given.
+  Future<Week> week();
+
+  Future<List<HomeworkTarget>> homeworkTargets();
+  Future<TeacherHomeworkList> homework();
+
+  /// Creates it, or changes [id]. Answers with its id.
+  Future<String> saveHomework({String? id, required HomeworkTarget? target, required String title, required String body, DateTime? due});
+  Future<void> removeHomework(String id);
+  Future<Attachment> addFile(String homeworkId, String name, Uint8List bytes, String type);
+  Future<void> removeFile(String fileId);
+  Future<Uri> fileLink(String fileId);
+
+  Future<LeaveList> leave();
+  Future<void> askLeave({required DateTime from, required DateTime to, required String reason});
+  Future<void> cancelLeave(String id);
 }
 
 class ApiTeacherRepository implements TeacherRepository {
@@ -192,6 +253,7 @@ class ApiTeacherRepository implements TeacherRepository {
   // Class lists and drafts name children, so they live in the same encrypted
   // storage as the session and are wiped with it (Api.forget).
   static const _dayKey = '${Api.dataPrefix}day';
+  static const _weekKey = '${Api.dataPrefix}week';
   static const _draftsKey = '${Api.dataPrefix}drafts';
   static String _registerKey(String id) => '${Api.dataPrefix}register_$id';
 
@@ -446,4 +508,112 @@ class ApiTeacherRepository implements TeacherRepository {
 
   @override
   Future<void> removeNotice(String id) => api.delete('/notices/$id');
+
+  @override
+  Future<Week> week() async {
+    Map<String, dynamic> j;
+    var offline = false;
+    try {
+      j = await api.get('/timetable/mine');
+      await _store.write(key: _weekKey, value: jsonEncode(j));
+    } on ApiException catch (e) {
+      final saved = e.offline ? await _read(_weekKey) : null;
+      if (saved == null) rethrow;
+      j = saved;
+      offline = true;
+    }
+    Lesson lesson(Map<String, dynamic> e, {DateTime? date}) => Lesson(
+          weekday: date?.weekday ?? e['weekday'] as int,
+          period: e['periodName'] as String,
+          start: e['startTime'] as String,
+          end: e['endTime'] as String,
+          title: '${e['className']} ${e['sectionName']}',
+          sub: e['subjectName'] as String,
+          date: date,
+          insteadOf: e['insteadOf'] as String?,
+        );
+    return Week(today: dateOf(offline ? isoDate(_now()) : j['today'] as String), lessons: [
+      for (final e in (j['entries'] as List).cast<Map<String, dynamic>>()) lesson(e),
+      for (final c in (j['covers'] as List).cast<Map<String, dynamic>>()) lesson(c, date: dateOf(c['date'] as String)),
+    ]);
+  }
+
+  @override
+  Future<List<HomeworkTarget>> homeworkTargets() async => [
+        for (final o in ((await api.get('/homework/options'))['data'] as List).cast<Map<String, dynamic>>())
+          HomeworkTarget(
+            sectionId: o['sectionId'] as String,
+            subjectId: o['subjectId'] as String,
+            className: '${o['className']} ${o['sectionName']}',
+            subject: o['subjectName'] as String,
+          ),
+      ];
+
+  @override
+  Future<TeacherHomeworkList> homework() async {
+    final j = await api.get('/homework');
+    return TeacherHomeworkList(today: dateOf(j['today'] as String), items: [
+      for (final h in (j['data'] as List).cast<Map<String, dynamic>>())
+        TeacherHomework(
+          id: h['id'] as String,
+          title: h['title'] as String,
+          body: h['body'] as String? ?? '',
+          subject: h['subjectName'] as String,
+          className: '${h['className']} ${h['sectionName']}',
+          due: dateOf(h['dueDate'] as String),
+          setBy: h['createdBy'] as String? ?? '',
+          canEdit: h['canEdit'] as bool? ?? false,
+          files: Attachment.list(h['files']),
+          seen: h['seenCount'] as int,
+          students: h['studentCount'] as int,
+        ),
+    ]);
+  }
+
+  @override
+  Future<String> saveHomework({String? id, required HomeworkTarget? target, required String title, required String body, DateTime? due}) async {
+    final input = {'title': title, 'body': body, if (due != null) 'dueDate': isoDate(due)};
+    if (id != null) {
+      await api.patch('/homework/$id', input);
+      return id;
+    }
+    final row = await api.post('/homework', {...input, 'sectionId': target!.sectionId, 'subjectId': target.subjectId});
+    return row['id'] as String;
+  }
+
+  @override
+  Future<void> removeHomework(String id) => api.delete('/homework/$id');
+
+  @override
+  Future<Attachment> addFile(String homeworkId, String name, Uint8List bytes, String type) async {
+    final j = await api.upload('/homework/$homeworkId/files?name=${Uri.encodeQueryComponent(name)}', bytes, type);
+    return Attachment(id: j['id'] as String, name: j['name'] as String);
+  }
+
+  @override
+  Future<void> removeFile(String fileId) => api.delete('/files/$fileId');
+  @override
+  Future<Uri> fileLink(String fileId) => openLink(api, fileId);
+
+  @override
+  Future<LeaveList> leave() async {
+    final j = await api.get('/leave/mine');
+    return LeaveList(canAsk: j['canAsk'] as bool, today: dateOf(j['today'] as String), items: [
+      for (final l in (j['data'] as List).cast<Map<String, dynamic>>())
+        Leave(
+          id: l['id'] as String,
+          from: dateOf(l['fromDate'] as String),
+          to: dateOf(l['toDate'] as String),
+          reason: l['reason'] as String,
+          status: LeaveStatus.values.byName(l['status'] as String),
+          note: l['decisionNote'] as String?,
+        ),
+    ]);
+  }
+
+  @override
+  Future<void> askLeave({required DateTime from, required DateTime to, required String reason}) =>
+      api.post('/leave', {'fromDate': isoDate(from), 'toDate': isoDate(to), 'reason': reason});
+  @override
+  Future<void> cancelLeave(String id) => api.post('/leave/$id/cancel');
 }

@@ -1,6 +1,6 @@
 # EduNova launch checklist
 
-Live at https://schooldemo.blackprism.in. Last updated 16 Dec 2026.
+Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
 `[x]` done and checked · `[ ]` open. The engineering plan stays in [MASTER-PLAN.md](MASTER-PLAN.md).
 
 ## How people sign in
@@ -66,7 +66,21 @@ Live at https://schooldemo.blackprism.in. Last updated 16 Dec 2026.
   - [ ] Try it on an Android phone as a real teacher (needs a teacher in the demo school).
   - [ ] Native speakers check the Bengali, Hindi and Nepali wording.
 - [x] Separate dashboards per role. Teacher: own classes, today's registers, marks still to enter. Accountant: daybook and dues. Principal: reports and unmarked classes, not data entry.
-- [ ] Razorpay: finish KYC (board resolution), then test mode with linked accounts and webhook-confirmed, paid-once fees.
+- [x] **Office setup on the website:** staff details and teaching assignments, class teachers, parents on a student, fee types and plans, billing a class, periods, office phone, next school year and moving classes up.
+- [x] **Homework, timetable, cover and staff leave** on the website and in the app.
+- [x] **Parents:** homework, timetable, results, "Call the school office", and their own pages on the website.
+- [ ] **Online fee payment with Razorpay** (built: the server makes the order, Razorpay's message confirms it, one receipt for each payment):
+  - [x] Tested against a stand-in for Razorpay; the real payment window opens under the site's security rules.
+  - [ ] Apply database changes 0017 and 0018 and deploy the API.
+  - [ ] `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in Render, test keys first.
+  - [ ] Webhook in Razorpay to `https://edunova-api-5sio.onrender.com/webhooks/razorpay` for `payment.captured`, `payment.failed` and `order.paid`.
+  - [ ] The school's linked account (`acc_…`) entered under Fee setup, and online payment switched on.
+  - [ ] Pay once in test mode on the website and once on a phone.
+- [ ] **Phone alerts with Firebase** (built: absence, homework, notices, results, fees, leave, cover):
+  - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render.
+  - [ ] `google-services.json` in `mobile/android/app/`, then a new Android build. It is not kept in this public repository.
+  - [ ] See an absence alert arrive on a real phone.
+  - [ ] iPhone alerts need an Apple developer account.
 - [x] Privacy, terms, refund and contact pages, which Razorpay requires.
 - [ ] Have a lawyer read those pages before a paying school signs.
 - [x] Fix `npm audit` findings: none left in the API; 4 moderate ones remain in the website's development tools.
@@ -81,7 +95,6 @@ Live at https://schooldemo.blackprism.in. Last updated 16 Dec 2026.
 - [ ] Paid Render instance, so the API never sleeps.
 - [ ] Google Play: developer account, signed release, listing, data-safety form.
 - [ ] Apple: organisation enrolment with the D-U-N-S number, TestFlight, App Store review.
-- [ ] Firebase push notifications for notices and fee reminders.
 - [ ] Razorpay live mode after a real ₹1 payment and refund test.
 - [ ] Load test: about 1,000 parents paying in the same hour.
 

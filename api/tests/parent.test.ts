@@ -50,6 +50,17 @@ beforeAll(async () => {
            (${fixture.tenantId}, ${fixture.sessionId}, ${mine.enrolmentId}, 'INV-P-2', current_date + 90, 6500, ${adminId}),
            (${fixture.tenantId}, ${fixture.sessionId}, ${other.enrolmentId}, 'INV-P-3', current_date + 10, 9999, ${adminId})
   `
+  // The first bill comes from a fee plan, so it carries the plan's name.
+  await sql`
+    with plan as (
+      insert into fee_structure (tenant_id, session_id, name, status)
+      values (${fixture.tenantId}, ${fixture.sessionId}, 'Term 3 fees', 'published') returning id
+    ), part as (
+      insert into fee_instalment (tenant_id, fee_structure_id, name, due_date, sequence)
+      select ${fixture.tenantId}, id, 'Full payment', current_date + 10, 1 from plan returning id
+    )
+    update invoice set fee_instalment_id = (select id from part) where invoice_no = 'INV-P-1'
+  `
   await sql`
     insert into payment (tenant_id, session_id, enrolment_id, receipt_no, amount, method, collected_by)
     values (${fixture.tenantId}, ${fixture.sessionId}, ${mine.enrolmentId}, 'RCT-P-1', 4200, 'cash', ${adminId})
@@ -81,7 +92,7 @@ describe('parent API', () => {
     const body = res.json()
     expect(body.attendance.status).toBe('present')
     expect(body.week).toHaveLength(1)
-    expect(body.nextDue).toMatchObject({ invoiceNo: 'INV-P-1', balance: 6500 })
+    expect(body.nextDue).toMatchObject({ invoiceNo: 'INV-P-1', title: 'Term 3 fees', balance: 6500 })
     expect(body.totalDue).toBe(13000)
   })
 

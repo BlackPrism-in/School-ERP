@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:edunova/api.dart';
 import 'package:edunova/l10n.dart';
 import 'package:edunova/teacher.dart';
 import 'package:edunova/teacher_data.dart';
+import 'package:edunova/teacher_homework.dart';
 import 'package:edunova/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -60,7 +63,7 @@ void main() {
     expect(draft.marks['e3'], Attend.late);
     expect(draft.marks['e0'], Attend.present);
     expect(find.text('Attendance sent'), findsOneWidget);
-    expect(find.text('Class 5 A'), findsOneWidget);
+    expect(find.text('Mark attendance'), findsOneWidget);
   });
 
   testWidgets('with no signal it says the register is only on this phone', (t) async {
@@ -191,6 +194,109 @@ void main() {
     expect(repo.notes.last, 'removed n1');
   });
 
+  testWidgets('today lists the periods, cover included, and works without a timetable', (t) async {
+    await start(t);
+    expect(find.text('Your periods today'), findsOneWidget);
+    expect(find.text('Cover for Anil Roy'), findsOneWidget);
+    await tap(t, find.byTooltip('Timetable'));
+    expect(find.text('Cover for you to take'), findsOneWidget);
+    await tap(t, find.text('Tue'));
+    expect(find.text('Class 6 B'), findsOneWidget);
+  });
+
+  testWidgets('a school with no timetable yet still opens the register', (t) async {
+    repo.noTimetable = true;
+    await start(t);
+    expect(find.text('Your periods today'), findsNothing);
+    expect(find.text('Mark attendance'), findsOneWidget);
+  });
+
+  group('homework', () {
+    final jpg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0]);
+
+    void photos(Uint8List? bytes) {
+      final before = pickPhoto;
+      pickPhoto = (_) async => bytes;
+      addTearDown(() => pickPhoto = before);
+    }
+
+    Future<void> write(WidgetTester t) async {
+      await start(t);
+      await tap(t, find.text('Homework'));
+      await tap(t, find.text('Set homework'));
+      await tap(t, find.text('Class 6 B, Mathematics'));
+      await t.enterText(find.byType(TextField).first, 'Exercise 5');
+      await t.pumpAndSettle();
+      await tap(t, find.text('Add a photo'));
+      await tap(t, find.text('Take a photo'));
+    }
+
+    testWidgets('sets it for one class with a photo', (t) async {
+      photos(jpg);
+      await write(t);
+      await tap(t, find.text('Send to families'));
+      expect(repo.notes, ['homework s2: Exercise 5, 2026-12-29', 'file new photo-1.jpg image/jpeg']);
+      expect(find.text('Homework sent'), findsOneWidget);
+      expect(find.text('Set homework'), findsOneWidget);
+    });
+
+    testWidgets('a photo that did not go is tried again without a second homework', (t) async {
+      photos(jpg);
+      repo.refuseFile = const ApiException('network', 'No.');
+      await write(t);
+      await tap(t, find.text('Send to families'));
+      expect(find.textContaining('a photo is not'), findsOneWidget);
+      await tap(t, find.text('Send to families'));
+      expect(repo.notes, ['homework s2: Exercise 5, 2026-12-29', 'homework new: Exercise 5, 2026-12-29', 'file new photo-1.jpg image/jpeg']);
+    });
+
+    testWidgets('refuses a picture the school cannot open', (t) async {
+      photos(Uint8List.fromList([1, 2, 3, 4, 5]));
+      await write(t);
+      expect(find.textContaining('could not be used'), findsOneWidget);
+      await tap(t, find.text('Send to families'));
+      expect(repo.notes, ['homework s2: Exercise 5, 2026-12-29']);
+    });
+
+    testWidgets('changes and takes down only their own', (t) async {
+      await start(t);
+      await tap(t, find.text('Homework'));
+      expect(find.textContaining('Seen by 4 of 6 families'), findsOneWidget);
+      await tap(t, find.text('Learn the poem'));
+      expect(find.text('Take down'), findsNothing);
+      await t.pageBack();
+      await t.pumpAndSettle();
+
+      await tap(t, find.text('Exercise 4.2, questions 1 to 10'));
+      await tap(t, find.text('Change'));
+      await tap(t, find.byTooltip('Remove photo'));
+      await tap(t, find.text('Save changes'));
+      expect(repo.notes, ['homework h1: Exercise 4.2, questions 1 to 10, same date', 'removed file f1']);
+
+      await tap(t, find.text('Exercise 4.2, questions 1 to 10'));
+      await tap(t, find.text('Take down'));
+      await tap(t, find.text('Take down').last);
+      expect(repo.notes.last, 'took down h1');
+    });
+  });
+
+  testWidgets('asks for leave, and cancels only what can still be cancelled', (t) async {
+    await start(t);
+    await tap(t, find.text('More'));
+    await tap(t, find.text('My leave'));
+    expect(find.text('Waiting'), findsOneWidget);
+    expect(find.text('Office: Get well soon'), findsOneWidget);
+    await tap(t, find.text('Cancel this leave'));
+    await tap(t, find.text('Cancel this leave').last);
+    expect(repo.notes, ['cancelled l1']);
+
+    await tap(t, find.text('Ask for leave'));
+    await t.enterText(find.byType(TextField), 'Fever');
+    await t.pumpAndSettle();
+    await tap(t, find.text('Send request'));
+    expect(repo.notes.last, 'leave 2026-12-28 2026-12-28: Fever');
+  });
+
   for (final code in ['en', 'bn', 'hi', 'ne']) {
     testWidgets('fits a phone with large text in $code', (t) async {
       final s = S(code);
@@ -202,6 +308,13 @@ void main() {
       for (final tab in [s.marksTab, s.notices, s.more]) {
         await tap(t, find.text(tab).last);
       }
+      for (final page in [s.timetable, s.myLeave]) {
+        await tap(t, find.text(page));
+        await tap(t, find.byType(BackButton));
+      }
+      await tap(t, find.text(s.homework).last);
+      await tap(t, find.text(s.setHomework));
+      expect(t.takeException(), isNull);
     });
   }
 }

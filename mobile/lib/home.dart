@@ -1,18 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'alerts.dart';
+import 'child_pages.dart';
 import 'data.dart';
 import 'fees.dart';
 import 'l10n.dart';
 import 'more.dart';
 import 'notices.dart';
+import 'outside.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Four tabs, each one word plus an icon. The selected child is shared by all.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.repo, required this.onLanguage, required this.onSignOut, this.onTeacherView});
+  const HomeShell({super.key, required this.repo, required this.onLanguage, required this.onSignOut, this.onTeacherView, this.tapped, this.checkout = razorpayCheckout});
   final ParentRepository repo;
+  final Checkout checkout;
+
+  /// An alert that was tapped, to open the page it is about.
+  final ValueNotifier<Alert?>? tapped;
 
   /// Set when this parent also teaches here.
   final VoidCallback? onTeacherView;
@@ -26,12 +33,51 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   int _child = 0;
+  Family? _family;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tapped?.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    widget.tapped?.removeListener(_follow);
+    super.dispose();
+  }
+
+  Future<Family> _load() async {
+    final f = _family = await widget.repo.family();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
+    return f;
+  }
+
+  /// Opens what a tapped alert is about, for the child it is about.
+  void _follow() {
+    final alert = widget.tapped?.value, family = _family;
+    if (!mounted || alert == null || family == null || family.children.isEmpty) return;
+    widget.tapped!.value = null;
+    final i = family.children.indexWhere((c) => c.id == alert.studentId);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() {
+      if (i >= 0) _child = i;
+      _tab = switch (alert.kind) { 'notice' => 1, 'fee_due' || 'fee_reminder' || 'fee_received' => 2, _ => 0 };
+    });
+    final child = family.children[_child];
+    if (alert.kind == 'homework') _push(ChildHomeworkPage(repo: widget.repo, child: child));
+    if (alert.kind == 'results') _push(ChildResultsPage(repo: widget.repo, child: child));
+  }
+
+  Future<void> _push(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Loader<Family>(
-      load: widget.repo.family,
+      load: _load,
       refreshable: false,
       builder: (context, family) {
         // Signed in, but the school has not put this number on any child's record.
@@ -46,10 +92,10 @@ class _HomeShellState extends State<HomeShell> {
         }
         final child = family.children[_child.clamp(0, family.children.length - 1)];
         final pages = [
-          TodayPage(repo: widget.repo, child: child, onOpenFees: () => setState(() => _tab = 2), onOpenNotices: () => setState(() => _tab = 1)),
+          TodayPage(repo: widget.repo, child: child, onOpen: _push, onOpenFees: () => setState(() => _tab = 2), onOpenNotices: () => setState(() => _tab = 1)),
           NoticesPage(repo: widget.repo, scope: child.id),
-          FeesPage(repo: widget.repo, child: child),
-          MorePage(school: family.school, onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switchLabel: s.teacherView, onSwitch: widget.onTeacherView),
+          FeesPage(key: ValueKey(child.id), repo: widget.repo, child: child, school: family.school, checkout: widget.checkout),
+          MorePage(school: family.school, officePhone: family.officePhone, onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switchLabel: s.teacherView, onSwitch: widget.onTeacherView),
         ];
         return Scaffold(
           body: SafeArea(
@@ -86,7 +132,8 @@ class _ChildSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return SizedBox(
-      height: 76,
+      // Two lines of text, whatever size the phone shows text at.
+      height: 32 + MediaQuery.textScalerOf(context).scale(44),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -129,11 +176,12 @@ class _ChildSwitcher extends StatelessWidget {
   }
 }
 
-/// The one-glance card: attendance, newest notice, next fee.
+/// The one-glance card: attendance, homework, newest notice, next fee.
 class TodayPage extends StatelessWidget {
-  const TodayPage({super.key, required this.repo, required this.child, required this.onOpenFees, required this.onOpenNotices});
+  const TodayPage({super.key, required this.repo, required this.child, required this.onOpen, required this.onOpenFees, required this.onOpenNotices});
   final ParentRepository repo;
   final Child child;
+  final Future<void> Function(Widget page) onOpen;
   final VoidCallback onOpenFees;
   final VoidCallback onOpenNotices;
 
@@ -153,6 +201,8 @@ class TodayPage extends StatelessWidget {
         final week = summary.week;
         final newest = notices.isEmpty ? null : notices.first;
         final next = summary.nextDue;
+        final toDo = summary.homework;
+        void homework() => onOpen(ChildHomeworkPage(repo: repo, child: child));
 
         return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
           Card(
@@ -179,6 +229,17 @@ class TodayPage extends StatelessWidget {
                         ? s.markedBy(DateFormat.jm(lang).format(att.markedAt!), att.teacher ?? '')
                         : null,
                   ),
+                  if (toDo.isNotEmpty)
+                    _Row(
+                      icon: Icons.menu_book_outlined,
+                      bg: Brand.indigo50,
+                      fg: Brand.indigo,
+                      title: toDo.length == 1 ? toDo.first.title : s.homeworkCount(toDo.length),
+                      subtitle: toDo.length == 1
+                          ? '${toDo.first.subject}. ${dueLabel(context, toDo.first.due, summary.today)}'
+                          : {for (final h in toDo) h.subject}.join(', '),
+                      onTap: homework,
+                    ),
                   if (newest != null)
                     _Row(
                       icon: Icons.campaign_outlined,
@@ -214,6 +275,22 @@ class TodayPage extends StatelessWidget {
           Text(s.thisWeek, style: t.titleLarge),
           const SizedBox(height: 10),
           _WeekStrip(week: week),
+          const SizedBox(height: 20),
+          Panel(children: [
+            for (final (icon, title, open) in [
+              (Icons.menu_book_outlined, s.homework, homework),
+              (Icons.calendar_view_week_outlined, s.timetable, () => onOpen(ChildTimetablePage(repo: repo, child: child))),
+              (Icons.emoji_events_outlined, s.results, () => onOpen(ChildResultsPage(repo: repo, child: child))),
+            ])
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                minTileHeight: 60,
+                leading: ToneIcon(icon, bg: Brand.indigo50, fg: Brand.indigo),
+                title: Text(title, style: t.titleMedium),
+                trailing: const Icon(Icons.chevron_right, color: Brand.slate),
+                onTap: open,
+              ),
+          ]),
         ]);
       },
     );

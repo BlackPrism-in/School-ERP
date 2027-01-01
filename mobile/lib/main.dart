@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'alerts.dart';
 import 'api.dart';
 import 'data.dart';
 import 'home.dart';
@@ -39,6 +40,10 @@ class _EduNovaAppState extends State<EduNovaApp> {
   late final ParentRepository _repo = ApiRepository(_api);
   late final TeacherRepository _teacher = ApiTeacherRepository(_api);
 
+  late final Alerts _alerts = Alerts(_api);
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+  Me? _me;
+
   /// A teacher whose own child is at the school can switch between the two.
   bool _asParent = false;
 
@@ -47,12 +52,64 @@ class _EduNovaAppState extends State<EduNovaApp> {
     super.initState();
     // The server ended the session (signed out elsewhere, account disabled).
     _api.onSignedOut = () => setState(() => _stage = _Stage.signIn);
-    // Signed in until they sign out: a saved session goes straight home.
-    _api.restore().then((signedIn) => setState(() => _stage = signedIn ? _Stage.home : _Stage.language));
+    _alerts
+      ..onArrive = _showAlert
+      ..tapped.addListener(_pickSide);
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _alerts.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    final (signedIn, language, _) = await (_api.restore(), _api.language(), _alerts.init()).wait;
+    if (!mounted) return;
+    setState(() {
+      if (language != null) _locale = Locale(language);
+      // Signed in until they sign out: a saved session goes straight home.
+      _stage = signedIn ? _Stage.home : _Stage.language;
+    });
+  }
+
+  Future<Me> _loadMe() async {
+    final me = _me = await _api.me();
+    _pickSide();
+    _alerts.start(_locale.languageCode);
+    return me;
+  }
+
+  /// An alert about a child opens the parent side, even for a teacher.
+  void _pickSide() {
+    final alert = _alerts.tapped.value, me = _me;
+    if (alert == null || me == null || !me.isTeacher || !me.isParent || alert.forParent == _asParent) return;
+    if (mounted) setState(() => _asParent = alert.forParent);
+  }
+
+  /// One that comes in while the app is open: show it, and offer to open it.
+  void _showAlert(Alert a) {
+    if (_stage != _Stage.home || a.title.isEmpty) return;
+    _messenger.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${a.title}\n${a.body}', maxLines: 4, overflow: TextOverflow.ellipsis),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(label: S(_locale.languageCode).open, textColor: Brand.saffron, onPressed: () => _alerts.tapped.value = a),
+      ));
+  }
+
+  void _setLanguage(Locale l) {
+    setState(() => _locale = l);
+    _api.saveLanguage(l.languageCode);
   }
 
   Future<void> _signOut() async {
+    await _alerts.stop();
     await _api.signOut();
+    _me = null;
     setState(() {
       _asParent = false;
       _stage = _Stage.signIn;
@@ -63,7 +120,7 @@ class _EduNovaAppState extends State<EduNovaApp> {
     void language() => setState(() => _stage = _Stage.language);
     return Scaffold(
       body: Loader<Me>(
-        load: _api.me,
+        load: _loadMe,
         refreshable: false,
         builder: (context, me) {
           final s = S.of(context);
@@ -73,12 +130,14 @@ class _EduNovaAppState extends State<EduNovaApp> {
               name: me.name,
               onLanguage: language,
               onSignOut: _signOut,
+              tapped: _alerts.tapped,
               onParentView: me.isParent ? () => setState(() => _asParent = true) : null,
             );
           }
           if (me.isParent) {
             return HomeShell(
               repo: _repo,
+              tapped: _alerts.tapped,
               onLanguage: language,
               onSignOut: () async {
                 if (!me.isTeacher || await mayDropUnsent(context, _teacher)) await _signOut();
@@ -97,6 +156,7 @@ class _EduNovaAppState extends State<EduNovaApp> {
     return MaterialApp(
       title: 'EduNova',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _messenger,
       locale: _locale,
       supportedLocales: S.supported,
       localizationsDelegates: const [
@@ -109,8 +169,9 @@ class _EduNovaAppState extends State<EduNovaApp> {
         _Stage.starting => const Scaffold(body: Center(child: CircularProgressIndicator())),
         _Stage.language => LanguageScreen(
             current: _locale,
-            onPick: (l) => setState(() => _locale = l),
-            onContinue: () => setState(() => _stage = _Stage.signIn),
+            onPick: _setLanguage,
+            // Also reached from More, already signed in.
+            onContinue: () => setState(() => _stage = _api.signedIn ? _Stage.home : _Stage.signIn),
           ),
         _Stage.signIn => SignInScreen(api: _api, onSignedIn: () => setState(() => _stage = _Stage.home)),
         _Stage.home => _home(),

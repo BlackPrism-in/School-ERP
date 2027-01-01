@@ -6,6 +6,7 @@ import { env, parseServiceAccount } from '../env.js'
  * https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages
  */
 export type PushMessage = {
+  /** The phone's Firebase installation ID, which replaced registration tokens. */
   token: string
   title: string
   body: string
@@ -68,7 +69,7 @@ export async function sendPush(msg: PushMessage): Promise<PushResult> {
         headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           message: {
-            token: msg.token,
+            fid: msg.token,
             notification: { title: msg.title, body: msg.body },
             data: msg.data,
             android: { priority: 'high', notification: { channel_id: 'school', tag: msg.tag } },
@@ -82,7 +83,7 @@ export async function sendPush(msg: PushMessage): Promise<PushResult> {
       const code = detail?.error?.details?.find((d) => d.errorCode)?.errorCode
       if (res.status === 404 || code === 'UNREGISTERED') return 'gone'
       if (res.status === 401) access = null
-      // The token never goes in the log.
+      // The phone's ID never goes in the log.
       console.error(`[push] Firebase answered ${res.status} ${code ?? ''}`)
       return 'failed'
     }

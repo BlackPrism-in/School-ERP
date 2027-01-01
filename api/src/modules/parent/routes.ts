@@ -29,6 +29,9 @@ type Child = {
   relation: string
 }
 
+/** The plan's name is what a bill is for; a lone instalment adds nothing. */
+const billTitle = (tx: Tx) => tx`case when fi.name = 'Full payment' then fs.name else fs.name || ', ' || fi.name end`
+
 async function myChildren(tx: Tx, userId: string): Promise<Child[]> {
   return tx<Child[]>`
     select s.id as "studentId", e.id as "enrolmentId", e.section_id as "sectionId",
@@ -132,12 +135,15 @@ export async function parentRoutes(app: FastifyInstance) {
           `
         : []
       const due = child.enrolmentId
-        ? await tx<{ invoiceNo: string; dueDate: string; balance: string }[]>`
-            select invoice_no as "invoiceNo", to_char(due_date, 'YYYY-MM-DD') as "dueDate",
-                   balance_amount as balance
-              from invoice_balance
-             where enrolment_id = ${child.enrolmentId} and balance_amount > 0
-             order by due_date
+        ? await tx<{ invoiceNo: string; title: string | null; dueDate: string; balance: string }[]>`
+            select b.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
+                   to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.balance_amount as balance
+              from invoice_balance b
+              join invoice i on i.id = b.invoice_id
+              left join fee_instalment fi on fi.id = i.fee_instalment_id
+              left join fee_structure fs on fs.id = fi.fee_structure_id
+             where b.enrolment_id = ${child.enrolmentId} and b.balance_amount > 0
+             order by b.due_date
           `
         : []
 
@@ -165,8 +171,7 @@ export async function parentRoutes(app: FastifyInstance) {
 
       const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; overdue: boolean; balance: string }[]>`
         select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo",
-               -- The plan's name is what the bill is for; a lone instalment adds nothing.
-               case when fi.name = 'Full payment' then fs.name else fs.name || ', ' || fi.name end as title,
+               ${billTitle(tx)} as title,
                to_char(b.due_date, 'YYYY-MM-DD') as "dueDate",
                b.due_date <= (now() at time zone t.timezone)::date + 30 as overdue,
                b.balance_amount as balance

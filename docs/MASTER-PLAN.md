@@ -12,7 +12,7 @@
 > `@name` form and the date in `(dd Mon)`. Update **Last updated** and the **Status
 > snapshot** whenever you push a change to this file.
 
-**Last updated:** 15 Dec 2026 · **Target:** pilot school live **1 Apr 2027** (parallel run from mid-March)
+**Last updated:** 1 Jan 2027 · **Target:** pilot school live **1 Apr 2027** (parallel run from mid-March)
 
 ### Status snapshot
 
@@ -48,20 +48,20 @@ and MVP plan* (Dec 2026). ✅ = has it · — = not seen. EduNova columns: **Tod
 |---|---|---|---|---|---|---|---|---|
 | 1 | Student records, guardians, promotion | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Built (CRUD, enrolment, promotion, CSV import, guardian links + consent) | P1: Excel import, documents |
 | 2 | Fees: heads, structures, concessions, receipts | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Built for manual collection (gapless receipts, reversals, daybook, outstanding) | P1: instalments, fines, defaulters, reminders |
-| 3 | Online fee payment (UPI/cards) + reconciliation | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ | **P1** |
-| 4 | Parent app with sibling switcher | ✅ | ✅ | ✅ | ✅ | ✅ | ⚪ | **P1** |
-| 5 | Notices: push/WhatsApp/SMS, read receipts, search | ✅ | ✅ | ✅ | — | — | 🟡 In-app notices with targeting + read receipts | P1: push/WA/SMS, delivery status, search, attachments |
-| 6 | Student attendance, teacher app, absence alerts | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Web register, corrections, reports | P1: teacher app (offline), parent alerts |
+| 3 | Online fee payment (UPI/cards) + reconciliation | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Built with Razorpay Route (webhook-confirmed, one receipt), not switched on yet; no nightly reconciliation | **P1** |
+| 4 | Parent app with sibling switcher | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Built (app and website), not yet in the stores | **P1** |
+| 5 | Notices: push/WhatsApp/SMS, read receipts, search | ✅ | ✅ | ✅ | — | — | 🟡 In-app notices with targeting + read receipts; phone alerts built, need the Firebase key | P1: push/WA/SMS, delivery status, search, attachments |
+| 6 | Student attendance, teacher app, absence alerts | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Web register, corrections, reports, teacher app with offline register, absence alerts built | P1: teacher app (offline), parent alerts |
 | 7 | Admin dashboard & reports | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Dashboard, daybook, outstanding, attendance report | P1: collections/dues trends, exports |
 | 8 | Tally export | — | — | — | — | ✅ | ⚪ | **P1** |
 | 9 | Exams, grading, report cards (CBSE/ICSE/WBBSE) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Exams, bounded marks, moderation, publish, result snapshots; no PDFs | P2: report-card PDFs, admit cards |
-| 10 | Homework & diary | ✅ | — | ✅ | — | — | ⚪ | P2 |
-| 11 | Timetable & substitutions | ✅ | ✅ | — | — | ✅ | ⚪ | P2 |
+| 10 | Homework & diary | ✅ | — | ✅ | — | — | ✅ Built (files, seen by families) | P2 |
+| 11 | Timetable & substitutions | ✅ | ✅ | — | — | ✅ | ✅ Built (clash checks, cover from approved leave) | P2 |
 | 12 | Certificates (TC, bonafide, ID) | ✅ | — | — | ✅ | — | ⚪ | P2 |
 | 13 | Compliance exports (UDISE+, APAAR, CBSE LOC, Banglar Shiksha) | — | — | — | ✅ (no Banglar Shiksha) | — | ⚪ | P2, **incl. Banglar Shiksha (nobody advertises it)** |
 | 14 | Principal / owner analytics | — | ✅ | — | — | — | ⚪ | P2 |
 | 15 | Admissions CRM & online forms | ✅ | ✅ | — | — | — | ⚪ | P3 |
-| 16 | Staff, leave, payroll | ✅ | ✅ | — | — | ✅ | 🟡 Staff records only | P3 |
+| 16 | Staff, leave, payroll | ✅ | ✅ | — | — | ✅ | 🟡 Staff records and leave; no payroll | P3 |
 | 17 | Transport & bus tracking | ✅ | ✅ | — | — | — | ⚪ | P3 |
 | 18 | School website | ✅ | — | — | — | ✅ | ⚪ | P3 |
 | 19–22 | Library, inventory, hostel/visitors, LMS | ✅ | partly | LMS | — | partly | ⚪ | P4 |
@@ -297,8 +297,8 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 - [ ] R1-FEE-4 Defaulter list (print + export) and one-click reminders with preview, opt-out and delivery results
 
 **Online payments**
-- [ ] 🔒 R1-PAY-1 Server-side gateway order tied to an invoice; amount fixed on the server; convenience fee shown before paying
-- [ ] 🔒⛔ R1-PAY-2 Webhook: signature verified, provider event id unique, out-of-order safe, **exactly one receipt**
+- [x] 🔒 R1-PAY-1 Server-side gateway order tied to an invoice; amount fixed on the server; convenience fee shown before paying
+- [x] 🔒⛔ R1-PAY-2 Webhook: signature verified, provider event id unique, out-of-order safe, **exactly one receipt**
 - [ ] R1-PAY-3 Pending/failed/succeeded/refunded states visible to parent and office
 - [ ] ⛔ R1-PAY-4 Nightly reconciliation (gateway ↔ settlement ↔ receipts) + office resolution queue
 - [ ] R1-PAY-5 Tested: failed-but-debited, duplicate webhook, timeout, refund, partial refund
@@ -339,8 +339,8 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 
 ### Release 2: academics & compliance (Apr → Jun 2027)
 - [ ] R2-1 Grading/weighted terms, report-card PDFs, admit cards (CBSE/ICSE/WBBSE layouts approved by the school)
-- [ ] R2-2 Homework/diary with attachments and parent acknowledgement
-- [ ] R2-3 Timetable + substitutions with conflict checks
+- [x] R2-2 Homework/diary with attachments and parent acknowledgement
+- [x] R2-3 Timetable + substitutions with conflict checks
 - [ ] R2-4 TC, bonafide, ID cards with approval and audit
 - [ ] R2-5 UDISE+, APAAR, CBSE LOC, **Banglar Shiksha** exports (from current official specs + school samples)
 - [ ] R2-6 Principal analytics

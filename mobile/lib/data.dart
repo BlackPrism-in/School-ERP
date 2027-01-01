@@ -18,9 +18,89 @@ Mark _mark(String? s) => switch (s) {
 /// Money arrives in rupees and is held in paise (integers). Never doubles.
 int _paise(Object? rupees) => ((rupees as num? ?? 0) * 100).round();
 
-DateTime _date(String s) {
+/// A calendar date from the API (YYYY-MM-DD).
+DateTime dateOf(String s) {
   final p = s.split('-').map(int.parse).toList();
   return DateTime(p[0], p[1], p[2]);
+}
+
+/// A file on a piece of homework.
+class Attachment {
+  const Attachment({required this.id, required this.name});
+  final String id;
+  final String name;
+  bool get isPdf => name.toLowerCase().endsWith('.pdf');
+
+  static List<Attachment> list(Object? files) => [
+        for (final f in (files as List? ?? const []).cast<Map<String, dynamic>>()) Attachment(id: f['id'] as String, name: f['name'] as String),
+      ];
+}
+
+/// One period in a week. [weekday] is 1 for Monday, as in [DateTime.weekday].
+class Lesson {
+  const Lesson({required this.weekday, required this.period, required this.start, required this.end, required this.title, this.sub = '', this.date, this.insteadOf});
+  final int weekday;
+  final String period;
+
+  /// "09:30", the school's own time.
+  final String start, end;
+  final String title, sub;
+
+  /// Set when this is cover for a colleague on one day only.
+  final DateTime? date;
+  final String? insteadOf;
+}
+
+class Week {
+  const Week({required this.today, required this.lessons});
+  final DateTime today;
+  final List<Lesson> lessons;
+}
+
+class ChildHomework {
+  const ChildHomework({required this.id, required this.title, required this.body, required this.subject, required this.due, this.setBy = '', this.seen = false, this.files = const []});
+  final String id, title, body, subject, setBy;
+  final DateTime due;
+  final bool seen;
+  final List<Attachment> files;
+
+  static ChildHomework fromJson(Map<String, dynamic> j) => ChildHomework(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        body: j['body'] as String? ?? '',
+        subject: j['subjectName'] as String,
+        due: dateOf(j['dueDate'] as String),
+        setBy: j['setBy'] as String? ?? '',
+        seen: j['seen'] as bool? ?? false,
+        files: Attachment.list(j['files']),
+      );
+}
+
+class HomeworkList {
+  const HomeworkList({required this.today, required this.items});
+  final DateTime today;
+  final List<ChildHomework> items;
+}
+
+class SubjectMark {
+  const SubjectMark({required this.name, required this.max, this.obtained, this.pass, this.absent = false});
+  final String name;
+  final num max;
+  final num? obtained, pass;
+  final bool absent;
+  bool get failed => absent || (obtained != null && pass != null && obtained! < pass!);
+}
+
+class ExamResult {
+  const ExamResult({required this.id, required this.name, required this.year, required this.obtained, required this.max, this.percentage, this.grade, this.outcome, this.subjects = const []});
+  final String id, name, year;
+  final num obtained, max;
+  final num? percentage;
+  final String? grade;
+
+  /// pass, fail, compartment or absent.
+  final String? outcome;
+  final List<SubjectMark> subjects;
 }
 
 class Child {
@@ -32,8 +112,9 @@ class Child {
 }
 
 class Family {
-  const Family({required this.school, required this.children});
+  const Family({required this.school, required this.children, this.officePhone});
   final String school;
+  final String? officePhone;
   final List<Child> children;
 }
 
@@ -53,7 +134,11 @@ class FeeItem {
 }
 
 class TodaySummary {
-  const TodaySummary({required this.attendance, required this.week, required this.nextDue});
+  const TodaySummary({required this.attendance, required this.week, required this.nextDue, required this.today, this.homework = const []});
+  final DateTime today;
+
+  /// Still to be handed in.
+  final List<ChildHomework> homework;
   final TodayAttendance attendance;
   final Map<DateTime, Mark> week;
   final FeeItem? nextDue;
@@ -82,11 +167,39 @@ class Receipt {
 }
 
 class Fees {
-  const Fees({required this.dueNow, required this.upcoming, required this.receipts, required this.onlinePayment});
+  const Fees({required this.dueNow, required this.upcoming, required this.receipts, required this.onlinePayment, this.convenienceFee = 0, this.testMode = false});
   final List<FeeItem> dueNow;
   final List<FeeItem> upcoming;
   final List<Receipt> receipts;
   final bool onlinePayment;
+
+  /// Paise, added once to each online payment.
+  final int convenienceFee;
+  final bool testMode;
+}
+
+/// An order the school's server opened with Razorpay. The amount is decided
+/// there; the app only passes it on.
+class PayOrder {
+  const PayOrder({required this.id, required this.orderId, required this.keyId, required this.totalPaise});
+  final String id, orderId, keyId;
+  final int totalPaise;
+}
+
+/// Razorpay's signed answer, which the school's server checks.
+class PayAnswer {
+  const PayAnswer({required this.paymentId, required this.signature});
+  final String paymentId, signature;
+}
+
+enum PayStatus { paid, pending, failed }
+
+class PayState {
+  const PayState({required this.id, required this.status, required this.paise, this.receipt, this.message});
+  final String id;
+  final PayStatus status;
+  final int paise;
+  final String? receipt, message;
 }
 
 /// Anything that has a notice feed: parents and teachers read the same one.
@@ -99,7 +212,22 @@ abstract class ParentRepository implements NoticeSource {
   Future<Family> family();
   Future<TodaySummary> today(String childId);
   Future<Fees> fees(String childId);
+
+  Future<HomeworkList> homework(String childId);
+  Future<void> markSeen(String childId, String homeworkId);
+  Future<Week> timetable(String childId);
+  Future<List<ExamResult>> results(String childId);
+
+  /// A link that opens the file without signing in, for five minutes.
+  Future<Uri> fileLink(String fileId);
+
+  Future<PayOrder> pay(String childId, List<String> invoiceIds);
+  Future<PayState> confirmPayment(String id, PayAnswer answer);
+  Future<PayState> payment(String id);
 }
+
+/// Shared by the parent and teacher sides.
+Future<Uri> openLink(Api api, String fileId) async => Uri.parse('${Api.baseUrl}${(await api.post('/files/$fileId/link'))['path']}');
 
 class ApiRepository implements ParentRepository {
   ApiRepository(this.api);
@@ -111,6 +239,7 @@ class ApiRepository implements ParentRepository {
     final kids = (j['children'] as List).cast<Map<String, dynamic>>();
     return Family(
       school: j['school'] as String? ?? '',
+      officePhone: j['officePhone'] as String?,
       children: [
         for (final c in kids)
           Child(
@@ -127,9 +256,9 @@ class ApiRepository implements ParentRepository {
     final j = await api.get('/parent/children/$childId/today');
     final att = j['attendance'] as Map<String, dynamic>?;
     final marks = {
-      for (final w in (j['week'] as List).cast<Map<String, dynamic>>()) _date(w['date'] as String): _mark(w['status'] as String?),
+      for (final w in (j['week'] as List).cast<Map<String, dynamic>>()) dateOf(w['date'] as String): _mark(w['status'] as String?),
     };
-    final monday = _date(j['weekStart'] as String);
+    final monday = dateOf(j['weekStart'] as String);
     final due = j['nextDue'] as Map<String, dynamic>?;
     return TodaySummary(
       attendance: TodayAttendance(
@@ -140,14 +269,16 @@ class ApiRepository implements ParentRepository {
       // Monday to Saturday; days with nothing recorded show as not marked.
       week: {for (var i = 0; i < 6; i++) monday.add(Duration(days: i)): marks[monday.add(Duration(days: i))] ?? Mark.none},
       nextDue: due == null ? null : _fee(due),
+      today: dateOf(j['today'] as String? ?? j['weekStart'] as String),
+      homework: [for (final h in (j['homework'] as List? ?? const []).cast<Map<String, dynamic>>()) ChildHomework.fromJson(h)],
     );
   }
 
   FeeItem _fee(Map<String, dynamic> f) => FeeItem(
-        id: f['invoiceNo'] as String,
+        id: (f['invoiceId'] ?? f['invoiceNo']) as String,
         label: (f['title'] as String?) ?? f['invoiceNo'] as String,
         paise: _paise(f['balance']),
-        due: _date(f['dueDate'] as String),
+        due: dateOf(f['dueDate'] as String),
       );
 
   Notice _notice(Map<String, dynamic> n) => Notice(
@@ -183,11 +314,93 @@ class ApiRepository implements ParentRepository {
           Receipt(
             number: r['receiptNo'] as String,
             paise: _paise(r['amount']),
-            paidOn: _date(r['paidOn'] as String),
+            paidOn: dateOf(r['paidOn'] as String),
             method: r['method'] as String,
           ),
       ],
       onlinePayment: j['onlinePayment'] as bool? ?? false,
+      convenienceFee: _paise(j['convenienceFee']),
+      testMode: j['testMode'] as bool? ?? false,
     );
   }
+
+  @override
+  Future<HomeworkList> homework(String childId) async {
+    final j = await api.get('/parent/children/$childId/homework');
+    return HomeworkList(
+      today: dateOf(j['today'] as String),
+      items: [for (final h in (j['data'] as List).cast<Map<String, dynamic>>()) ChildHomework.fromJson(h)],
+    );
+  }
+
+  @override
+  Future<void> markSeen(String childId, String homeworkId) => api.post('/parent/children/$childId/homework/$homeworkId/seen');
+
+  @override
+  Future<Week> timetable(String childId) async {
+    final j = await api.get('/parent/children/$childId/timetable');
+    return Week(today: dateOf(j['today'] as String), lessons: [
+      for (final e in (j['data'] as List).cast<Map<String, dynamic>>())
+        Lesson(
+          weekday: e['weekday'] as int,
+          period: e['periodName'] as String,
+          start: e['startTime'] as String,
+          end: e['endTime'] as String,
+          title: e['subjectName'] as String,
+          sub: e['staffName'] as String? ?? '',
+        ),
+    ]);
+  }
+
+  @override
+  Future<List<ExamResult>> results(String childId) async {
+    final j = await api.get('/parent/children/$childId/results');
+    return [
+      for (final r in (j['data'] as List).cast<Map<String, dynamic>>())
+        ExamResult(
+          id: r['examId'] as String,
+          name: r['name'] as String,
+          year: r['sessionName'] as String,
+          obtained: r['obtained'] as num,
+          max: r['maxMarks'] as num,
+          percentage: r['percentage'] as num?,
+          grade: r['grade'] as String?,
+          outcome: r['outcome'] as String?,
+          subjects: [
+            for (final m in (r['subjects'] as List).cast<Map<String, dynamic>>())
+              SubjectMark(
+                name: m['name'] as String,
+                max: m['maxMarks'] as num,
+                obtained: m['obtained'] as num?,
+                pass: m['passMarks'] as num?,
+                absent: m['absent'] as bool? ?? false,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Future<Uri> fileLink(String fileId) => openLink(api, fileId);
+
+  @override
+  Future<PayOrder> pay(String childId, List<String> invoiceIds) async {
+    final j = await api.post('/parent/children/$childId/pay', {'invoiceIds': invoiceIds});
+    return PayOrder(id: j['id'] as String, orderId: j['orderId'] as String, keyId: j['keyId'] as String, totalPaise: j['totalPaise'] as int);
+  }
+
+  PayState _pay(Map<String, dynamic> j) => PayState(
+        id: j['id'] as String,
+        status: switch (j['status']) { 'paid' => PayStatus.paid, 'failed' => PayStatus.failed, _ => PayStatus.pending },
+        paise: _paise(j['amount']),
+        receipt: j['receiptNo'] as String?,
+        message: j['message'] as String?,
+      );
+
+  @override
+  Future<PayState> confirmPayment(String id, PayAnswer answer) async =>
+      _pay(await api.post('/parent/payments/$id/confirm', {'paymentId': answer.paymentId, 'signature': answer.signature}));
+
+  @override
+  Future<PayState> payment(String id) async => _pay(await api.get('/parent/payments/$id'));
 }

@@ -119,6 +119,55 @@ class ToneIcon extends StatelessWidget {
       );
 }
 
+/// "Due tomorrow", counted from the school's own date.
+String dueLabel(BuildContext context, DateTime due, DateTime today) {
+  final s = S.of(context);
+  // In UTC, so a clock change cannot make a day 23 hours long.
+  int n(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+  final days = n(due) - n(today);
+  final on = shortDate(context, due);
+  return switch (days) { 0 => s.dueToday, 1 => s.dueTomorrow, < 0 => s.wasDue(on), _ => s.dueBy(on) };
+}
+
+/// A white card with a heading.
+class Panel extends StatelessWidget {
+  const Panel({super.key, this.title, this.trailing, required this.children});
+  final String? title;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (title != null)
+              Row(children: [
+                Expanded(child: Text(title!, style: Theme.of(context).textTheme.titleLarge)),
+                ?trailing,
+              ]),
+            ...children,
+          ]),
+        ),
+      );
+}
+
+/// A small coloured label.
+class Tag extends StatelessWidget {
+  const Tag({super.key, required this.text, required this.fg, required this.bg});
+  final String text;
+  final Color fg, bg;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        // Beside a title it wraps rather than pushing the title off the screen.
+        constraints: const BoxConstraints(maxWidth: 170),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+        child: Text(text, style: Theme.of(context).textTheme.bodySmall!.copyWith(color: fg, fontWeight: FontWeight.w700)),
+      );
+}
+
 void say(BuildContext context, String message) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(

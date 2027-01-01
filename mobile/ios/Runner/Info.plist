@@ -7,7 +7,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Edunova</string>
+	<string>EduNova</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To photograph homework for your class.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>To add a photo to homework for your class.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

@@ -99,4 +99,38 @@ void main() {
         await t.tap(find.text('Write a notice'));
         await t.pumpAndSettle();
       }));
+
+  Widget parent() => HomeShell(repo: FakeRepository(online: true), onLanguage: () {}, onSignOut: () {});
+  Future<void> open(WidgetTester t, String text) async {
+    await t.ensureVisible(find.text(text).last);
+    await t.pumpAndSettle();
+    await t.tap(find.text(text).last);
+    await t.pumpAndSettle();
+  }
+
+  for (final (name, steps) in [
+    ('08-homework-en', ['Homework']),
+    ('08-timetable-en', ['Timetable']),
+    ('08-results-en', ['Results']),
+    ('09-pay-online-en', ['Fees']),
+  ]) {
+    testWidgets(name, (t) => shoot(t, name, const Locale('en'), parent(), act: () async {
+          for (final step in steps) {
+            await open(t, step);
+          }
+        }));
+  }
+  for (final (name, steps) in [
+    ('14-teacher-homework-en', ['Homework']),
+    ('14-teacher-set-homework-en', ['Homework', 'Set homework']),
+    ('15-teacher-more-en', ['More']),
+    ('15-teacher-timetable-en', ['More', 'Timetable']),
+    ('15-teacher-leave-en', ['More', 'My leave']),
+  ]) {
+    testWidgets(name, (t) => shoot(t, name, const Locale('en'), teacher(), act: () async {
+          for (final step in steps) {
+            await open(t, step);
+          }
+        }));
+  }
 }

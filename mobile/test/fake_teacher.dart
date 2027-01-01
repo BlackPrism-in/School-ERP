@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:edunova/api.dart';
 import 'package:edunova/data.dart';
 import 'package:edunova/teacher_data.dart';
@@ -14,6 +16,8 @@ class FakeTeacher implements TeacherRepository {
   final List<(RegisterDraft, bool)> sent = [];
   final List<MarkRow> savedMarks = [];
   final List<String> notes = [];
+  bool noTimetable = false;
+  ApiException? refuseFile;
 
   @override
   Future<TeacherDay> day() async => TeacherDay(
@@ -84,4 +88,58 @@ class FakeTeacher implements TeacherRepository {
   Future<void> sendNotice({required String sectionId, required String title, required String body}) async => notes.add('$sectionId: $title');
   @override
   Future<void> removeNotice(String id) async => notes.add('removed $id');
+
+  static final _today = DateTime(2026, 12, 28);
+
+  @override
+  Future<Week> week() async {
+    if (noTimetable) throw const ApiException('not_found', 'No.');
+    return Week(today: _today, lessons: [
+      const Lesson(weekday: 1, period: 'Period 1', start: '09:15', end: '10:00', title: 'Class 5 A', sub: 'Mathematics'),
+      const Lesson(weekday: 2, period: 'Period 3', start: '11:00', end: '11:45', title: 'Class 6 B', sub: 'Mathematics'),
+      Lesson(weekday: 1, period: 'Period 4', start: '12:00', end: '12:45', title: 'Class 7 A', sub: 'English', date: _today, insteadOf: 'Anil Roy'),
+    ]);
+  }
+
+  @override
+  Future<List<HomeworkTarget>> homeworkTargets() async => const [
+        HomeworkTarget(sectionId: 's1', subjectId: 'm', className: 'Class 5 A', subject: 'Mathematics'),
+        HomeworkTarget(sectionId: 's2', subjectId: 'm', className: 'Class 6 B', subject: 'Mathematics'),
+      ];
+  @override
+  Future<TeacherHomeworkList> homework() async => TeacherHomeworkList(today: _today, items: [
+        TeacherHomework(id: 'h1', title: 'Exercise 4.2, questions 1 to 10', body: 'Show your working.', subject: 'Mathematics', className: 'Class 5 A', due: DateTime(2026, 12, 29), setBy: 'Maya Thomas', canEdit: true, files: const [Attachment(id: 'f1', name: 'worksheet.pdf')], seen: 4, students: 6),
+        TeacherHomework(id: 'h2', title: 'Learn the poem', body: '', subject: 'English', className: 'Class 5 A', due: DateTime(2026, 12, 21), setBy: 'Anil Roy', seen: 6, students: 6),
+      ]);
+  @override
+  Future<String> saveHomework({String? id, required HomeworkTarget? target, required String title, required String body, DateTime? due}) async {
+    notes.add('homework ${id ?? target!.sectionId}: $title, ${due == null ? 'same date' : isoDate(due)}');
+    return id ?? 'new';
+  }
+
+  @override
+  Future<void> removeHomework(String id) async => notes.add('took down $id');
+  @override
+  Future<Attachment> addFile(String homeworkId, String name, Uint8List bytes, String type) async {
+    final r = refuseFile;
+    refuseFile = null;
+    if (r != null) throw r;
+    notes.add('file $homeworkId $name $type');
+    return Attachment(id: 'f9', name: name);
+  }
+
+  @override
+  Future<void> removeFile(String fileId) async => notes.add('removed file $fileId');
+  @override
+  Future<Uri> fileLink(String fileId) async => Uri.parse('https://school.test/files/open/$fileId');
+
+  @override
+  Future<LeaveList> leave() async => LeaveList(canAsk: true, today: _today, items: [
+        Leave(id: 'l1', from: DateTime(2027, 1, 4), to: DateTime(2027, 1, 5), reason: 'Family wedding', status: LeaveStatus.pending),
+        Leave(id: 'l2', from: DateTime(2026, 11, 2), to: DateTime(2026, 11, 2), reason: 'Fever', status: LeaveStatus.approved, note: 'Get well soon'),
+      ]);
+  @override
+  Future<void> askLeave({required DateTime from, required DateTime to, required String reason}) async => notes.add('leave ${isoDate(from)} ${isoDate(to)}: $reason');
+  @override
+  Future<void> cancelLeave(String id) async => notes.add('cancelled $id');
 }
