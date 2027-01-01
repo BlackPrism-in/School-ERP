@@ -143,6 +143,8 @@ const sheetData = computed(() => sheet.data.value as unknown as Sheet | undefine
 
 const draft = ref<Record<string, { theory: string; practical: string; absent: boolean }>>({})
 const saveError = ref('')
+const marksSaved = ref(false)
+watch([activePaper, activeSection], () => (marksSaved.value = false))
 
 watch(sheetData, (s) => {
   if (!s) return
@@ -176,8 +178,10 @@ const saveMarks = useMutation({
               }),
         })),
     }),
+  onMutate: () => (marksSaved.value = false),
   onSuccess: async () => {
     saveError.value = ''
+    marksSaved.value = true
     await queryClient.invalidateQueries({ queryKey: ['exams'] })
   },
   onError: (caught) => {
@@ -276,7 +280,7 @@ const results = useQuery({
     </article>
 
     <!-- Mark sheet -->
-    <article v-if="activePaper" class="panel">
+    <article v-if="activePaper" class="panel" @input="marksSaved = false">
       <div class="panel-head">
         <div>
           <h3>Mark entry<template v-if="sheetData"> — {{ sheetData.subjectName }}</template></h3>
@@ -336,6 +340,7 @@ const results = useQuery({
 
         <p v-if="anyOverMax" class="hint-error">Some marks are above the paper maximum.</p>
         <p v-if="saveError" class="login-error">{{ saveError }}</p>
+        <p v-if="marksSaved" class="ui-done" role="status">Marks saved.</p>
 
         <div v-if="sheetData.canEnter" class="save-bar">
           <button class="primary" :disabled="anyOverMax || saveMarks.isPending.value" @click="saveMarks.mutate()">

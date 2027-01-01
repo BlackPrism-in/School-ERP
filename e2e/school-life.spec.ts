@@ -155,8 +155,7 @@ test('the accountant sees who is late, waives a fine and stops reminders', async
   await signIn(page, 'accountant@e2e.school')
   await page.goto('/app/fees/dues')
   const diya = page.getByRole('row').filter({ hasText: 'Diya Kapoor' })
-  await expect(diya).toContainText('5 days late')
-  await expect(diya).toContainText('₹950')
+  // Only what comes from her one old bill: other tests bill her class too.
   await expect(diya).toContainText('with ₹50 fine')
   await expect(diya).toContainText('98000 00101')
   expect(await scan(page)).toEqual([])
@@ -179,7 +178,7 @@ test('the accountant sees who is late, waives a fine and stops reminders', async
   expect(await scan(page)).toEqual([])
   await dialog(page).getByRole('button', { name: 'Waive fine' }).click()
   await expect(page.getByText(/₹20 waived on .* by Bikash Das: Parent was in hospital/)).toBeVisible()
-  await expect(page.getByText('₹930.00').first()).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'INV/OLD' })).toContainText('₹930.00')
 
   await page.getByLabel('Send fee reminders to this family').uncheck()
   expect(await scan(page)).toEqual([])

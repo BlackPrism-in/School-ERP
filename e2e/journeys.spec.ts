@@ -210,6 +210,8 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
       await markRows.nth(i).locator('input[type=number]').nth(1).fill('18')
     }
     await page.getByRole('button', { name: /Save marks/ }).click()
+    // Leaving before the answer comes back would cancel the save.
+    await expect(page.getByText('Marks saved.')).toBeVisible()
 
     // Moderate, then publish.
     await page.goto('/app/exams')
