@@ -163,7 +163,7 @@ describe('collecting payment', () => {
       payload: { studentId: student.studentId, amount: '2000.00', method: 'upi', referenceNo: 'UTR123' },
     })
     expect(res.statusCode).toBe(201)
-    expect(res.json().receiptNo).toMatch(/^RCT\/\d{5}$/)
+    expect(res.json().receiptNo).toMatch(/^RCT\/2026-27\/\d{5}$/)
 
     const view = await app.inject({
       method: 'GET',
@@ -311,7 +311,7 @@ describe('reversal', () => {
       payload: { reason: 'Cheque bounced' },
     })
     expect(res.statusCode).toBe(200)
-    expect(res.json().reversalReceiptNo).toMatch(/^REV\/\d{5}$/)
+    expect(res.json().reversalReceiptNo).toMatch(/^REV\/2026-27\/\d{5}$/)
 
     // Reversals must not consume numbers from the receipt series, or an
     // auditor sees unexplained gaps in the collection run.

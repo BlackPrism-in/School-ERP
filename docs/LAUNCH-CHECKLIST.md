@@ -103,7 +103,13 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Signing in asks for the authenticator code after the WhatsApp code, or a recovery code. Without two-step sign-in set up, the app says to do that on the website first.
   - Someone with more than one role (a principal who teaches, or has a child at the school) switches sides in More.
   - Arranging cover is still on the website only.
-- [ ] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4).
+- [x] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4). Needs migration 0022.
+  - A fee plan can be split into up to 12 payments, each with its own amount and due date.
+  - Late fine per school: fixed, or per day with a maximum, with extra days allowed. It is worked out live, stops the day the fee is paid, and comes back if a cheque bounces. The office can waive it with a reason.
+  - "Who hasn't paid": by class, to print, open in Excel or remind. The reminder is shown before it is sent, families can be left out, and the list shows which ones arrived. Reminders only go out once `FIREBASE_SERVICE_ACCOUNT` is in Render.
+  - Last year's dues can now be collected, and parents see them, after a student moves up.
+  - Fixed: the first bill and the first receipt of a school's second year would have failed, because numbering started again from 00001. New numbers carry the year, like `RCT/2027-28/00001`. A school that already has receipts keeps its old style until its next year.
+  - Still on the to-do list: no screen yet to give a student a concession, or to correct a plan after it is saved.
 - [ ] **D4 Alerts that arrive**: phone alerts, then WhatsApp or SMS, showing who got them (R1-MSG-1 to 3).
 - [ ] **D5 Staff attendance**, then payroll (R3-2, R3-3).
 - [ ] **D6 Marks from Excel**, and Excel student import (R1-IMP-1).

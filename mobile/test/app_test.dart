@@ -35,7 +35,7 @@ void main() {
           '/api/parent/children' => http.Response(
               '{"school":"S","children":[{"studentId":"s1","firstName":"Asha","lastName":"Roy","className":"Class 5","sectionName":"A"}]}', 200),
           '/api/parent/children/s1/fees' => http.Response(
-              '{"dueNow":[{"invoiceNo":"INV-1","title":"Term 3","dueDate":"2026-12-31","late":true,"balance":6500.5}],"upcoming":[],"receipts":[],"onlinePayment":false}', 200),
+              '{"dueNow":[{"invoiceNo":"INV-1","title":"Term 3","dueDate":"2026-12-31","late":true,"balance":6500.5,"fine":50.5}],"upcoming":[],"receipts":[],"onlinePayment":false}', 200),
           '/api/parent/children/s1/today' => http.Response(
               '{"weekStart":"2026-12-14","attendance":null,"week":[{"date":"2026-12-14","status":"half_day"}],"nextDue":null}', 200),
           '/api/parent/children/s1/pay' => http.Response('{"id":"p1","orderId":"order_1","keyId":"rzp_test_1","totalPaise":652050}', 200),
@@ -64,6 +64,7 @@ void main() {
       final fees = await repo.fees('s1');
       expect(fees.dueNow.single.paise, 650050);
       expect(fees.dueNow.single.late, isTrue);
+      expect(fees.dueNow.single.finePaise, 5050);
       expect(fees.onlinePayment, isFalse);
       final today = await repo.today('s1');
       expect(today.week.length, 6);

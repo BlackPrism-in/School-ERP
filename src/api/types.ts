@@ -102,6 +102,49 @@ export type FeeDue = {
   outstanding: string
   earliestDue: string
   overdue: boolean
+  /** From here on, missing from a server that has not been updated yet. */
+  sectionId?: string | null
+  lateAmount?: string
+  fine?: string
+  daysLate?: number
+  dueSoon?: boolean
+  reminders?: boolean
+  contactName?: string | null
+  contactPhone?: string | null
+  remindedOn?: string | null
+  reminderResult?: 'sent' | 'waiting' | 'failed' | 'no_phone' | null
+}
+export type FineRule = { type: 'fixed' | 'per_day'; amount: string; max: string | null; graceDays: number }
+export type ReminderPreview = {
+  alertsOn: boolean
+  message: { title: string; body: string } | null
+  students: number
+  ready: string[]
+  noPhone: string[]
+  remindedToday: string[]
+  off: string[]
+}
+export type StudentFees = {
+  student?: { name: string; admissionNo: string; className: string | null; sectionName: string | null; reminders: boolean }
+  invoices: {
+    id: string
+    invoiceNo: string
+    title?: string | null
+    dueDate: string
+    late?: boolean
+    status: string
+    netAmount: string
+    paidAmount: string
+    balanceAmount: string
+    concessionAmount: string
+    fineAmount: string
+    /** The part of the fine not paid yet. */
+    fineToPay?: string
+    fineGrowing?: boolean
+    waivers?: { amount: string; reason: string; on: string; by: string | null; stopsFine: boolean }[] | null
+  }[]
+  payments: { id: string; receiptNo: string; paidOn: string; amount: string; method: string; status: string; reversalReason: string | null }[]
+  totals: { billed: string; paid: string; outstanding: string }
 }
 
 export type DashboardSummary = {
@@ -365,6 +408,7 @@ export type FeePlan = {
   totalAmount: string
   assignedCount: number
   items: { name: string; amount: string }[]
+  instalments?: { name: string; dueDate: string; amount: string }[]
 }
 export type OnlineFee = {
   id: string
@@ -420,7 +464,7 @@ export type ChildToday = {
   totalDue: number
   homework: ChildHomework[]
 }
-export type ChildBill = { invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: number }
+export type ChildBill = { invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: number; fine?: number }
 export type ChildFees = {
   dueNow: ChildBill[]
   upcoming: ChildBill[]

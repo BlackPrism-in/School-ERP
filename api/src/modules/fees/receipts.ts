@@ -1,40 +1,64 @@
 import type { Tx } from '../../db/client.js'
 import { badRequest } from '../../lib/errors.js'
 
-/** Gapless numbering, per migration 0001. Creates the counter on first use. */
-export async function nextNumber(tx: Tx, scope: string, scopeKey: string, prefix: string): Promise<string> {
+type Series = 'receipt' | 'invoice' | 'reversal'
+const PREFIX: Record<Series, string> = { receipt: 'RCT', invoice: 'INV', reversal: 'REV' }
+
+/**
+ * Creates the year's counter on first use. The year is part of the number
+ * (RCT/2026-27/00001): each year counts from one again, and a number must
+ * never come round twice. A counter that already exists keeps its own style.
+ */
+export async function startSeries(tx: Tx, scope: Series, sessionId: string): Promise<void> {
   await tx`
     insert into document_sequence (tenant_id, scope, scope_key, prefix, padding)
-    values (app_current_tenant(), ${scope}, ${scopeKey}, ${prefix}, 5)
+    select app_current_tenant(), ${scope}, s.id::text, ${PREFIX[scope]} || '/' || s.name || '/', 5
+      from academic_session s where s.id = ${sessionId}
     on conflict (tenant_id, scope, scope_key) do nothing
   `
+}
+
+/** Gapless numbering, per migration 0001. */
+export async function nextNumber(tx: Tx, scope: Series, sessionId: string): Promise<string> {
+  await startSeries(tx, scope, sessionId)
   const [row] = await tx<{ n: string }[]>`
-    select next_document_number(app_current_tenant(), ${scope}, ${scopeKey}) as n
+    select next_document_number(app_current_tenant(), ${scope}, ${sessionId}) as n
   `
   return row!.n
 }
+
+/** Every year this student has been here: dues follow the child, not the class. */
+export const allYearsOf = (tx: Tx, enrolmentId: string) => tx`
+  (select e2.id from enrolment e1 join enrolment e2 on e2.student_id = e1.student_id where e1.id = ${enrolmentId})
+`
+
+/** One change to a student's money at a time, or two could both see the same balance. */
+export const lockStudentFees = (tx: Tx, enrolmentId: string) => tx`
+  select 1 from enrolment where id in ${allYearsOf(tx, enrolmentId)} order by id for update
+`
 
 /**
  * Invoice status is derived from the balance view, so it can never disagree
  * with the payments actually recorded against it.
  */
-export async function refreshInvoiceStatuses(tx: Tx, enrolmentId: string) {
+export async function refreshInvoiceStatuses(tx: Tx, which: { enrolmentId: string } | { invoiceIds: string[] }) {
+  if ('invoiceIds' in which && !which.invoiceIds.length) return
   await tx`
     update invoice i
-       set status = case
-             when b.balance_amount <= 0 then 'paid'
-             when b.paid_amount > 0 then 'partly_paid'
-             else 'issued'
-           end
-      from invoice_balance b
-     where b.invoice_id = i.id
-       and i.enrolment_id = ${enrolmentId}
-       and i.status <> 'cancelled'
+       set status = b.status
+      from (
+        select invoice_id,
+               case when balance_amount <= 0 then 'paid' when paid_amount > 0 then 'partly_paid' else 'issued' end as status
+          from invoice_balance
+         where ${'enrolmentId' in which ? tx`enrolment_id in ${allYearsOf(tx, which.enrolmentId)}` : tx`invoice_id in ${tx(which.invoiceIds)}`}
+      ) b
+     where b.invoice_id = i.id and i.status <> b.status and i.status <> 'cancelled'
   `
 }
 
 /**
- * Takes one payment: one receipt, spread over what is owed, oldest first.
+ * Takes one payment: one receipt, spread over what is owed, oldest first,
+ * last year's bills included. On each bill the fee is paid before its fine.
  *
  * At the counter, more than is owed is refused. Money from the gateway has
  * already left the parent's account, so it always gets its receipt; whatever
@@ -56,14 +80,12 @@ export async function recordPayment(
     acceptExcess?: boolean
   },
 ): Promise<{ paymentId: string; receiptNo: string; allocations: { invoiceId: string; amount: string }[]; unallocated: string }> {
-  // One payment at a time per student, or two taken together could both see
-  // the same balance and pay it twice.
-  await tx`select 1 from enrolment where id = ${input.enrolmentId} for update`
+  await lockStudentFees(tx, input.enrolmentId)
 
   const outstanding = await tx<{ invoice_id: string; balance_amount: string }[]>`
     select invoice_id, balance_amount::text
       from invoice_balance
-     where enrolment_id = ${input.enrolmentId} and balance_amount > 0
+     where enrolment_id in ${allYearsOf(tx, input.enrolmentId)} and balance_amount > 0
      order by (invoice_id = any(${input.first ?? []}::uuid[])) desc, due_date, invoice_no
   `
 
@@ -73,7 +95,7 @@ export async function recordPayment(
     const [check] = await tx<{ total: string; over: boolean }[]>`
       select coalesce(sum(balance_amount), 0)::text as total,
              ${input.amount}::numeric > coalesce(sum(balance_amount), 0) as over
-        from invoice_balance where enrolment_id = ${input.enrolmentId}
+        from invoice_balance where enrolment_id in ${allYearsOf(tx, input.enrolmentId)}
     `
     if (check!.over) {
       throw badRequest(
@@ -83,7 +105,7 @@ export async function recordPayment(
     }
   }
 
-  const receiptNo = await nextNumber(tx, 'receipt', input.sessionId, 'RCT/')
+  const receiptNo = await nextNumber(tx, 'receipt', input.sessionId)
   const [payment] = await tx<{ id: string }[]>`
     insert into payment (tenant_id, session_id, enrolment_id, receipt_no, paid_on,
                          amount, method, reference_no, notes, collected_by)
@@ -109,6 +131,6 @@ export async function recordPayment(
     remaining = step!.left
   }
 
-  await refreshInvoiceStatuses(tx, input.enrolmentId)
+  await refreshInvoiceStatuses(tx, { enrolmentId: input.enrolmentId })
   return { paymentId: payment!.id, receiptNo, allocations, unallocated: remaining }
 }

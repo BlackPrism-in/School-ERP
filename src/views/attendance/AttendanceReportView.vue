@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { BarChart3, Download } from 'lucide-vue-next'
 import { attendance, school } from '../../api/endpoints'
+import { saveCsv } from '../../lib/csv'
 import { isoDay } from '../../lib/format'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
@@ -61,16 +62,7 @@ function exportCsv() {
     s.markedDays,
     s.percentage === null ? '' : s.percentage,
   ])
-  const csv = [header, ...rows]
-    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-    .join('\n')
-
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `attendance-${from.value}-to-${to.value}.csv`
-  link.click()
-  URL.revokeObjectURL(url)
+  saveCsv(`attendance-${from.value}-to-${to.value}.csv`, [header, ...rows])
 }
 </script>
 

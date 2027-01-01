@@ -249,7 +249,7 @@ Not automated, done by hand, in this order:
 4. Trigger a password reset → **a real email arrives**
 5. Create a class, a section, a student
 6. Mark a register, save it
-7. Collect a token fee → receipt number is `RCT/00001`
+7. Collect a token fee → receipt number is `RCT/<school year>/00001`
 8. Check the audit log has all of the above attributed
 
 ---

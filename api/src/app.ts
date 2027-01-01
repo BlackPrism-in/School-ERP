@@ -20,6 +20,7 @@ import { staffRoutes } from './modules/staff/routes.js'
 import { homeworkRoutes } from './modules/homework/routes.js'
 import { noticeRoutes } from './modules/notices/routes.js'
 import { examRoutes } from './modules/exams/routes.js'
+import { duesRoutes } from './modules/fees/dues.js'
 import { feeRoutes } from './modules/fees/routes.js'
 import { studentImportRoutes } from './modules/students/import.js'
 import { guardianRoutes } from './modules/students/guardians.js'
@@ -168,6 +169,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(parentRoutes)
   await app.register(teacherRoutes)
   await app.register(feeRoutes)
+  await app.register(duesRoutes)
   await app.register(studentImportRoutes)
   await app.register(guardianRoutes)
   await app.register(promotionRoutes)

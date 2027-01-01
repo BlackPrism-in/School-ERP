@@ -65,7 +65,7 @@ const print = () => window.print()
   </section>
 
   <section class="desk" aria-labelledby="dues">
-    <div class="head"><h2 id="dues">Fees still due</h2></div>
+    <div class="head"><h2 id="dues">Fees still due</h2><RouterLink class="all" to="/app/fees/dues">Print, export or remind</RouterLink></div>
     <p v-if="dues.isPending.value" class="note">Loading dues…</p>
     <ErrorPanel v-else-if="dues.isError.value" :error="dues.error.value" @retry="dues.refetch()" />
     <p v-else-if="!owing.length" class="note">Nobody owes anything.</p>
@@ -99,6 +99,7 @@ h2 { font-family: var(--font-head); font-size: 1.15rem; margin: 0 auto 0 0; colo
 .head input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--ink); background: #fff; }
 button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; border: 1px solid #c9cfee; background: #fff; color: var(--indigo); font: inherit; font-weight: 600; cursor: pointer; }
 .more { margin-top: 14px; }
+.all { color: var(--indigo); font-weight: 600; font-size: 0.92rem; }
 .note { margin: 0; color: var(--slate); }
 .totals { margin: 0 0 12px; color: var(--slate); display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
 .totals strong { font-family: var(--font-head); font-size: 1.4rem; color: var(--ink); }
@@ -111,5 +112,5 @@ td small { color: var(--slate); }
 .late { color: #9f1239; font-weight: 600; }
 td a { color: var(--indigo); font-weight: 700; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media print { button, .head label, td a { display: none; } .scroll { overflow: visible; } }
+@media print { button, .all, .head label, td a { display: none; } .scroll { overflow: visible; } }
 </style>

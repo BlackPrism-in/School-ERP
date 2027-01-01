@@ -291,10 +291,10 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 - [x] 🔒 R1-API-2 Guardian read APIs (children, dues, receipts, notices, attendance, results) + sibling/cross-family isolation tests
 
 **Fees v2**
-- [ ] R1-FEE-1 Multiple instalments with due dates per structure
-- [ ] R1-FEE-2 Fine rules (flat/per day, cap) with approved waiver
-- [ ] R1-FEE-3 Partial payments; session rollover of dues tested
-- [ ] R1-FEE-4 Defaulter list (print + export) and one-click reminders with preview, opt-out and delivery results
+- [x] R1-FEE-1 Multiple instalments with due dates per structure
+- [x] R1-FEE-2 Fine rules (flat/per day, cap) with approved waiver
+- [x] R1-FEE-3 Partial payments; session rollover of dues tested
+- [x] R1-FEE-4 Defaulter list (print + export) and one-click reminders with preview, opt-out and delivery results
 
 **Online payments**
 - [x] 🔒 R1-PAY-1 Server-side gateway order tied to an invoice; amount fixed on the server; convenience fee shown before paying

@@ -86,7 +86,7 @@ const checkAgain = useMutation({
             <div>
               <component :is="canPay ? 'label' : 'div'" class="ui-check">
                 <input v-if="canPay" v-model="chosen" type="checkbox" :value="b.invoiceId" :disabled="pay.isPending.value" />
-                <span><strong>{{ titleOf(b) }}</strong><small>{{ b.late ? 'Was due' : 'Due' }} {{ fullDay(b.dueDate) }}</small></span>
+                <span><strong>{{ titleOf(b) }}</strong><small>{{ b.late ? 'Was due' : 'Due' }} {{ fullDay(b.dueDate) }}<template v-if="b.fine">, includes {{ rupees(b.fine) }} late fine</template></small></span>
               </component>
             </div>
             <strong>{{ rupees(b.balance) }}</strong>

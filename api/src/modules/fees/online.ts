@@ -6,11 +6,10 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import {
   checkoutSignatureValid, createOrder, paymentsOfOrder, razorpayMode, webhookSignatureValid, type GatewayPayment,
 } from '../../lib/razorpay.js'
-import { schoolToday } from '../../lib/school-day.js'
 import { env } from '../../env.js'
 import { assertSchoolWide } from '../../rbac/scope.js'
 import { alertFamilies } from '../alerts/alerts.js'
-import { recordPayment } from './receipts.js'
+import { allYearsOf, recordPayment } from './receipts.js'
 
 /**
  * Paying fees online with Razorpay.
@@ -51,11 +50,14 @@ type Order = {
   gateway_order_id: string
   gateway_payment_id: string | null
   status: 'created' | 'paid'
+  started_on: string
 }
 
 const orderColumns = (tx: Tx) => tx`
   id, session_id, enrolment_id, started_by, invoice_ids, amount::text, gateway_order_id,
-  gateway_payment_id, status, ((amount + convenience_fee) * 100)::bigint::text as total_paise
+  gateway_payment_id, status,
+  to_char((select online_payment.created_at at time zone t.timezone from tenant t where t.id = online_payment.tenant_id), 'YYYY-MM-DD') as started_on,
+  ((amount + convenience_fee) * 100)::bigint::text as total_paise
 `
 
 /** Turns a captured payment into its receipt. Idempotent. */
@@ -86,7 +88,9 @@ async function settle(tx: Tx, orderId: string, paid: GatewayPayment, log: Fastif
     method: 'online',
     referenceNo: paid.id,
     notes: null,
-    paidOn: await schoolToday(tx),
+    // The day the parent paid, not the day the bank told us: a payment made
+    // just before midnight must not come back a day's fine short.
+    paidOn: order.started_on,
     collectedBy: order.started_by,
     first: order.invoice_ids,
     acceptExcess: true,
@@ -158,8 +162,9 @@ export async function onlinePaymentRoutes(app: FastifyInstance) {
           join student_guardian sg on sg.guardian_id = g.id and sg.student_id = ${studentId}
           join student st on st.id = sg.student_id and st.deleted_at is null
           join enrolment e on e.student_id = st.id
-          join academic_session s on s.id = e.session_id and s.is_current
+          join academic_session s on s.id = e.session_id
          where g.user_id = ${principal.user.userId} and g.deleted_at is null
+         order by s.is_current desc, s.start_date desc limit 1
       `
       if (!child) throw notFound('No such child on your account.')
       const setting = await loadSetting(tx)
@@ -170,7 +175,7 @@ export async function onlinePaymentRoutes(app: FastifyInstance) {
                (coalesce(sum(balance_amount), 0) * 100)::bigint::text as fee_paise,
                ((coalesce(sum(balance_amount), 0) + ${setting.convenienceFee}::numeric) * 100)::bigint::text as total_paise
           from invoice_balance
-         where enrolment_id = ${child.enrolment_id} and balance_amount > 0 and invoice_id in ${tx(wanted)}
+         where enrolment_id in ${allYearsOf(tx, child.enrolment_id)} and balance_amount > 0 and invoice_id in ${tx(wanted)}
       `
       if (Number(sum!.n) !== wanted.length) {
         throw conflict('One of those fees is already paid. Refresh to see what is left.', 'fees_changed')

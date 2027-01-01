@@ -158,6 +158,22 @@ describe('paying', () => {
     expect((await pay(bills)).json().id).not.toBe(a.id)
   })
 
+  it('owes nothing more when it was paid just before midnight and the bank answers after', async () => {
+    await db()`update invoice set issue_date = current_date - 30, due_date = current_date - 10,
+                 fine_type = 'per_day', fine_value = 10, fine_max = 500, fine_grace_days = 0 where id = ${bills[0]!}`
+    const shown = (await due()).dueNow[0]
+    expect(shown.balance - 1000.5).toBe(shown.fine)
+    const { orderId, totalPaise } = (await pay([bills[0]!])).json()
+    // As if all of that happened yesterday: today's fine is a day more.
+    await db()`update online_payment set created_at = created_at - interval '1 day'`
+    await db()`update invoice set due_date = due_date - 1 where id = ${bills[0]!}`
+    await hook('payment.captured', captured(orderId, totalPaise))
+    expect((await due()).dueNow).toEqual([])
+    const [paid] = await db()`select paid_on < current_date + 1 as ok, amount::text from payment`
+    expect(paid).toEqual({ ok: true, amount: shown.balance.toFixed(2) })
+    expect(await db()`select unallocated_amount::text as n from online_payment where status = 'paid'`).toEqual([{ n: '0.00' }])
+  })
+
   it('is for your own child’s open fees only', async () => {
     expect((await pay([bills[0]!], stranger)).statusCode).toBe(404)
     expect((await pay([bills[0]!], bursar)).statusCode).toBe(404)

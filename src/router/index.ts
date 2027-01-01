@@ -196,6 +196,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'fee.read', title: 'Fees · EduNova' },
       },
       {
+        path: 'fees/dues',
+        name: 'fee-dues',
+        component: () => import('../views/fees/DuesView.vue'),
+        meta: { permission: 'fee.read', title: 'Who hasn’t paid · EduNova' },
+      },
+      {
         path: 'fees/setup',
         name: 'fee-setup',
         component: () => import('../views/fees/FeeSetupView.vue'),

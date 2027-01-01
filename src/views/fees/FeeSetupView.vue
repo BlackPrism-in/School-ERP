@@ -4,8 +4,10 @@ import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, Plus } from 'lucide-vue-next'
 import { fees, school } from '../../api/endpoints'
+import { addMonths, isAmount, monthsApart, paise } from '../../lib/fees'
 import { fullDay, plural, problemText, rupees } from '../../lib/format'
 import AppDialog from '../../components/AppDialog.vue'
+import FineRuleCard from '../../components/FineRuleCard.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import type { FeePlan } from '../../api/types'
@@ -30,25 +32,49 @@ const addHead = useMutation({
 
 // ------------------------------------------------------------- fee plans
 
+type Payment = { name: string; dueDate: string; amounts: Record<string, string> }
+const MAX_PAYMENTS = 12
 const adding = ref(false)
-const plan = ref({ name: '', classLevelId: '', dueDate: '' })
-const amounts = ref<Record<string, string>>({})
+const plan = ref({ name: '', classLevelId: '' })
+const payments = ref<Payment[]>([])
 const planError = ref('')
-const items = computed(() =>
-  Object.entries(amounts.value)
+// Offered once the server knows about fines and instalments.
+const inParts = useQuery({ queryKey: ['fees', 'fine-rule'], queryFn: fees.fineRule })
+
+const blank = (n: number): Payment => ({ name: `Payment ${n}`, dueDate: '', amounts: {} })
+const itemsOf = (p: Payment) =>
+  Object.entries(p.amounts)
     .map(([feeHeadId, amount]) => ({ feeHeadId, amount: String(amount).trim() }))
-    .filter((i) => i.amount !== '' && Number(i.amount) !== 0),
-)
-const amountsOk = computed(() => items.value.length > 0 && items.value.every((i) => /^\d+(\.\d{1,2})?$/.test(i.amount)))
+    .filter((i) => i.amount !== '' && Number(i.amount) !== 0)
+const inOrder = computed(() => payments.value.every((p, n) => !n || !p.dueDate || p.dueDate > payments.value[n - 1]!.dueDate))
+const planOk = computed(() =>
+  Boolean(plan.value.name.trim()) && inOrder.value &&
+  payments.value.every((p) => p.name.trim() && p.dueDate && itemsOf(p).length > 0 && itemsOf(p).every((i) => isAmount(i.amount))))
+const yearTotal = computed(() => payments.value.reduce((n, p) => n + itemsOf(p).reduce((m, i) => m + (isAmount(i.amount) ? paise(i.amount) : 0), 0), 0) / 100)
+
 function startPlan() {
-  plan.value = { name: '', classLevelId: '', dueDate: '' }
-  amounts.value = {}
+  plan.value = { name: '', classLevelId: '' }
+  payments.value = [blank(1)]
   planError.value = ''
   adding.value = true
 }
+const count = computed({
+  get: () => payments.value.length,
+  set: (n: number) => { payments.value = Array.from({ length: n }, (_, i) => payments.value[i] ?? blank(i + 1)) },
+})
+/** Most plans are the same amount every time: type it once. */
+function fillRest() {
+  const first = payments.value[0]!
+  payments.value = payments.value.map((p, n) => n === 0 ? p : {
+    ...p, amounts: { ...first.amounts }, dueDate: first.dueDate ? addMonths(first.dueDate, n * monthsApart(payments.value.length)) : p.dueDate,
+  })
+}
 const addPlan = useMutation({
   mutationFn: () => fees.createStructure({
-    name: plan.value.name.trim(), dueDate: plan.value.dueDate, items: items.value,
+    name: plan.value.name.trim(),
+    ...(payments.value.length === 1
+      ? { dueDate: payments.value[0]!.dueDate, items: itemsOf(payments.value[0]!) }
+      : { instalments: payments.value.map((p) => ({ name: p.name.trim(), dueDate: p.dueDate, items: itemsOf(p) })) }),
     ...(plan.value.classLevelId ? { classLevelId: plan.value.classLevelId } : {}),
   }),
   onSuccess: async () => { adding.value = false; await refresh() },
@@ -156,6 +182,8 @@ const onlineState = computed(() => {
       </section>
     </div>
 
+    <FineRuleCard />
+
     <section class="ui-card" aria-labelledby="plans">
       <div class="ui-card-head">
         <h2 id="plans">Fee plans this year</h2>
@@ -163,12 +191,13 @@ const onlineState = computed(() => {
       </div>
       <LoadingPanel v-if="plans.isPending.value" :rows="3" />
       <ErrorPanel v-else-if="plans.isError.value" :error="plans.error.value" @retry="plans.refetch()" />
-      <p v-else-if="!plans.data.value?.data.length" class="ui-note">No plans yet. A plan is one bill: the fees in it, the class it is for, and when it is due.</p>
+      <p v-else-if="!plans.data.value?.data.length" class="ui-note">No plans yet. A plan says which fees, for which class, and when they are due: all at once, or in up to twelve payments.</p>
       <ul v-else class="ui-rows">
         <li v-for="p in plans.data.value.data" :key="p.id">
           <div>
             <strong>{{ p.name }}, {{ rupees(p.totalAmount) }}</strong>
-            <small>{{ p.className ?? 'Any class' }}<template v-if="p.dueDate">, due {{ fullDay(p.dueDate) }}</template>. {{ p.items.map((i) => `${i.name} ${rupees(i.amount)}`).join(', ') }}</small>
+            <small>{{ p.className ?? 'Any class' }}<template v-if="p.dueDate && (p.instalments?.length ?? 1) < 2">, due {{ fullDay(p.dueDate) }}</template>. {{ p.items.map((i) => `${i.name} ${rupees(i.amount)}`).join(', ') }}</small>
+            <small v-if="(p.instalments?.length ?? 0) > 1" class="parts">{{ p.instalments!.length }} payments: {{ p.instalments!.map((i) => `${i.name} ${rupees(i.amount)} by ${fullDay(i.dueDate)}`).join('; ') }}</small>
           </div>
           <span class="ui-chip" :class="{ 'ui-chip--good': p.assignedCount }">{{ p.assignedCount ? `${plural(p.assignedCount, 'student')} billed` : 'Nobody billed' }}</span>
           <button type="button" class="ui-btn ui-btn--quiet ui-btn--small" :aria-label="`Bill a class for ${p.name}`" @click="startBill(p)">Bill a class</button>
@@ -186,22 +215,38 @@ const onlineState = computed(() => {
           <option v-for="c in classes.data.value?.data ?? []" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
       </label>
-      <label class="ui-field">Due date<input v-model="plan.dueDate" type="date" required /></label>
-      <label v-for="h in heads.data.value?.data ?? []" :key="h.id" class="ui-field">{{ h.name }} (₹)
-        <input v-model="amounts[h.id]" inputmode="decimal" placeholder="0" />
+      <label v-if="inParts.isSuccess.value" class="ui-field">Paid in
+        <select v-model.number="count">
+          <option v-for="n in MAX_PAYMENTS" :key="n" :value="n">{{ n === 1 ? 'One payment' : `${n} payments` }}</option>
+        </select>
       </label>
+      <component :is="count > 1 ? 'fieldset' : 'div'" v-for="(p, n) in payments" :key="n" class="wide" :class="{ part: count > 1 }">
+        <legend v-if="count > 1">{{ p.name || `Payment ${n + 1}` }}</legend>
+        <div class="ui-form">
+          <label v-if="count > 1" class="ui-field">Name<input v-model="p.name" required maxlength="60" placeholder="Term 1" /></label>
+          <label class="ui-field">Due date<input v-model="p.dueDate" type="date" required /></label>
+          <label v-for="h in heads.data.value?.data ?? []" :key="h.id" class="ui-field">{{ h.name }} (₹)
+            <input v-model="p.amounts[h.id]" inputmode="decimal" placeholder="0" />
+          </label>
+        </div>
+        <button v-if="count > 1 && n === 0" type="button" class="ui-btn ui-btn--quiet ui-btn--small fill" :disabled="!p.dueDate && !itemsOf(p).length" @click="fillRest">
+          Fill the other payments from this one
+        </button>
+      </component>
+      <p v-if="count > 1 && yearTotal" class="ui-note"><strong>{{ rupees(yearTotal) }}</strong> in all, over {{ count }} payments.</p>
+      <p v-if="!inOrder" class="ui-problem" role="alert">Each payment must be due after the one before it.</p>
       <p class="ui-note">Leave out any fee that is not in this plan. A plan cannot be changed after it is saved.</p>
       <p v-if="planError" class="ui-problem" role="alert">{{ planError }}</p>
       <div class="ui-actions">
         <button type="button" class="ui-btn ui-btn--quiet" @click="adding = false">Cancel</button>
-        <button class="ui-btn" :disabled="!plan.name.trim() || !plan.dueDate || !amountsOk || addPlan.isPending.value">Save plan</button>
+        <button class="ui-btn" :disabled="!planOk || addPlan.isPending.value">Save plan</button>
       </div>
     </form>
   </AppDialog>
 
   <AppDialog v-if="billing" :title="`Bill a class for ${billing.name}`" @close="billing = null">
     <form class="ui-form" @submit.prevent="bill.mutate()">
-      <p class="ui-note">Each student gets a bill of {{ rupees(billing.totalAmount) }}. Anyone already billed for this plan is left out.</p>
+      <p class="ui-note">Each student gets {{ (billing.instalments?.length ?? 1) > 1 ? `${billing.instalments!.length} bills, ${rupees(billing.totalAmount)} in all` : `a bill of ${rupees(billing.totalAmount)}` }}. Anyone already billed for this plan is left out.</p>
       <label class="ui-field wide">Class
         <select v-model="billSection" required>
           <option value="" disabled>Choose…</option>
@@ -223,4 +268,8 @@ const onlineState = computed(() => {
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .inline { display: flex; gap: 10px; align-items: end; }
 .inline .ui-field { flex: 1; }
+.parts { display: block; margin-top: 3px; }
+.part { min-width: 0; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: 16px; }
+.part legend { padding: 0 6px; font-weight: 700; color: var(--ink); }
+.fill { margin-top: 14px; }
 </style>

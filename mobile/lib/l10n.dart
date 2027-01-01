@@ -257,6 +257,7 @@ class S {
   String get open => _t({'en': 'Open', 'bn': 'খুলুন', 'hi': 'खोलें', 'ne': 'खोल्नुहोस्'});
   String dueBy(String date) => _t({'en': 'Due $date', 'bn': '$date-এর মধ্যে জমা', 'hi': '$date तक जमा करना है', 'ne': '$date सम्म बुझाउने'});
   String wasDue(String date) => _t({'en': 'Was due $date', 'bn': '$date-এ জমা দেওয়ার কথা ছিল', 'hi': '$date को जमा करना था', 'ne': '$date मा बुझाउनुपर्ने थियो'});
+  String withFine(String amount) => _t({'en': 'Includes $amount late fine', 'bn': '$amount বিলম্ব জরিমানা সহ', 'hi': '$amount विलंब शुल्क सहित', 'ne': '$amount विलम्ब शुल्क सहित'});
   String setBy(String name) => _t({'en': 'Set by $name', 'bn': 'দিয়েছেন $name', 'hi': '$name ने दिया', 'ne': '$name ले दिनुभयो'});
   String homeworkCount(int n) => _t({'en': '$n pieces of homework', 'bn': '$nটি হোমওয়ার্ক', 'hi': '$n होमवर्क', 'ne': '$n वटा गृहकार्य'});
   String seenBy(int seen, int all) => _t({'en': 'Seen by $seen of $all families', 'bn': '$all-এর মধ্যে $seen পরিবার দেখেছে', 'hi': '$all में से $seen परिवारों ने देखा', 'ne': '$all मध्ये $seen परिवारले हेरे'});

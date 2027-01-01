@@ -6,6 +6,10 @@ import { AlertTriangle, Receipt, Search, Undo2, WalletCards } from 'lucide-vue-n
 import { fees, students } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
+import { isAmount } from '../../lib/fees'
+import { fullDay, problemText, rupees } from '../../lib/format'
+import type { StudentFees } from '../../api/types'
+import AppDialog from '../../components/AppDialog.vue'
 import OnlinePayments from '../../components/OnlinePayments.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
@@ -36,12 +40,8 @@ const ledger = useQuery({
   enabled: computed(() => Boolean(selectedId.value)),
 })
 
-type Ledger = {
-  invoices: Record<string, string>[]
-  payments: Record<string, string>[]
-  totals: { billed: string; paid: string; outstanding: string }
-}
-const data = computed(() => ledger.data.value as unknown as Ledger | undefined)
+const data = computed(() => ledger.data.value)
+const student = computed(() => data.value?.student)
 
 /**
  * Amounts are handled as strings the whole way. Parsing to a float to add
@@ -95,10 +95,38 @@ const reverse = useMutation({
   },
 })
 
+// ------------------------------------------------------------- late fine
+
+const waiving = ref<StudentFees['invoices'][number] | null>(null)
+const waiver = ref({ amount: '', reason: '', stopFine: true })
+const waiveError = ref('')
+function startWaive(invoice: StudentFees['invoices'][number]) {
+  waiving.value = invoice
+  waiver.value = { amount: String(Number(invoice.fineToPay)), reason: '', stopFine: true }
+  waiveError.value = ''
+}
+const waive = useMutation({
+  mutationFn: () => fees.waiveFine(waiving.value!.id, {
+    amount: waiver.value.amount, reason: waiver.value.reason.trim(), stopFine: Boolean(waiving.value!.fineGrowing) && waiver.value.stopFine,
+  }),
+  onSuccess: async () => {
+    waiving.value = null
+    await queryClient.invalidateQueries({ queryKey: ['fees'] })
+  },
+  onError: (caught) => (waiveError.value = problemText(caught)),
+})
+
+const setReminders = useMutation({
+  mutationFn: (on: boolean) => fees.setReminders(selectedId.value, on),
+  onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fees'] }),
+})
+
 function money(value: string | undefined) {
   if (value === undefined) return '—'
   return `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
+
+const STATUS: Record<string, string> = { issued: 'Not paid', partly_paid: 'Partly paid', paid: 'Paid' }
 
 function select(id: string) {
   selectedId.value = id
@@ -114,7 +142,10 @@ function select(id: string) {
       <h1>Collect fees</h1>
       <p>Find a student, then take the payment.</p>
     </div>
-    <RouterLink v-if="can('fee.configure')" class="ui-btn ui-btn--quiet" to="/app/fees/setup">Fee setup</RouterLink>
+    <div class="ui-actions">
+      <RouterLink class="ui-btn ui-btn--quiet" to="/app/fees/dues">Who hasn’t paid</RouterLink>
+      <RouterLink v-if="can('fee.configure')" class="ui-btn ui-btn--quiet" to="/app/fees/setup">Fee setup</RouterLink>
+    </div>
   </div>
 
   <div class="toolbar-search">
@@ -150,6 +181,14 @@ function select(id: string) {
     />
 
     <template v-else-if="data">
+      <div v-if="student" class="whose">
+        <h2>{{ student.name }}</h2>
+        <p>{{ student.admissionNo }}<template v-if="student.className">, {{ student.className }} {{ student.sectionName }}</template></p>
+        <label v-if="can('fee.collect')" class="ui-check">
+          <input type="checkbox" :checked="student.reminders" :disabled="setReminders.isPending.value" @change="setReminders.mutate(!student.reminders)" />
+          Send fee reminders to this family
+        </label>
+      </div>
       <div class="totals">
         <div><small>Billed</small><strong>{{ money(data.totals.billed) }}</strong></div>
         <div><small>Paid</small><strong class="paid">{{ money(data.totals.paid) }}</strong></div>
@@ -193,27 +232,34 @@ function select(id: string) {
       </article>
 
       <article class="panel">
-        <div class="panel-head"><div><h3>Invoices</h3></div></div>
+        <div class="panel-head"><div><h3>Bills</h3></div></div>
+        <div class="ui-scroll" tabindex="0" role="region" aria-label="Bills">
         <table class="data-table">
           <thead>
-            <tr><th>Invoice</th><th>Due</th><th class="num">Net</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th></tr>
+            <tr><th>Bill</th><th>Due</th><th class="num">To pay</th><th class="num">Late fine</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th></tr>
           </thead>
           <tbody>
             <tr v-for="i in data.invoices" :key="i.id">
-              <td class="mono">{{ i.invoiceNo }}</td>
-              <td>{{ new Date(i.dueDate).toLocaleDateString('en-IN') }}</td>
+              <td><template v-if="i.title">{{ i.title }}<br /></template><small class="mono">{{ i.invoiceNo }}</small></td>
+              <td>{{ fullDay(i.dueDate) }}<small v-if="i.late" class="overdue">Late</small></td>
               <td class="num">{{ money(i.netAmount) }}</td>
+              <td class="num">
+                <template v-if="Number(i.fineAmount)">{{ money(i.fineAmount) }}</template><template v-else>—</template>
+                <small v-for="(w, n) in i.waivers ?? []" :key="n" class="waived">{{ rupees(w.amount) }} waived on {{ fullDay(w.on) }}<template v-if="w.by"> by {{ w.by }}</template>: {{ w.reason }}</small>
+                <button v-if="Number(i.fineToPay) && can('fee.concession')" type="button" class="mini" :aria-label="`Waive the fine on ${i.title ?? i.invoiceNo}`" @click="startWaive(i)">Waive</button>
+              </td>
               <td class="num">{{ money(i.paidAmount) }}</td>
               <td class="num"><strong>{{ money(i.balanceAmount) }}</strong></td>
-              <td><span :class="['badge', i.status]">{{ String(i.status).replace('_', ' ') }}</span></td>
+              <td><span :class="['badge', i.status]">{{ STATUS[i.status] ?? i.status }}</span></td>
             </tr>
-            <tr v-if="!data.invoices.length"><td colspan="6" class="muted">No invoices raised.</td></tr>
+            <tr v-if="!data.invoices.length"><td colspan="7" class="muted">No bills yet.</td></tr>
           </tbody>
         </table>
+        </div>
       </article>
 
       <article class="panel">
-        <div class="panel-head"><div><h3>Payments</h3><p>Receipts are permanent. A mistake is corrected by a reversal, never a deletion.</p></div></div>
+        <div class="panel-head"><div><h3>Payments</h3><p>A receipt cannot be deleted. To correct a mistake, reverse it.</p></div></div>
         <table class="data-table">
           <thead>
             <tr><th>Receipt</th><th>Date</th><th>Method</th><th class="num">Amount</th><th>Status</th><th></th></tr>
@@ -245,6 +291,20 @@ function select(id: string) {
     </template>
   </template>
 
+  <AppDialog v-if="waiving" title="Waive the late fine" @close="waiving = null">
+    <form class="ui-form" @submit.prevent="waive.mutate()">
+      <p class="ui-note">{{ rupees(waiving.fineToPay ?? 0) }} of fine is still to pay on {{ waiving.title ?? waiving.invoiceNo }}. The reason and your name are kept with the bill.</p>
+      <label class="ui-field">Amount to waive (₹)<input v-model="waiver.amount" inputmode="decimal" required /></label>
+      <label class="ui-field wide">Reason<input v-model="waiver.reason" required minlength="3" maxlength="300" placeholder="Parent was in hospital" /></label>
+      <label v-if="waiving.fineGrowing" class="ui-check wide"><input v-model="waiver.stopFine" type="checkbox" /> No more fine on this bill, even if it is paid later</label>
+      <p v-if="waiveError" class="ui-problem" role="alert">{{ waiveError }}</p>
+      <div class="ui-actions">
+        <button type="button" class="ui-btn ui-btn--quiet" @click="waiving = null">Cancel</button>
+        <button class="ui-btn" :disabled="!isAmount(waiver.amount) || Number(waiver.amount) <= 0 || Number(waiver.amount) > Number(waiving.fineToPay) || waiver.reason.trim().length < 3 || waive.isPending.value">Waive fine</button>
+      </div>
+    </form>
+  </AppDialog>
+
   <!-- Reversal -->
   <div v-if="reversing" class="modal-backdrop" @click.self="reversing = null">
     <div class="modal" role="dialog" aria-modal="true">
@@ -273,6 +333,14 @@ function select(id: string) {
 
 <style scoped>
 .online { margin-top: 18px; }
+.whose { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 14px; }
+.whose h2 { margin: 0; font: 700 1.3rem/1.3 var(--font-head); color: var(--ink); }
+.whose p { margin: 0; color: var(--slate); }
+.whose .ui-check { margin-left: auto; }
+.data-table td small { display: block; color: var(--slate); font-size: 0.84rem; }
+.data-table td small.overdue { color: #9f1239; font-weight: 600; }
+.data-table td small.waived { min-width: 150px; max-width: 230px; margin-left: auto; white-space: normal; }
+.data-table td .mini { margin-top: 5px; }
 .toolbar-search {
   display: flex; align-items: center; gap: 9px;
   max-width: 480px; padding: 0 12px; margin-bottom: 16px;
@@ -311,10 +379,12 @@ function select(id: string) {
 .receipt-banner strong { display: block; }
 .receipt-banner p { margin: 2px 0 0; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 
+.panel + .panel { margin-top: 18px; }
 .collect-form { display: grid; grid-template-columns: 140px 150px 1fr auto; gap: 12px; align-items: end; }
 @media (max-width: 760px) { .collect-form { grid-template-columns: 1fr; } }
-.collect-form label { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 600; }
+.collect-form label { display: grid; gap: 6px; min-width: 0; font-size: 0.82rem; font-weight: 600; }
 .collect-form input, .collect-form select {
+  width: 100%; min-width: 0; min-height: 42px;
   padding: 10px 12px; border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.34); background: var(--surface, #fff);
   font: inherit; font-weight: 400;

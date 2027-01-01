@@ -126,7 +126,7 @@ class TodayAttendance {
 }
 
 class FeeItem {
-  const FeeItem({required this.id, required this.label, required this.paise, required this.due, this.late = false});
+  const FeeItem({required this.id, required this.label, required this.paise, required this.due, this.late = false, this.finePaise = 0});
   final String id;
   final String label;
   final int paise;
@@ -134,6 +134,9 @@ class FeeItem {
 
   /// Past its due date, by the school's own calendar.
   final bool late;
+
+  /// The late fine already inside [paise].
+  final int finePaise;
 }
 
 class TodaySummary {
@@ -340,6 +343,7 @@ class ApiRepository implements ParentRepository {
         paise: _paise(f['balance']),
         due: dateOf(f['dueDate'] as String),
         late: f['late'] as bool? ?? false,
+        finePaise: f['fine'] == null ? 0 : _paise(f['fine']),
       );
 
   Notice _notice(Map<String, dynamic> n) => Notice(

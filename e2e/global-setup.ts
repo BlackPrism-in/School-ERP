@@ -131,6 +131,15 @@ export default async function globalSetup() {
     }
   }
 
+  // A bill five days late, sent a month ago: no page can make one of those today.
+  psql(
+    `insert into invoice (tenant_id, session_id, enrolment_id, invoice_no, issue_date, due_date, gross_amount, created_by,
+                          fine_type, fine_value, fine_max, fine_grace_days)
+     select e.tenant_id, e.session_id, e.id, 'INV/OLD', d - 30, d - 5, 900, '${adminUser}', 'per_day', 10, 200, 0
+       from enrolment e join student st on st.id = e.student_id and st.admission_no = 'ADM-002',
+            (select (now() at time zone 'Asia/Kolkata')::date as d) today`,
+  )
+
   // Ids the specs need, rather than re-querying in each one.
   writeFileSync(
     join(ROOT, 'e2e/.fixture.json'),

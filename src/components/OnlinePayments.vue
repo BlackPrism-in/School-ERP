@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { fees } from '../api/endpoints'
 import { can } from '../session'
-import { fullDay, plural, problemText, rupees } from '../lib/format'
+import { fullDay, problemText, rupees } from '../lib/format'
 import type { OnlineFee } from '../api/types'
 
 /** What parents paid in the app or on the website, and anything that needs a person. */
@@ -28,17 +28,6 @@ const check = useMutation({
   },
   onError: (e) => { message.value = ''; problem.value = problemText(e) },
 })
-const remind = useMutation({
-  mutationFn: fees.remind,
-  onSuccess: (r) => {
-    problem.value = ''
-    if (!r.students) message.value = 'No fee is due this week or overdue.'
-    else if (!r.alerted) message.value = `${plural(r.students, 'student')} with fees due. Their families have no phone alerts on, or were already reminded today.`
-    else message.value = `Reminder sent to ${plural(r.alerted, 'phone account')} for ${plural(r.students, 'student')} with fees due.`
-  },
-  onError: (e) => { message.value = ''; problem.value = problemText(e) },
-})
-
 function note(r: OnlineFee): string {
   if (r.needsAttention && Number(r.unallocatedAmount) > 0) {
     return `${rupees(r.unallocatedAmount)} was more than the fee owed. Refund it in Razorpay, then reverse the receipt.`
@@ -51,9 +40,6 @@ function note(r: OnlineFee): string {
   <section class="ui-card" aria-labelledby="online">
     <div class="ui-card-head">
       <h2 id="online">Paid online</h2>
-      <button v-if="can('fee.collect')" type="button" class="ui-btn ui-btn--quiet ui-btn--small" :disabled="remind.isPending.value" @click="remind.mutate()">
-        Remind families with fees due
-      </button>
     </div>
     <p v-if="settings.data.value && !settings.data.value.working" class="ui-note">Online payment is off, so parents are asked to pay at the office.</p>
     <p v-else-if="settings.data.value?.mode === 'test'" class="ui-note">Razorpay is in test mode. No real money moves.</p>

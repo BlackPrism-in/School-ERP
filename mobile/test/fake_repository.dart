@@ -42,7 +42,7 @@ class FakeRepository implements ParentRepository {
 
   @override
   Future<Fees> fees(String childId) async => Fees(
-        dueNow: [if (!paid) FeeItem(id: 'INV-1', label: 'Term 3 tuition', paise: 650000, due: DateTime(2026, 12, 31))],
+        dueNow: [if (!paid) FeeItem(id: 'INV-1', label: 'Term 3 tuition', paise: 650000, due: DateTime(2026, 12, 31), finePaise: 5000)],
         upcoming: [FeeItem(id: 'INV-2', label: 'Term 4 tuition', paise: 650000, due: DateTime(2027, 3, 31))],
         receipts: [Receipt(number: 'RCPT-0001', paise: 650000, paidOn: DateTime(2026, 9, 28), method: 'cash')],
         onlinePayment: online,

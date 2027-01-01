@@ -5,6 +5,7 @@ import { forbidden, notFound } from '../../lib/errors.js'
 import { schoolProfile } from '../school/routes.js'
 import { examCards } from '../exams/cards.js'
 import { attachments } from '../files/routes.js'
+import { billJoins, billTitle } from '../fees/bills.js'
 import { onlinePaymentOffer } from '../fees/online.js'
 import { timetableOf } from '../timetable/routes.js'
 import { schoolDate, schoolToday } from '../../lib/school-day.js'
@@ -29,9 +30,6 @@ type Child = {
   rollNo: string | null
   relation: string
 }
-
-/** The plan's name is what a bill is for; a lone instalment adds nothing. */
-const billTitle = (tx: Tx) => tx`case when fi.name = 'Full payment' then fs.name else fs.name || ', ' || fi.name end`
 
 async function myChildren(tx: Tx, userId: string): Promise<Child[]> {
   return tx<Child[]>`
@@ -138,19 +136,17 @@ export async function parentRoutes(app: FastifyInstance) {
                where a.enrolment_id = ${child.enrolmentId} and a.period_id is null and a.date = ${today}::date
             `
           : [],
-        child.enrolmentId
-          ? tx<{ invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: string }[]>`
-              select b.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
-                     to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.due_date < ${today}::date as late,
-                     b.balance_amount as balance
-                from invoice_balance b
-                join invoice i on i.id = b.invoice_id
-                left join fee_instalment fi on fi.id = i.fee_instalment_id
-                left join fee_structure fs on fs.id = fi.fee_structure_id
-               where b.enrolment_id = ${child.enrolmentId} and b.balance_amount > 0
-               order by b.due_date
-            `
-          : [],
+        tx<{ invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: string; fine: string }[]>`
+          select b.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
+                 to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.due_date < ${today}::date as late,
+                 b.balance_amount as balance, least(b.fine_amount, b.balance_amount) as fine
+            from invoice_balance b
+            join invoice i on i.id = b.invoice_id
+            join enrolment e on e.id = b.enrolment_id and e.student_id = ${studentId}
+            ${billJoins(tx)}
+           where b.balance_amount > 0
+           order by b.due_date
+        `,
         homeworkFor(tx, child, today),
       ])
 
@@ -160,7 +156,7 @@ export async function parentRoutes(app: FastifyInstance) {
         weekStart,
         attendance: mark ?? null,
         week,
-        nextDue: due[0] ? { ...due[0], balance: Number(due[0].balance) } : null,
+        nextDue: due[0] ? { ...due[0], balance: Number(due[0].balance), fine: Number(due[0].fine) } : null,
         totalDue: due.reduce((sum, d) => sum + Number(d.balance), 0),
         // What is still to be handed in.
         homework: homework.filter((h) => h.dueDate >= today),
@@ -174,27 +170,27 @@ export async function parentRoutes(app: FastifyInstance) {
     const { studentId } = idParam.parse(request.params)
     return request.tx(async (tx) => {
       const child = await childOf(tx, user.userId, studentId)
-      if (!child.enrolmentId) return { child, dueNow: [], upcoming: [], receipts: [] }
-
-      const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; payNow: boolean; balance: string }[]>`
+      // Every year the child has been here: a fee left over from last year
+      // is still owed, and its receipts still matter.
+      const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; payNow: boolean; balance: string; fine: string }[]>`
         select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo",
                ${billTitle(tx)} as title,
                to_char(b.due_date, 'YYYY-MM-DD') as "dueDate",
                b.due_date < (now() at time zone t.timezone)::date as late,
                b.due_date <= (now() at time zone t.timezone)::date + 30 as "payNow",
-               b.balance_amount as balance
+               b.balance_amount as balance, least(b.fine_amount, b.balance_amount) as fine
           from invoice_balance b
           join invoice i on i.id = b.invoice_id
-          left join fee_instalment fi on fi.id = i.fee_instalment_id
-          left join fee_structure fs on fs.id = fi.fee_structure_id
+          join enrolment e on e.id = b.enrolment_id and e.student_id = ${studentId}
+          ${billJoins(tx)}
           join tenant t on t.id = b.tenant_id
-         where b.enrolment_id = ${child.enrolmentId} and b.balance_amount > 0
+         where b.balance_amount > 0
          order by b.due_date
       `
       const receipts = await tx<{ receiptNo: string; paidOn: string; amount: string; method: string }[]>`
         select receipt_no as "receiptNo", to_char(paid_on, 'YYYY-MM-DD') as "paidOn", amount, method
           from payment
-         where enrolment_id = ${child.enrolmentId} and status = 'completed'
+         where enrolment_id in (select id from enrolment where student_id = ${studentId}) and status = 'completed'
          order by paid_on desc, created_at desc
       `
       const offer = await onlinePaymentOffer(tx)
@@ -205,6 +201,8 @@ export async function parentRoutes(app: FastifyInstance) {
         dueDate: r.dueDate,
         late: r.late,
         balance: Number(r.balance),
+        // Already inside the balance; shown so the amount explains itself.
+        fine: Number(r.fine),
       })
       return {
         child,
