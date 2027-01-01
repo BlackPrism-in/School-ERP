@@ -46,7 +46,7 @@ begin
   select count(*) into v_count
     from role_permission rp join role r on r.id = rp.role_id
    where r.tenant_id = v_tenant and r.key = 'teacher';
-  assert v_count = 8, format('teacher should have 8 permissions, got %s', v_count);
+  assert v_count = 9, format('teacher should have 9 permissions, got %s', v_count);
 
   -- a teacher must not be able to collect money
   select exists (

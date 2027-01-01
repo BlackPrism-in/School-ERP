@@ -23,7 +23,7 @@ done
 unset PGOPTIONS
 
 echo "==> Running schema smoke test"
-output=$(psql -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/tests/schema_smoke.sql" 2>&1)
+output=$(psql -v ON_ERROR_STOP=1 -d "$DB" -f "$ROOT/supabase/tests/schema_smoke.sql" 2>&1) || true  # Reported below, not swallowed by set -e.
 echo "$output" | grep -E 'NOTICE|ERROR' | sed 's/^/    /'
 
 if echo "$output" | grep -q 'ERROR'; then
