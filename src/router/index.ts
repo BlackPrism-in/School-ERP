@@ -69,6 +69,19 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/ChangePasswordView.vue'),
     meta: { requiresAuth: true, allowDuringPasswordChange: true, allowBeforeMfa: true, title: 'Set a new password' },
   },
+  // Pages made to be printed, so without the menu around them.
+  {
+    path: '/app/exams/:examId/print/:kind(report|admit)',
+    name: 'exam-cards',
+    component: () => import('../views/exams/PrintCardsView.vue'),
+    meta: { requiresAuth: true, permission: 'exam.read', title: 'Print · EduNova' },
+  },
+  {
+    path: '/app/family/:studentId/report-card/:examId',
+    name: 'family-report-card',
+    component: () => import('../views/exams/PrintCardsView.vue'),
+    meta: { requiresAuth: true, title: 'Report card · EduNova' },
+  },
   {
     path: '/app',
     component: () => import('../views/AppShell.vue'),

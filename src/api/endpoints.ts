@@ -15,6 +15,7 @@ import type {
   DashboardSummary,
   Daybook,
   FeeDue,
+  ExamCards,
   ExamRow,
   FeeHead,
   FeePlan,
@@ -42,6 +43,7 @@ import type {
   StudentDetail,
   Subject,
   TimetableEntry,
+  SchoolProfile,
 } from './types'
 
 export const auth = {
@@ -121,8 +123,10 @@ export const school = {
     api.post<{ id: string }>('/school/sessions', input),
   switchSession: (id: string) => api.post<{ id: string }>(`/school/sessions/${id}/current`),
 
-  profile: () => api.get<{ name: string; phone: string | null }>('/school/profile'),
-  updateProfile: (input: { phone: string }) => api.patch<{ name: string; phone: string | null }>('/school/profile', input),
+  profile: () => api.get<SchoolProfile>('/school/profile'),
+  updateProfile: (input: { phone: string; address: string }) => api.patch<SchoolProfile>('/school/profile', input),
+  grades: () => api.get<{ data: { grade: string; from: number }[] }>('/school/grades'),
+  saveGrades: (grades: { grade: string; from: number }[]) => api.put<{ data: { grade: string; from: number }[] }>('/school/grades', { grades }),
 
   classes: () => api.get<{ data: ClassLevel[] }>('/school/classes'),
   createClass: (input: { name: string; code?: string; sortOrder?: number }) =>
@@ -186,6 +190,7 @@ export const family = {
   markSeen: (id: string, homeworkId: string) => api.post<{ seen: true }>(`/parent/children/${id}/homework/${homeworkId}/seen`),
   timetable: (id: string) => api.get<{ today: string; data: TimetableEntry[] }>(`/parent/children/${id}/timetable`),
   results: (id: string) => api.get<{ data: ChildResult[] }>(`/parent/children/${id}/results`),
+  reportCard: (id: string, examId: string) => api.get<ExamCards>(`/parent/children/${id}/report-card/${examId}`),
   fees: (id: string) => api.get<ChildFees>(`/parent/children/${id}/fees`),
   pay: (id: string, invoiceIds: string[]) => api.post<PaymentOrder>(`/parent/children/${id}/pay`, { invoiceIds }),
   confirmPayment: (paymentId: string, input: { paymentId: string; signature: string }) =>
@@ -288,6 +293,7 @@ export const exams = {
   saveMarks: (examSubjectId: string, input: Record<string, unknown>) =>
     api.post<{ saved: number }>(`/exams/subjects/${examSubjectId}/marks`, input),
   results: (examId: string) => api.get<{ data: Record<string, unknown>[] }>(`/exams/${examId}/results`),
+  cards: (examId: string, kind: 'report' | 'admit') => api.get<ExamCards>(`/exams/${examId}/cards`, { kind }),
 }
 
 // ----------------------------------------------------------------- fees

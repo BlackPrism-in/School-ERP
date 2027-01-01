@@ -4,6 +4,7 @@ import { alertFamilies } from '../alerts/alerts.js'
 import { assertSectionInScope, assertTeachesSubject, teachesSubject } from '../../rbac/scope.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
+import { examCards, gradeFor } from './cards.js'
 
 /**
  * Exams, mark entry and results.
@@ -119,7 +120,9 @@ export async function examRoutes(app: FastifyInstance) {
 
       const subjects = await tx<Record<string, unknown>[]>`
         select es.id, es.subject_id as "subjectId", sub.name as "subjectName",
-               es.exam_date as "examDate", es.theory_max as "theoryMax",
+               to_char(es.exam_date, 'YYYY-MM-DD') as "examDate",
+               to_char(es.start_time, 'HH24:MI') as "startTime", es.duration_min as "durationMin",
+               es.theory_max as "theoryMax",
                es.practical_max as "practicalMax", es.objective_max as "objectiveMax",
                es.total_max as "totalMax", es.pass_marks as "passMarks",
                count(m.id) as "marksEntered"
@@ -128,7 +131,7 @@ export async function examRoutes(app: FastifyInstance) {
           left join mark m on m.exam_subject_id = es.id
          where es.exam_id = ${id}
          group by es.id, sub.name
-         order by es.exam_date nulls last, sub.name
+         order by es.exam_date nulls last, es.start_time nulls last, sub.name
       `
       return { ...exam, subjects: subjects.map((s) => ({ ...s, marksEntered: Number(s.marksEntered) })) }
     })
@@ -140,7 +143,9 @@ export async function examRoutes(app: FastifyInstance) {
     const body = z
       .object({
         subjectId: z.string().uuid(),
-        examDate: z.string().date().optional(),
+        examDate: z.string().date().nullish(),
+        startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter a time.').nullish(),
+        durationMin: z.number().int().min(1).max(600).nullish(),
         theoryMax: z.number().min(0).max(1000).default(0),
         practicalMax: z.number().min(0).max(1000).default(0),
         objectiveMax: z.number().min(0).max(1000).default(0),
@@ -159,13 +164,25 @@ export async function examRoutes(app: FastifyInstance) {
         throw conflict('Papers cannot be changed once mark entry has closed.', 'exam_locked')
       }
 
+      // Changing a paper must not leave a mark above its new maximum.
+      const [over] = await tx`
+        select 1 from mark m join exam_subject es on es.id = m.exam_subject_id
+         where es.exam_id = ${id} and es.subject_id = ${body.subjectId}
+           and (m.theory_marks > ${body.theoryMax} or m.practical_marks > ${body.practicalMax}
+                or m.objective_marks > ${body.objectiveMax})
+         limit 1
+      `
+      if (over) throw conflict('Someone already has more marks than that. Correct the marks first.', 'marks_above_maximum')
+
       const rows = await tx<{ id: string }[]>`
-        insert into exam_subject (tenant_id, exam_id, subject_id, exam_date,
+        insert into exam_subject (tenant_id, exam_id, subject_id, exam_date, start_time, duration_min,
                                   theory_max, practical_max, objective_max, pass_marks)
         values (app_current_tenant(), ${id}, ${body.subjectId}, ${body.examDate ?? null},
+                ${body.startTime ?? null}, ${body.durationMin ?? null},
                 ${body.theoryMax}, ${body.practicalMax}, ${body.objectiveMax}, ${body.passMarks})
         on conflict (exam_id, subject_id) do update
-           set exam_date = excluded.exam_date, theory_max = excluded.theory_max,
+           set exam_date = excluded.exam_date, start_time = excluded.start_time,
+               duration_min = excluded.duration_min, theory_max = excluded.theory_max,
                practical_max = excluded.practical_max, objective_max = excluded.objective_max,
                pass_marks = excluded.pass_marks
         returning id
@@ -439,6 +456,28 @@ export async function examRoutes(app: FastifyInstance) {
       return { data: rows }
     })
   })
+
+  /** Report cards or admit cards to print: a section, one student, or the whole class. */
+  app.get('/exams/:id/cards', async (request) => {
+    const { scope } = request.require('exam.read')
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
+    const query = z
+      .object({ kind: z.enum(['report', 'admit']), sectionId: z.string().uuid().optional(), enrolmentId: z.string().uuid().optional() })
+      .parse(request.query)
+    // A family's own copy is /parent/children/:id/report-card. Admit cards are the school's to hand out.
+    if (scope.kind === 'enrolments') throw forbidden('The school prints these.')
+    if (query.sectionId) assertSectionInScope(scope, query.sectionId)
+
+    return request.tx((tx) =>
+      examCards(
+        tx, id, query.kind,
+        tx`${scope.kind === 'sections' ? tx`e.section_id = any(${scope.sectionIds}::uuid[])` : tx`true`}
+           and ${query.sectionId ? tx`e.section_id = ${query.sectionId}` : tx`true`}
+           and ${query.enrolmentId ? tx`e.id = ${query.enrolmentId}` : tx`true`}`,
+        { rank: true },
+      ),
+    )
+  })
 }
 
 /**
@@ -484,13 +523,7 @@ async function publishResults(tx: Tx, examId: string, userId: string) {
                              percentage, grade, rank_in_class, outcome)
     select app_current_tenant(), ${examId}, s.enrolment_id, s.obtained, s.max_marks,
            s.percentage,
-           (select gb.grade from grade_band gb
-              join grading_scheme gs on gs.id = gb.grading_scheme_id
-             where gs.id = coalesce((select grading_scheme_id from exam where id = ${examId}),
-                                    (select id from grading_scheme where is_default limit 1))
-               and not s.all_absent
-               and s.percentage between gb.min_percent and gb.max_percent
-             limit 1),
+           case when not s.all_absent then ${gradeFor(tx, examId, tx`s.percentage`)} end,
            case when not s.all_absent then rank() over (partition by s.all_absent order by s.percentage desc) end,
            case when s.all_absent then 'absent'
                 when s.any_fail then 'fail'
@@ -503,7 +536,10 @@ async function publishResults(tx: Tx, examId: string, userId: string) {
      where id = ${examId}
   `
   await tx`
-    update mark set status = 'published'
-     where exam_subject_id in (select id from exam_subject where exam_id = ${examId})
+    update mark m
+       set status = 'published',
+           grade = case when not m.is_absent then ${gradeFor(tx, examId, tx`m.total_marks * 100 / es.total_max`)} end
+      from exam_subject es
+     where es.id = m.exam_subject_id and es.exam_id = ${examId}
   `
 }

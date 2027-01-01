@@ -175,11 +175,30 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
     // Add a paper.
     await page.locator('.add-paper select').selectOption({ index: 1 })
     await page.getByRole('button', { name: /Add/ }).click()
-    await expect(page.getByRole('cell', { name: 'Mathematics' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Mathematics', exact: true })).toBeVisible()
+
+    // Give it a date and a time afterwards.
+    await page.getByRole('button', { name: 'Edit Mathematics' }).click()
+    await page.getByLabel('Date').fill('2027-03-12')
+    await page.getByLabel('Starts').fill('10:30')
+    await page.getByLabel('Minutes').fill('180')
+    await page.getByRole('button', { name: 'Save paper' }).click()
+    await expect(page.getByRole('cell', { name: /12 Mar.*10:30 am/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Admit cards' })).toHaveCount(0)
+    const examUrl = page.url()
 
     // Walk the state machine to mark entry.
     await page.goto('/app/exams')
     await page.getByRole('button', { name: 'Schedule' }).click()
+    await expect(page.getByRole('button', { name: 'Open mark entry' })).toBeVisible()
+
+    // Admit cards for the class.
+    await page.goto(examUrl)
+    await page.getByRole('link', { name: 'Admit cards' }).click()
+    await expect(page.getByRole('article')).toHaveCount(3)
+    await expect(page.getByRole('article', { name: 'Aarav Mehta' })).toContainText('10:30 am to 1:30 pm')
+    expect(await scan(page)).toEqual([])
+    await page.goto('/app/exams')
     await page.getByRole('button', { name: 'Open mark entry' }).click()
 
     await page.getByRole('link', { name: examName }).click()
@@ -201,15 +220,40 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
 
     await page.getByRole('link', { name: examName }).click()
     await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Aarav Mehta' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Aarav Mehta', exact: true })).toBeVisible()
     // 88/100 for the top pupil.
     await expect(page.getByText('88%')).toBeVisible()
+
+    // Report cards: the class, then one student. Only the cards are printed.
+    await page.getByRole('link', { name: 'Report cards' }).click()
+    await expect(page.getByRole('article')).toHaveCount(3)
+    await page.getByLabel('Student').selectOption({ label: 'Aarav Mehta' })
+    const card = page.getByRole('article')
+    await expect(card).toHaveCount(1)
+    await expect(card).toContainText('Rank in class')
+    await page.getByLabel('Show rank in class').uncheck()
+    await expect(card).not.toContainText('Rank in class')
+    expect(await scan(page)).toEqual([])
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.getByRole('button', { name: /Print/ })).toBeHidden()
+    await expect(card).toBeVisible()
+    await page.emulateMedia({ media: null })
+    await page.getByRole('link', { name: 'Back to the exam' }).click()
 
     // Closed: nothing invites a change, and the marks can still be read.
     await expect(page.locator('.add-paper')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Enter marks' })).toHaveCount(0)
     await page.getByRole('button', { name: 'See marks' }).click()
     await expect(page.locator('.data-table input[type=number]').first()).toBeDisabled()
+
+    // The family prints its own copy, which leaves the rank out.
+    await signOut(page)
+    await signIn(page, 'parent@e2e.school')
+    await page.goto('/app/family?tab=results')
+    await page.getByRole('link', { name: 'Report card' }).click()
+    await expect(page.getByRole('article')).toHaveCount(1)
+    await expect(page.getByRole('article')).toContainText(examName)
+    await expect(page.getByRole('article')).not.toContainText('Rank in class')
   })
 
   test('an exam can be reopened, and an empty one goes nowhere but away', async ({ page }) => {
@@ -229,7 +273,7 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
     await row.getByRole('link', { name }).click()
     await page.locator('.add-paper select').selectOption({ index: 1 })
     await page.getByRole('button', { name: /Add/ }).click()
-    await expect(page.getByRole('cell', { name: 'Mathematics' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Mathematics', exact: true })).toBeVisible()
 
     // From the exam's own page this time. No marks button before entry opens.
     await expect(page.getByRole('button', { name: /marks/ })).toHaveCount(0)

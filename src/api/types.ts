@@ -466,6 +466,52 @@ export type PromotionPlan = {
   blockers: string[]
 }
 
+export type SchoolProfile = { name: string; phone: string | null; address?: string | null }
+
+export type ExamPaper = {
+  id: string
+  name: string
+  date: string | null
+  startTime: string | null
+  durationMin: number | null
+  theoryMax: number
+  practicalMax: number
+  objectiveMax: number
+  totalMax: number
+  passMarks: number
+}
+export type CardStudent = {
+  enrolmentId: string
+  name: string
+  rollNo: string | null
+  admissionNo: string
+  dateOfBirth: string | null
+  sectionName: string
+  classTeacher: string | null
+  guardianName: string | null
+  /** The rest is on report cards only. */
+  marks?: {
+    paperId: string
+    absent: boolean
+    grade: string | null
+    theory: number | null
+    practical: number | null
+    objective: number | null
+    total: number
+  }[]
+  result?: { obtained: number; maxMarks: number; percentage: number | null; grade: string | null; rank: number | null; outcome: string }
+  attendance?: { attended: number; days: number } | null
+}
+/** Everything printed on a class's report cards or admit cards. */
+export type ExamCards = {
+  school: { name: string; address: string | null; phone: string | null }
+  sessionName: string
+  exam: { id: string; name: string; status: string; className: string; publishedOn: string | null }
+  papers: ExamPaper[]
+  scale: { grade: string; from: number }[]
+  students: CardStudent[]
+}
+
 export type ExamRow = {
   id: string
   name: string

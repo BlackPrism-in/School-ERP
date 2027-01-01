@@ -79,7 +79,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 
 - [ ] **B1 API and database in the same region.** Render has no Mumbai region and the database is there. Choice: move the API to a small server in Mumbai (AWS Lightsail, about $7 a month, which also settles B3), or stay on Render.
 - [x] **B2 Fewer database trips per request.** From 21 on average to 7; the dashboard from 29 to 6. Measured live on 2 Jan 2027: dashboard 2.0 s to 0.5 s, lists 1.3 s to 0.5 s. A test keeps it that way. No Redis needed: it would have to remember who is signed in, so a blocked account would keep working for a while.
-- [ ] **B3 A server that never sleeps** before any school demo. Free answer for the demo: a timer in Supabase that calls the health check every 10 minutes, so Render's free server stays awake (one server fits in the 750 free hours a month). A real school needs paid hosting. Script: `supabase/demo/keep-awake.sql`.
+- [ ] **B3 A server that never sleeps** before any school demo. Done for the demo: a timer in Supabase calls the health check every 10 minutes from 5:30 am to 11:30 pm, so Render's free server stays awake (one server fits in the 750 free hours a month). A real school needs paid hosting. Script: `supabase/demo/keep-awake.sql`.
 
 **C. Everyday polish**
 
@@ -94,7 +94,8 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 
 **D. To match competitors, in this order**
 
-- [ ] **D1 Report cards and admit cards as PDFs**, printed for a whole class (R2-1).
+- [x] **D1 Report cards and admit cards as PDFs**, printed for a whole class or one student (R2-1). Built; it needs the server update. Papers now have a date and time, and School setup has the address and the grade scale. Parents can print their own child's report card.
+  - [ ] One card for the whole year, adding the terms up by weight. Ask the first school for its own layout before building this.
 - [ ] **D2 Principal on the phone**: today's attendance, unmarked classes, fees collected and due, approve leave, publish a notice (R2-6).
 - [ ] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4).
 - [ ] **D4 Alerts that arrive**: phone alerts, then WhatsApp or SMS, showing who got them (R1-MSG-1 to 3).

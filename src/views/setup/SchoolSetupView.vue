@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { CalendarOff, Clock, GraduationCap, LayoutGrid, Phone, Plus, Trash2, BookMarked } from 'lucide-vue-next'
@@ -7,6 +7,7 @@ import { attendance, school, staff } from '../../api/endpoints'
 import { clock } from '../../lib/format'
 import { ApiError } from '../../api/client'
 import LoadingPanel from '../../components/LoadingPanel.vue'
+import GradeScale from './GradeScale.vue'
 
 const queryClient = useQueryClient()
 const error = ref('')
@@ -60,10 +61,12 @@ const setClassTeacher = useMutation({
 })
 
 const profile = useQuery({ queryKey: ['school', 'profile'], queryFn: school.profile })
-const phone = ref('')
-watch(() => profile.data.value, (p) => { if (p) phone.value = p.phone ?? '' }, { immediate: true })
-const savePhone = useMutation({
-  mutationFn: () => school.updateProfile({ phone: phone.value.trim() }),
+const office = ref({ phone: '', address: '' })
+watch(() => profile.data.value, (p) => { if (p) office.value = { phone: p.phone ?? '', address: p.address ?? '' } }, { immediate: true })
+const officeChanged = computed(() =>
+  office.value.phone.trim() !== (profile.data.value?.phone ?? '') || office.value.address.trim() !== (profile.data.value?.address ?? ''))
+const saveOffice = useMutation({
+  mutationFn: () => school.updateProfile({ phone: office.value.phone.trim(), address: office.value.address.trim() }),
   onSuccess: () => invalidate(['school', 'profile']),
   onError,
 })
@@ -230,16 +233,19 @@ function formatDate(value: string) {
       </form>
     </article>
 
-    <!-- Office phone -->
+    <!-- School office -->
     <article class="panel">
       <div class="panel-head">
-        <div><h3><Phone :size="16" /> Office phone</h3><p>Parents call this number from their app.</p></div>
+        <div><h3><Phone :size="16" /> School office</h3><p>Parents call this number from their app. Both are printed on report cards.</p></div>
       </div>
-      <form class="add-row phone" @submit.prevent="savePhone.mutate()">
-        <input aria-label="Office phone number" v-model="phone" type="tel" inputmode="tel" maxlength="20" placeholder="0353 123 4567" />
-        <button class="ui-btn ui-btn--small" :disabled="phone.trim() === (profile.data.value?.phone ?? '') || savePhone.isPending.value">Save</button>
+      <form class="ui-form" @submit.prevent="saveOffice.mutate()">
+        <label class="ui-field">Office phone number<input v-model="office.phone" type="tel" inputmode="tel" maxlength="20" placeholder="0353 123 4567" /></label>
+        <label class="ui-field wide">Address<input v-model="office.address" maxlength="200" placeholder="Hill Cart Road, Siliguri 734001" /></label>
+        <div class="ui-actions"><button class="ui-btn ui-btn--small" :disabled="!officeChanged || saveOffice.isPending.value">Save</button></div>
       </form>
     </article>
+
+    <GradeScale />
 
     <!-- Holidays -->
     <article class="panel">
@@ -271,7 +277,6 @@ function formatDate(value: string) {
 
 <style scoped>
 .teacher { flex: 0 1 170px; min-height: 36px; padding: 6px 9px; font-size: 0.84rem; }
-.add-row.phone { padding-top: 0; border-top: 0; }
 .add-row.times { flex-wrap: wrap; }
 .add-row.times input:first-child { flex-basis: 110px; }
 .setup-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }

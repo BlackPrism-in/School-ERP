@@ -2,10 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ArrowLeft, Plus, Save } from 'lucide-vue-next'
+import { ArrowLeft, Plus, Printer, Save } from 'lucide-vue-next'
 import { exams, school } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
+import { OUTCOME } from '../../lib/exams'
+import { clock, shortDay } from '../../lib/format'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 import ExamActions from './ExamActions.vue'
@@ -28,7 +30,7 @@ type Exam = {
   classLevelId: string
   publishedAt: string | null
   marksMissing?: number
-  subjects: Record<string, string | number>[]
+  subjects: Record<string, string | number | null>[]
 }
 const exam = computed(() => data.value as unknown as Exam | undefined)
 const actions = computed(() => exam.value && {
@@ -63,26 +65,54 @@ const subjects = useQuery({
 
 // -------------------------------------------------------------- add paper
 
-const paper = ref({ subjectId: '', theoryMax: 80, practicalMax: 20, passMarks: 33 })
+const blank = () => ({ subjectId: '', examDate: '', startTime: '', durationMin: '' as number | string, theoryMax: 80, practicalMax: 20, objectiveMax: 0, passMarks: 33 })
+const paper = ref(blank())
+/** The paper being changed, or none while adding one. */
+const editing = ref('')
+function edit(p: Record<string, string | number | null>) {
+  editing.value = String(p.id)
+  paperError.value = ''
+  paper.value = {
+    subjectId: String(p.subjectId),
+    examDate: String(p.examDate ?? '').slice(0, 10), startTime: String(p.startTime ?? ''), durationMin: p.durationMin ?? '',
+    theoryMax: Number(p.theoryMax), practicalMax: Number(p.practicalMax), objectiveMax: Number(p.objectiveMax), passMarks: Number(p.passMarks),
+  }
+}
+function stopEditing() {
+  editing.value = ''
+  paperError.value = ''
+  paper.value = blank()
+}
 const paperError = ref('')
 
 const addPaper = useMutation({
   mutationFn: () =>
     exams.addPaper(examId.value, {
       subjectId: paper.value.subjectId,
+      examDate: paper.value.examDate || null,
+      startTime: paper.value.startTime || null,
+      durationMin: Number(paper.value.durationMin) || null,
+      objectiveMax: paper.value.objectiveMax,
       theoryMax: Number(paper.value.theoryMax),
       practicalMax: Number(paper.value.practicalMax),
       passMarks: Number(paper.value.passMarks),
     }),
   onSuccess: async () => {
-    paper.value = { subjectId: '', theoryMax: 80, practicalMax: 20, passMarks: 33 }
-    paperError.value = ''
+    // The next paper is usually at the same time of day.
+    const { startTime, durationMin } = paper.value
+    stopEditing()
+    paper.value = { ...blank(), startTime, durationMin }
     await queryClient.invalidateQueries({ queryKey: ['exams'] })
   },
   onError: (caught) => {
-    paperError.value = caught instanceof ApiError ? caught.message : 'Could not add the paper.'
+    paperError.value = caught instanceof ApiError ? caught.message : 'Could not save the paper.'
   },
 })
+
+// Cards need the server that came with them: an older one sends no start times.
+const canPrint = computed(() => exam.value?.subjects.some((p) => 'startTime' in p) ?? false)
+const admitCards = computed(() => canPrint.value && ['scheduled', 'mark_entry'].includes(exam.value?.status ?? ''))
+const reportCards = computed(() => canPrint.value && ['published', 'locked'].includes(exam.value?.status ?? ''))
 
 // ------------------------------------------------------------ mark sheet
 
@@ -197,21 +227,27 @@ const results = useQuery({
     <p v-if="problem" class="login-error" role="alert">{{ problem }}</p>
 
     <article class="panel">
-      <div class="panel-head"><div><h3>Papers</h3><p>Each paper's maximum bounds what can be entered.</p></div></div>
+      <div class="panel-head">
+        <div><h3>Papers</h3><p>Nobody can be given more than a paper’s total.</p></div>
+        <RouterLink v-if="admitCards" class="ui-btn ui-btn--quiet ui-btn--small" :to="`/app/exams/${examId}/print/admit`"><Printer :size="15" /> Admit cards</RouterLink>
+      </div>
 
-      <table v-if="exam.subjects.length" class="data-table">
+      <div v-if="exam.subjects.length" class="ui-scroll" tabindex="0" role="region" aria-label="Papers">
+      <table class="data-table">
         <thead>
-          <tr><th>Subject</th><th class="num">Theory</th><th class="num">Practical</th><th class="num">Total</th><th class="num">Pass</th><th class="num">Marked</th><th></th></tr>
+          <tr><th>Subject</th><th>When</th><th class="num">Theory</th><th class="num">Practical</th><th class="num">Total</th><th class="num">Pass</th><th class="num">Marked</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="p in exam.subjects" :key="String(p.id)">
             <td><strong>{{ p.subjectName }}</strong></td>
+            <td>{{ p.examDate ? shortDay(String(p.examDate)) : 'No date' }}<template v-if="p.startTime">, {{ clock(String(p.startTime)) }}</template></td>
             <td class="num">{{ Number(p.theoryMax) }}</td>
             <td class="num">{{ Number(p.practicalMax) }}</td>
             <td class="num">{{ Number(p.totalMax) }}</td>
             <td class="num">{{ Number(p.passMarks) }}</td>
             <td class="num">{{ p.marksEntered }}</td>
-            <td>
+            <td class="row-buttons">
+              <button v-if="canAddPaper" class="mini" :aria-label="`Edit ${p.subjectName}`" @click="edit(p)">Edit</button>
               <button v-if="marksLabel" class="mini" @click="activePaper = String(p.id)">
                 {{ activePaper === String(p.id) ? 'Open' : marksLabel }}
               </button>
@@ -219,17 +255,22 @@ const results = useQuery({
           </tr>
         </tbody>
       </table>
+      </div>
       <p v-else class="muted">No papers yet.</p>
 
       <form v-if="canAddPaper" class="add-paper" @submit.prevent="addPaper.mutate()">
-        <select v-model="paper.subjectId" required>
+        <select v-model="paper.subjectId" required aria-label="Subject" :disabled="Boolean(editing)">
           <option value="" disabled>Subject…</option>
           <option v-for="s in subjects.data.value?.data ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
+        <label>Date<input v-model="paper.examDate" type="date" class="wide" /></label>
+        <label>Starts<input v-model="paper.startTime" type="time" class="wide" /></label>
+        <label>Minutes<input v-model="paper.durationMin" type="number" min="1" max="600" /></label>
         <label>Theory<input v-model="paper.theoryMax" type="number" min="0" max="1000" /></label>
         <label>Practical<input v-model="paper.practicalMax" type="number" min="0" max="1000" /></label>
         <label>Pass<input v-model="paper.passMarks" type="number" min="0" max="1000" /></label>
-        <button class="primary" :disabled="!paper.subjectId || addPaper.isPending.value"><Plus :size="15" /> Add</button>
+        <button class="primary" :disabled="!paper.subjectId || addPaper.isPending.value"><template v-if="editing">Save paper</template><template v-else><Plus :size="15" /> Add</template></button>
+        <button v-if="editing" type="button" class="mini" @click="stopEditing">Cancel</button>
       </form>
       <p v-if="paperError" class="login-error">{{ paperError }}</p>
     </article>
@@ -307,16 +348,17 @@ const results = useQuery({
     <!-- Results -->
     <article v-if="results.data.value?.data.length" class="panel">
       <div class="panel-head">
-<div>
+        <div>
           <h3>Results</h3>
           <p>
             Published{{ exam.publishedAt ? ` on ${new Date(String(exam.publishedAt)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : '' }}<template v-if="exam.status === 'locked'"> and locked</template>.
           </p>
         </div>
-</div>
+        <RouterLink v-if="reportCards" class="ui-btn ui-btn--quiet ui-btn--small" :to="`/app/exams/${examId}/print/report`"><Printer :size="15" /> Report cards</RouterLink>
+      </div>
       <table class="data-table">
         <thead>
-          <tr><th class="num">Rank</th><th>Student</th><th class="num">Obtained</th><th class="num">Percentage</th><th>Grade</th><th>Outcome</th></tr>
+          <tr><th class="num">Rank</th><th>Student</th><th class="num">Obtained</th><th class="num">Percentage</th><th>Grade</th><th>Outcome</th><th v-if="reportCards"><span class="ui-sr">Report card</span></th></tr>
         </thead>
         <tbody>
           <tr v-for="r in results.data.value.data" :key="String(r.enrolmentId)">
@@ -325,7 +367,8 @@ const results = useQuery({
             <td class="num">{{ Number(r.obtained) }} / {{ Number(r.maxMarks) }}</td>
             <td class="num">{{ r.outcome === 'absent' ? '—' : `${Number(r.percentage)}%` }}</td>
             <td>{{ r.outcome === 'absent' ? '—' : r.grade ?? '—' }}</td>
-            <td><span :class="['badge', String(r.outcome)]">{{ r.outcome }}</span></td>
+            <td><span :class="['badge', String(r.outcome)]">{{ OUTCOME[String(r.outcome)] ?? r.outcome }}</span></td>
+            <td v-if="reportCards"><RouterLink :to="`/app/exams/${examId}/print/report?student=${r.enrolmentId}`" :aria-label="`Report card for ${r.name}`">Report card</RouterLink></td>
           </tr>
         </tbody>
       </table>
@@ -364,6 +407,9 @@ th.num { text-align: right; }
 .add-paper select { padding: 9px 11px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.34); background: var(--surface,#fff); font: inherit; }
 .add-paper label { display: grid; gap: 5px; font-size: 0.82rem; font-weight: 600; }
 .add-paper label input { width: 84px; padding: 9px 10px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.34); font: inherit; font-weight: 400; }
+.add-paper label input.wide { width: 148px; }
+.row-buttons { text-align: right; white-space: nowrap; }
+.row-buttons .mini + .mini { margin-left: 6px; }
 .add-paper .primary, .save-bar .primary {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 10px 16px; border: none; border-radius: 9px;
@@ -376,7 +422,7 @@ th.num { text-align: right; }
 .notice-inline { margin: 0 0 14px; padding: 11px 14px; border-radius: 10px; font-size: 0.86rem; background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.24); color: #1e40af; }
 .hint-error { margin: 12px 0 0; font-size: 0.83rem; color: #b91c1c; }
 
-.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; text-transform: capitalize; background: rgba(148,163,184,0.16); }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(148,163,184,0.16); }
 .badge.pass { background: rgba(22,163,74,0.13); color: #15803d; }
 .badge.fail { background: rgba(220,38,38,0.11); color: #b91c1c; }
 </style>

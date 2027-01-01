@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Tx } from '../../db/client.js'
 import { forbidden, notFound } from '../../lib/errors.js'
 import { schoolProfile } from '../school/routes.js'
+import { examCards } from '../exams/cards.js'
 import { attachments } from '../files/routes.js'
 import { onlinePaymentOffer } from '../fees/online.js'
 import { timetableOf } from '../timetable/routes.js'
@@ -303,6 +304,18 @@ export async function parentRoutes(app: FastifyInstance) {
           percentage: r.percentage === null ? null : Number(r.percentage),
         })),
       }
+    })
+  })
+
+  /** GET /parent/children/:id/report-card/:examId — one published exam, to print. No rank: that is the school's to share. */
+  app.get('/parent/children/:studentId/report-card/:examId', async (request) => {
+    const { user } = request.requirePrincipal()
+    const { studentId, examId } = idParam.extend({ examId: z.string().uuid() }).parse(request.params)
+    return request.tx(async (tx) => {
+      const child = await childOf(tx, user.userId, studentId)
+      const card = await examCards(tx, examId, 'report', tx`e.student_id = ${child.studentId}`, { rank: false })
+      if (!card.students.length) throw notFound('No result for this exam.')
+      return card
     })
   })
 }

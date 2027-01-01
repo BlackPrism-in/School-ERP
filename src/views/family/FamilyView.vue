@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Check, Phone } from 'lucide-vue-next'
+import { Check, Phone, Printer } from 'lucide-vue-next'
 import { family } from '../../api/endpoints'
+import { OUTCOME } from '../../lib/exams'
 import { clock, dueLabel, rupees, shortDay, weekdayOf, WEEKDAYS } from '../../lib/format'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 import FileLinks from '../../components/FileLinks.vue'
@@ -18,8 +19,6 @@ const MARK: Record<AttendanceStatus, { text: string; tone: string }> = {
   present: { text: 'Present', tone: 'good' }, late: { text: 'Late', tone: 'warn' }, half_day: { text: 'Half day', tone: 'warn' },
   absent: { text: 'Absent', tone: 'bad' }, leave: { text: 'On leave', tone: '' }, excused: { text: 'Excused', tone: '' },
 }
-
-const OUTCOME: Record<string, string> = { pass: 'Passed', fail: 'Did not pass', compartment: 'Compartment', absent: 'Absent' }
 
 const route = useRoute()
 const router = useRouter()
@@ -159,6 +158,9 @@ const seen = useMutation({
               <thead><tr><th>Subject</th><th class="num">Marks</th><th class="num">Out of</th><th class="num">To pass</th></tr></thead>
               <tbody><tr v-for="s in r.subjects" :key="s.name"><td>{{ s.name }}</td><td class="num">{{ s.absent ? 'Absent' : s.obtained }}</td><td class="num">{{ s.maxMarks }}</td><td class="num">{{ s.passMarks ?? '—' }}</td></tr></tbody>
             </table>
+          </div>
+          <div class="ui-actions">
+            <RouterLink class="ui-btn ui-btn--quiet ui-btn--small" :to="{ name: 'family-report-card', params: { studentId: childId, examId: r.examId } }"><Printer :size="15" /> Report card</RouterLink>
           </div>
         </section>
       </div>

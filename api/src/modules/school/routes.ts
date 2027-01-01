@@ -106,15 +106,70 @@ export async function schoolRoutes(app: FastifyInstance) {
           .string()
           .trim()
           .max(20)
-          .refine((v) => v === '' || (/^\+?[\d\s-]+$/.test(v) && v.replace(/\D/g, '').length >= 6), 'Enter a phone number.'),
+          .refine((v) => v === '' || (/^\+?[\d\s-]+$/.test(v) && v.replace(/\D/g, '').length >= 6), 'Enter a phone number.')
+          .optional(),
+        address: z.string().trim().max(200).optional(),
       })
       .parse(request.body)
     return request.tx(async (tx) => {
       const rows = await tx`
-        update branch set phone = ${body.phone || null} where is_primary and deleted_at is null returning id
+        update branch
+           set phone = ${body.phone === undefined ? tx`phone` : body.phone || null},
+               address = ${body.address === undefined ? tx`address` : body.address || null}
+         where is_primary and deleted_at is null returning id
       `
       if (!rows.length) throw badRequest('This school has no main branch to save the number on.')
       return schoolProfile(tx)
+    })
+  })
+
+  // --------------------------------------------------------- grade scale
+
+  app.get('/school/grades', async (request) => {
+    request.require('settings.manage')
+    return request.tx((tx) => gradeScale(tx))
+  })
+
+  /**
+   * Replaces the scale. Each grade runs from its own mark up to the next one,
+   * so there are no gaps to fall into. Results already published keep the
+   * grades they were published with.
+   */
+  app.put('/school/grades', async (request) => {
+    request.require('settings.manage')
+    const { grades } = z
+      .object({
+        grades: z
+          .array(z.object({ grade: z.string().trim().min(1).max(10), from: z.number().min(0).max(100).multipleOf(0.01) }))
+          .min(2)
+          .max(15),
+      })
+      .parse(request.body)
+    const sorted = [...grades].sort((a, b) => b.from - a.from)
+    if (new Set(sorted.map((g) => g.from)).size !== sorted.length) throw badRequest('Two grades start at the same mark.')
+    if (new Set(sorted.map((g) => g.grade)).size !== sorted.length) throw badRequest('Two grades have the same name.')
+    if (sorted.at(-1)!.from !== 0) throw badRequest('The lowest grade must start at 0.')
+
+    return request.tx(async (tx) => {
+      const [scheme] = await tx<{ id: string }[]>`
+        insert into grading_scheme (tenant_id, name, is_default) values (app_current_tenant(), 'Standard', true)
+        on conflict (tenant_id) where is_default do update set is_default = true
+        returning id
+      `
+      await tx`delete from grade_band where grading_scheme_id = ${scheme!.id}`
+      await tx`
+        insert into grade_band ${tx(
+          sorted.map((g, i) => ({
+            tenant_id: request.tenantId,
+            grading_scheme_id: scheme!.id,
+            grade: g.grade,
+            min_percent: g.from,
+            max_percent: i === 0 ? 100 : Math.round(sorted[i - 1]!.from * 100 - 1) / 100,
+            is_failing: i === sorted.length - 1,
+          })),
+        )}
+      `
+      return gradeScale(tx)
     })
   })
 
@@ -350,12 +405,23 @@ async function closeCurrentSession(tx: Tx) {
 }
 
 /** The school's name and the number families ring, which is the main branch's. */
-export async function schoolProfile(tx: Tx): Promise<{ name: string; phone: string | null }> {
-  const [row] = await tx<{ name: string; phone: string | null }[]>`
-    select t.name, b.phone
+export type SchoolProfile = { name: string; phone: string | null; address: string | null }
+
+export async function schoolProfile(tx: Tx): Promise<SchoolProfile> {
+  const [row] = await tx<SchoolProfile[]>`
+    select t.name, b.phone, b.address
       from tenant t
       left join branch b on b.tenant_id = t.id and b.is_primary and b.deleted_at is null
      where t.id = app_current_tenant()
   `
-  return { name: row!.name, phone: row!.phone }
+  return { name: row!.name, phone: row!.phone, address: row!.address }
+}
+
+async function gradeScale(tx: Tx): Promise<{ data: { grade: string; from: number }[] }> {
+  const rows = await tx<{ grade: string; from: string }[]>`
+    select gb.grade, gb.min_percent as "from"
+      from grade_band gb join grading_scheme gs on gs.id = gb.grading_scheme_id and gs.is_default
+     order by gb.min_percent desc
+  `
+  return { data: rows.map((r) => ({ grade: r.grade, from: Number(r.from) })) }
 }

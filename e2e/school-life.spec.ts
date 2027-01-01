@@ -41,7 +41,13 @@ test('the office sets bell times, the phone number and a class teacher', async (
   await expect(page.getByText('9:00 am to 9:45 am')).toBeVisible()
 
   await page.getByLabel('Office phone number').fill('0353 250 1234')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Address').fill('Hill Cart Road, Siliguri')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  // The grade scale: start from a ready-made one.
+  await page.getByRole('button', { name: 'West Bengal board' }).click()
+  await page.getByRole('button', { name: 'Save grades' }).click()
+  await expect(page.getByText('Grades saved.')).toBeVisible()
 
   const teacher = page.getByLabel('Class teacher of Class 10 A')
   await teacher.selectOption({ label: 'Maya Thomas' })
@@ -49,6 +55,8 @@ test('the office sets bell times, the phone number and a class teacher', async (
   await waitForLoaded(page)
   await expect(teacher.locator('option:checked')).toHaveText('Maya Thomas')
   await expect(page.getByLabel('Office phone number')).toHaveValue('0353 250 1234')
+  await expect(page.getByLabel('Address')).toHaveValue('Hill Cart Road, Siliguri')
+  await expect(page.getByLabel('Grade 1', { exact: true })).toHaveValue('AA')
   expect(await scan(page)).toEqual([])
 })
 
