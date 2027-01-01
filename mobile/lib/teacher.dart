@@ -299,9 +299,12 @@ class _ClassCard extends StatelessWidget {
                   Text(
                     cls.students == 0
                         ? s.noStudents
-                        : cls.marked == 0
-                            ? s.studentCount(cls.students)
-                            : s.presentAbsent(cls.present, cls.absent),
+                        // Marked here but not sent: this phone knows better.
+                        : draft != null
+                            ? s.presentAbsent(draft!.present, draft!.absent)
+                            : cls.marked == 0
+                                ? s.studentCount(cls.students)
+                                : s.presentAbsent(cls.present, cls.absent),
                     style: t.bodyMedium!.copyWith(color: Brand.slate),
                   ),
                 ]),

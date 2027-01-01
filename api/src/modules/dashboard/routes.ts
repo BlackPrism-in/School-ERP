@@ -3,6 +3,7 @@ import type { Fragment } from 'postgres'
 import { schoolDate } from '../../lib/school-day.js'
 import type { Permission } from '../../rbac/permissions.js'
 import { openPapersFor } from '../teacher/routes.js'
+import { openCover } from '../timetable/routes.js'
 
 /**
  * Real numbers for the dashboard. Every figure is scoped the same way the
@@ -32,7 +33,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
       // None of these needs another's answer, so they are asked all at once:
       // one trip to the database instead of ten.
-      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due]] =
+      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due], cover] =
         await Promise.all([
           tx<{ today: string; school: string }[]>`
             select to_char(${today}, 'YYYY-MM-DD') as today, name as school from tenant where id = app_current_tenant()
@@ -120,6 +121,8 @@ export async function dashboardRoutes(app: FastifyInstance) {
                   from invoice_balance
               `
             : [],
+          // A week ahead, for whoever arranges it.
+          may('settings.manage') ? openCover(tx, { days: 7 }) : [],
         ])
 
       return {
@@ -128,6 +131,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
         holiday: holiday ?? null,
         // `cover`: theirs for today only, for an absent colleague.
         classes: classes.map((c) => ({ ...c, cover: covers.includes(c.sectionId) })),
+        coverNeeded: cover,
         marksToEnter: papers.filter((p) => p.left > 0),
         fees: paid && due ? { ...paid, ...due } : null,
         school: { name: day!.school },

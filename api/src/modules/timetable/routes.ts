@@ -61,6 +61,38 @@ async function freeTeachers(tx: Tx, date: string, periodId: string) {
   `
 }
 
+export type OpenCover = { date: string; periods: number; away: string }
+
+/**
+ * Days from today on with classes whose teacher is on approved leave and
+ * nobody to take them yet. Today's periods drop off once they are over.
+ */
+export async function openCover(tx: Tx, only: { leaveId?: string; days?: number } = {}): Promise<OpenCover[]> {
+  return tx<OpenCover[]>`
+    select to_char(d.day, 'YYYY-MM-DD') as date, count(distinct te.id)::int as periods,
+           string_agg(distinct ${staffName(tx)}, ', ') as away
+      from tenant t
+      join academic_session s on s.tenant_id = t.id and s.is_current
+      join leave_request lr on lr.status = 'approved' and lr.subject_type = 'staff'
+      join staff st on st.id = lr.staff_id
+      cross join lateral (select (now() at time zone t.timezone)::date as today, (now() at time zone t.timezone)::time as clock) n
+      cross join lateral (
+        select g::date as day
+          from generate_series(greatest(lr.from_date, n.today, s.start_date)::timestamp,
+                               least(lr.to_date, s.end_date)::timestamp, interval '1 day') g) d
+      join timetable_entry te on te.session_id = s.id and te.staff_id = st.id and te.weekday = extract(isodow from d.day)
+      join section sec on sec.id = te.section_id and sec.deleted_at is null
+      join period p on p.id = te.period_id
+     where t.id = app_current_tenant()
+       and ${only.leaveId ? tx`lr.id = ${only.leaveId}` : tx`true`}
+       and ${only.days ? tx`d.day <= n.today + ${only.days}::int` : tx`true`}
+       and (d.day > n.today or p.end_time > n.clock)
+       and not exists (select 1 from substitution su where su.timetable_entry_id = te.id and su.date = d.day)
+       and not exists (select 1 from holiday h where h.session_id = s.id and h.date = d.day and h.applies_to in ('all', 'students'))
+     group by d.day order by d.day limit 14
+  `
+}
+
 export async function timetableRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ periods
 
@@ -272,6 +304,12 @@ export async function timetableRoutes(app: FastifyInstance) {
       for (const periodId of new Set(rows.map((r) => r.periodId))) free.set(periodId, await freeTeachers(tx, date, periodId))
       return { date, holiday: null, data: rows.map((r) => ({ ...r, free: free.get(r.periodId)! })) }
     })
+  })
+
+  /** The days that still need someone, so the office need not look day by day. */
+  app.get('/cover/open', async (request) => {
+    request.require('settings.manage')
+    return request.tx(async (tx) => ({ data: await openCover(tx) }))
   })
 
   app.put('/cover', async (request) => {

@@ -40,6 +40,15 @@ const actions = computed(() => exam.value && {
 })
 const problem = ref('')
 
+// The same rules the server applies.
+const canAddPaper = computed(() => can('exam.configure') && ['draft', 'scheduled', 'mark_entry'].includes(exam.value?.status ?? ''))
+/** Nothing to open before mark entry; only looking once it has closed. */
+const marksLabel = computed(() => {
+  const status = exam.value?.status ?? ''
+  if (status === 'mark_entry') return 'Enter marks'
+  return ['moderation', 'published', 'locked'].includes(status) ? 'See marks' : ''
+})
+
 const sections = useQuery({
   queryKey: ['school', 'sections'],
   queryFn: () => school.sections(),
@@ -80,9 +89,10 @@ const addPaper = useMutation({
 const activePaper = ref('')
 const activeSection = ref('')
 
-// Watch the query's data ref, not the query object itself.
-watch(sections.data, (list) => {
-  if (!activeSection.value && list?.data.length) activeSection.value = list.data[0]!.id
+/** Only the sections of the class sitting this exam. */
+const classSections = computed(() => (sections.data.value?.data ?? []).filter((s) => s.classId === exam.value?.classLevelId))
+watch(classSections, (list) => {
+  if (!activeSection.value && list.length) activeSection.value = list[0]!.id
 }, { immediate: true })
 
 const sheet = useQuery({
@@ -202,8 +212,8 @@ const results = useQuery({
             <td class="num">{{ Number(p.passMarks) }}</td>
             <td class="num">{{ p.marksEntered }}</td>
             <td>
-              <button class="mini" @click="activePaper = String(p.id)">
-                {{ activePaper === String(p.id) ? 'Open' : 'Enter marks' }}
+              <button v-if="marksLabel" class="mini" @click="activePaper = String(p.id)">
+                {{ activePaper === String(p.id) ? 'Open' : marksLabel }}
               </button>
             </td>
           </tr>
@@ -211,7 +221,7 @@ const results = useQuery({
       </table>
       <p v-else class="muted">No papers yet.</p>
 
-      <form v-if="can('exam.configure')" class="add-paper" @submit.prevent="addPaper.mutate()">
+      <form v-if="canAddPaper" class="add-paper" @submit.prevent="addPaper.mutate()">
         <select v-model="paper.subjectId" required>
           <option value="" disabled>Subject…</option>
           <option v-for="s in subjects.data.value?.data ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
@@ -231,8 +241,8 @@ const results = useQuery({
           <h3>Mark entry<template v-if="sheetData"> — {{ sheetData.subjectName }}</template></h3>
           <p v-if="sheetData">Theory out of {{ sheetData.maxima.theory }}, practical out of {{ sheetData.maxima.practical }}.</p>
         </div>
-        <select v-model="activeSection">
-          <option v-for="s in sections.data.value?.data ?? []" :key="s.id" :value="s.id">
+        <select v-model="activeSection" aria-label="Section">
+          <option v-for="s in classSections" :key="s.id" :value="s.id">
             {{ s.className }} · {{ s.name }}
           </option>
         </select>
@@ -325,15 +335,15 @@ const results = useQuery({
 
 <style scoped>
 .back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; font-size: 0.86rem; text-decoration: none; color: inherit; opacity: 0.8; }
-.status-pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; text-transform: capitalize; background: rgba(148,163,184,0.16); }
+.status-pill { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; text-transform: capitalize; background: rgba(148,163,184,0.16); }
 .status-pill.mark_entry { background: rgba(59,130,246,0.13); color: #1d4ed8; }
 .status-pill.published { background: rgba(22,163,74,0.13); color: #15803d; }
 .status-pill.locked { background: rgba(71,85,105,0.16); color: #334155; }
 
 .panel-head select { padding: 8px 11px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.3); background: var(--surface,#fff); font: inherit; font-size: 0.85rem; }
 
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.data-table th { padding: 9px 12px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid rgba(148,163,184,0.22); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.data-table th { padding: 9px 12px; text-align: left; font-size: 0.82rem; border-bottom: 1px solid rgba(148,163,184,0.22); }
 .data-table td { padding: 8px 12px; border-bottom: 1px solid rgba(148,163,184,0.12); }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -352,7 +362,7 @@ th.num { text-align: right; }
 
 .add-paper { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; padding-top: 14px; margin-top: 14px; border-top: 1px solid rgba(148,163,184,0.18); }
 .add-paper select { padding: 9px 11px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.34); background: var(--surface,#fff); font: inherit; }
-.add-paper label { display: grid; gap: 5px; font-size: 0.76rem; font-weight: 600; }
+.add-paper label { display: grid; gap: 5px; font-size: 0.82rem; font-weight: 600; }
 .add-paper label input { width: 84px; padding: 9px 10px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.34); font: inherit; font-weight: 400; }
 .add-paper .primary, .save-bar .primary {
   display: inline-flex; align-items: center; gap: 6px;
@@ -366,7 +376,7 @@ th.num { text-align: right; }
 .notice-inline { margin: 0 0 14px; padding: 11px 14px; border-radius: 10px; font-size: 0.86rem; background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.24); color: #1e40af; }
 .hint-error { margin: 12px 0 0; font-size: 0.83rem; color: #b91c1c; }
 
-.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.73rem; font-weight: 600; text-transform: capitalize; background: rgba(148,163,184,0.16); }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; text-transform: capitalize; background: rgba(148,163,184,0.16); }
 .badge.pass { background: rgba(22,163,74,0.13); color: #15803d; }
 .badge.fail { background: rgba(220,38,38,0.11); color: #b91c1c; }
 </style>

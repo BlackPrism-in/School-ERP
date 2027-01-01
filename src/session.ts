@@ -44,7 +44,7 @@ export const initials = computed(() => {
 export const primaryRoleLabel = computed(() => {
   const labels: Record<RoleKey, string> = {
     superadmin: 'Super Admin',
-    admin: 'Administrator',
+    admin: 'Principal',
     accountant: 'Accountant',
     teacher: 'Teacher',
     student: 'Student',

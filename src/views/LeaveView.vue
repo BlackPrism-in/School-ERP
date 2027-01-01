@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { leave } from '../api/endpoints'
 import { can } from '../session'
@@ -10,6 +10,7 @@ import ErrorPanel from '../components/ErrorPanel.vue'
 import LoadingPanel from '../components/LoadingPanel.vue'
 import type { Leave, LeaveStatus, StaffLeave } from '../api/types'
 
+const router = useRouter()
 const queryClient = useQueryClient()
 const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['leave'] }), queryClient.invalidateQueries({ queryKey: ['timetable'] })])
 const LABEL: Record<LeaveStatus, string> = { pending: 'Waiting', approved: 'Approved', rejected: 'Not approved', cancelled: 'Cancelled' }
@@ -54,13 +55,18 @@ function openDecision(request: StaffLeave, approve: boolean) {
   decideError.value = ''
   deciding.value = { request, approve }
 }
-const approved = ref<StaffLeave | null>(null)
+const approved = ref('')
+const noteReady = computed(() => deciding.value?.approve || note.value.trim().length >= 3)
 const decide = useMutation({
   mutationFn: () => leave.decide(deciding.value!.request.id, { approve: deciding.value!.approve, ...(note.value.trim() ? { note: note.value.trim() } : {}) }),
-  onSuccess: async () => {
-    approved.value = deciding.value!.approve ? deciding.value!.request : null
+  onSuccess: async ({ coverFrom }) => {
+    const { approve, request } = deciding.value!
+    approved.value = approve ? `Approved for ${request.staffName}.${coverFrom === null ? ' No classes need cover.' : ''}` : ''
     deciding.value = null
+    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     await refresh()
+    // Their classes need someone: straight on to choosing who.
+    if (coverFrom && can('settings.manage')) await router.push({ path: '/app/timetable', query: { tab: 'cover', date: coverFrom } })
   },
   onError: (e) => (decideError.value = problemText(e)),
 })
@@ -77,10 +83,7 @@ const decide = useMutation({
   <div class="ui-stack">
     <section v-if="office" class="ui-card" aria-labelledby="waiting">
       <div class="ui-card-head"><h2 id="waiting">Waiting for an answer</h2></div>
-      <p v-if="approved" class="ui-done" role="status">
-        Approved for {{ approved.staffName }}.
-        <RouterLink :to="{ path: '/app/timetable', query: { tab: 'cover', date: approved.fromDate < all.data.value!.today ? all.data.value!.today : approved.fromDate } }">Arrange cover for their classes</RouterLink>
-      </p>
+      <p v-if="approved" class="ui-done" role="status">{{ approved }}</p>
       <LoadingPanel v-if="all.isPending.value" :rows="2" />
       <ErrorPanel v-else-if="all.isError.value" :error="all.error.value" @retry="all.refetch()" />
       <p v-else-if="!waiting.length" class="ui-note">No requests are waiting.</p>
@@ -135,11 +138,11 @@ const decide = useMutation({
   <AppDialog v-if="deciding" :title="`${deciding.approve ? 'Approve' : 'Turn down'} leave for ${deciding.request.staffName}?`" @close="deciding = null">
     <form class="ui-form" @submit.prevent="decide.mutate()">
       <p class="ui-note">{{ dayRange(deciding.request.fromDate, deciding.request.toDate) }}. {{ deciding.request.reason }}</p>
-      <label class="ui-field wide">Note to them (optional)<input v-model="note" maxlength="300" /></label>
+      <label class="ui-field wide">{{ deciding.approve ? 'Note to them (optional)' : 'Why? They will see this.' }}<input v-model="note" :required="!deciding.approve" maxlength="300" /></label>
       <p v-if="decideError" class="ui-problem" role="alert">{{ decideError }}</p>
       <div class="ui-actions">
         <button type="button" class="ui-btn ui-btn--quiet" @click="deciding = null">Cancel</button>
-        <button class="ui-btn" :class="{ 'ui-btn--danger': !deciding.approve }" :disabled="decide.isPending.value">{{ deciding.approve ? 'Approve' : 'Turn down' }}</button>
+        <button class="ui-btn" :class="{ 'ui-btn--danger': !deciding.approve }" :disabled="!noteReady || decide.isPending.value">{{ deciding.approve ? 'Approve' : 'Turn down' }}</button>
       </div>
     </form>
   </AppDialog>

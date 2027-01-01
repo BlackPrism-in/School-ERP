@@ -152,7 +152,8 @@ const blockingMessage = computed(() => {
     <label class="picker">
       <span>Class</span>
       <select v-model="sectionId" :disabled="sectionsPending">
-        <option v-if="!sections?.data.length" value="">No classes available</option>
+        <option v-if="sectionsPending" value="">Loading classes…</option>
+        <option v-else-if="!sections?.data.length" value="">No classes available</option>
         <option v-for="s in sections?.data ?? []" :key="s.id" :value="s.id">
           {{ s.className }} · {{ s.name }} ({{ s.studentCount }})
         </option>
@@ -171,6 +172,8 @@ const blockingMessage = computed(() => {
     <p>Attendance is recorded against a class section. Create one in school setup first.</p>
     <RouterLink class="primary" to="/app/setup">Go to school setup</RouterLink>
   </div>
+
+  <LoadingPanel v-else-if="sectionsPending" :rows="6" label="Loading classes…" />
 
   <template v-else-if="sectionId">
     <LoadingPanel v-if="isPending" :rows="6" label="Loading register…" />
@@ -289,7 +292,7 @@ const blockingMessage = computed(() => {
 
 <style scoped>
 .toolbar { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
-.picker { display: grid; gap: 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; }
+.picker { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; }
 .picker select, .picker input {
   padding: 10px 12px;
   border-radius: 10px;
@@ -324,7 +327,7 @@ const blockingMessage = computed(() => {
 .chip {
   padding: 5px 11px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   background: rgba(148, 163, 184, 0.14);
 }
 .chip b { margin-left: 4px; font-variant-numeric: tabular-nums; }
@@ -336,13 +339,11 @@ const blockingMessage = computed(() => {
 
 .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.22); }
 .table-wrap.refreshing { opacity: 0.7; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .data-table th {
   padding: 11px 16px;
   text-align: left;
-  font-size: 0.73rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 10px 16px; border-bottom: 1px solid rgba(148, 163, 184, 0.13); }
@@ -351,8 +352,8 @@ const blockingMessage = computed(() => {
 .register-table .statuses { width: 300px; }
 .mono { font-variant-numeric: tabular-nums; }
 .register-table strong { display: block; font-size: 0.9rem; }
-.admission { display: inline-block; margin-top: 2px; font-size: 0.75rem; }
-.marked-by { display: block; font-size: 0.72rem; }
+.admission { display: inline-block; margin-top: 2px; font-size: 0.82rem; }
+.marked-by { display: block; font-size: 0.82rem; }
 tr.settled { background: rgba(148, 163, 184, 0.05); }
 
 .status-group { display: flex; gap: 5px; }
@@ -363,7 +364,7 @@ tr.settled { background: rgba(148, 163, 184, 0.05); }
   border: 1px solid rgba(148, 163, 184, 0.32);
   background: var(--surface, #fff);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: #64748b;
   cursor: pointer;
@@ -391,7 +392,7 @@ tr.settled { background: rgba(148, 163, 184, 0.05); }
 .reason-row { display: grid; grid-template-columns: 190px 1fr; gap: 12px; align-items: center; margin-top: 12px; }
 @media (max-width: 620px) { .reason-row { grid-template-columns: 1fr; } }
 .reason-row > span { font-size: 0.85rem; font-weight: 600; }
-.reason-row em { display: block; font-style: normal; font-size: 0.76rem; opacity: 0.8; text-transform: capitalize; }
+.reason-row em { display: block; font-style: normal; font-size: 0.82rem; opacity: 0.8; text-transform: capitalize; }
 .reason-row input {
   padding: 9px 12px;
   border-radius: 9px;

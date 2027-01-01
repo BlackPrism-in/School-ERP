@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/date_symbol_data_local.dart';
 
 import 'fake_teacher.dart';
 
@@ -19,7 +18,7 @@ void main() {
 
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
-    await initializeDateFormatting();
+    await initLanguages();
   });
   setUp(() => repo = FakeTeacher());
 
@@ -64,6 +63,46 @@ void main() {
     expect(draft.marks['e0'], Attend.present);
     expect(find.text('Attendance sent'), findsOneWidget);
     expect(find.text('Mark attendance'), findsOneWidget);
+  });
+
+  testWidgets('a class waiting to be sent shows what was marked here, not the old counts', (t) async {
+    repo.draft = const RegisterDraft(sectionId: 's2', className: 'Class 6 B', date: FakeTeacher.today, marks: {'a': Attend.present, 'b': Attend.late, 'c': Attend.absent, 'd': Attend.leave});
+    await start(t);
+    expect(find.text('2 present, 1 absent'), findsOneWidget);
+    expect(find.text('29 present, 2 absent'), findsNothing);
+  });
+
+  for (final (code, morning) in [('bn', 'সকাল 10:00'), ('hi', 'सुबह 10:00'), ('ne', 'बिहान 10:00')]) {
+    testWidgets('$code: one kind of digit everywhere, and no English AM', (t) async {
+      final s = S(code);
+      void plain() {
+        for (final w in t.widgetList<RichText>(find.byType(RichText))) {
+          expect(w.text.toPlainText(), isNot(matches(RegExp('[০-৯०-९]|[AP]M|[ap]m'))));
+        }
+      }
+
+      await start(t, locale: Locale(code));
+      plain();
+      await tap(t, find.byTooltip(s.timetable));
+      plain();
+      expect(find.textContaining(morning), findsWidgets);
+      await tap(t, find.byType(BackButton));
+      await tap(t, find.text(s.homework));
+      await tap(t, find.text(s.setHomework));
+      await t.scrollUntilVisible(find.text(s.dueDate), 200, scrollable: find.byType(Scrollable).first);
+      await tap(t, find.text(s.dueDate));
+      expect(find.byType(CalendarDatePicker), findsOneWidget);
+      plain();
+    });
+  }
+
+  test('the time of day in words', () {
+    String at(String code, int h, [int m = 5]) => S(code).time(DateTime(2027, 1, 2, h, m));
+    expect([for (final h in [0, 4, 11, 12, 15, 16, 18, 20]) at('bn', h)],
+        ['রাত 12:05', 'সকাল 4:05', 'সকাল 11:05', 'দুপুর 12:05', 'দুপুর 3:05', 'বিকেল 4:05', 'সন্ধ্যা 6:05', 'রাত 8:05']);
+    expect(at('hi', 17, 30), 'शाम 5:30');
+    expect(at('ne', 13, 0), 'दिउँसो 1:00');
+    expect(at('en', 9, 30), matches(RegExp(r'^9:30\sAM$')));
   });
 
   testWidgets('with no signal it says the register is only on this phone', (t) async {

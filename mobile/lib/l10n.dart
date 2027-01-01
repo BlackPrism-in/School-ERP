@@ -1,4 +1,38 @@
 import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
+import 'package:intl/number_symbols.dart';
+import 'package:intl/number_symbols_data.dart';
+
+/// Dates in the app's languages, all with the digits 0 to 9. Phone numbers,
+/// receipts, marks and class names come from the school written that way, and
+/// two kinds of digit on one page are hard to read.
+Future<void> initLanguages() async {
+  await initializeDateFormatting();
+  for (final code in ['bn', 'ne']) {
+    DateFormat.useNativeDigitsByDefaultFor(code, false);
+    numberFormatSymbols[code] = _plainDigits(numberFormatSymbols[code] as NumberSymbols);
+  }
+}
+
+NumberSymbols _plainDigits(NumberSymbols n) => NumberSymbols(
+      NAME: n.NAME,
+      DECIMAL_SEP: n.DECIMAL_SEP,
+      GROUP_SEP: n.GROUP_SEP,
+      PERCENT: n.PERCENT,
+      ZERO_DIGIT: '0',
+      PLUS_SIGN: n.PLUS_SIGN,
+      MINUS_SIGN: n.MINUS_SIGN,
+      EXP_SYMBOL: n.EXP_SYMBOL,
+      PERMILL: n.PERMILL,
+      INFINITY: n.INFINITY,
+      NAN: n.NAN,
+      DECIMAL_PATTERN: n.DECIMAL_PATTERN,
+      SCIENTIFIC_PATTERN: n.SCIENTIFIC_PATTERN,
+      PERCENT_PATTERN: n.PERCENT_PATTERN,
+      CURRENCY_PATTERN: n.CURRENCY_PATTERN,
+      DEF_CURRENCY_CODE: n.DEF_CURRENCY_CODE,
+    );
 
 /// App strings in English, Bengali, Hindi and Nepali.
 ///
@@ -18,6 +52,19 @@ class S {
 
   String _t(Map<String, String> m) => m[code] ?? m['en']!;
 
+  /// "9:30 AM", or as people say it: "সকাল 9:30", "सुबह 9:30", "बिहान 9:30".
+  String time(DateTime t) {
+    if (code == 'en') return DateFormat.jm('en').format(t);
+    final part = switch (t.hour) {
+      >= 4 && < 12 => _t({'en': '', 'bn': 'সকাল', 'hi': 'सुबह', 'ne': 'बिहान'}),
+      >= 12 && < 16 => _t({'en': '', 'bn': 'দুপুর', 'hi': 'दोपहर', 'ne': 'दिउँसो'}),
+      >= 16 && < 18 => _t({'en': '', 'bn': 'বিকেল', 'hi': 'शाम', 'ne': 'दिउँसो'}),
+      >= 18 && < 20 => _t({'en': '', 'bn': 'সন্ধ্যা', 'hi': 'शाम', 'ne': 'साँझ'}),
+      _ => _t({'en': '', 'bn': 'রাত', 'hi': 'रात', 'ne': 'राति'}),
+    };
+    return '$part ${DateFormat('h:mm', 'en').format(t)}';
+  }
+
   String get chooseLanguage => _t({'en': 'Choose your language', 'bn': 'আপনার ভাষা বেছে নিন', 'hi': 'अपनी भाषा चुनें', 'ne': 'आफ्नो भाषा छान्नुहोस्'});
   String get continueLabel => _t({'en': 'Continue', 'bn': 'এগিয়ে যান', 'hi': 'आगे बढ़ें', 'ne': 'अगाडि बढ्नुहोस्'});
   String get changeLater => _t({'en': 'You can change this later in More.', 'bn': 'পরে "আরও" থেকে বদলাতে পারবেন।', 'hi': 'इसे बाद में "और" में बदल सकते हैं।', 'ne': 'यसलाई पछि "थप" मा बदल्न सकिन्छ।'});
@@ -26,11 +73,11 @@ class S {
   String get signInHelp => _t({'en': 'Use the number you gave the school. We’ll send a code on WhatsApp. No password needed.', 'bn': 'স্কুলে যে নম্বর দিয়েছেন সেটি দিন। হোয়াটসঅ্যাপে কোড পাঠাব। পাসওয়ার্ড লাগবে না।', 'hi': 'वही नंबर डालें जो स्कूल में दिया है। हम व्हाट्सऐप पर कोड भेजेंगे। पासवर्ड की ज़रूरत नहीं।', 'ne': 'विद्यालयलाई दिएको नम्बर हाल्नुहोस्। ह्वाट्सएपमा कोड पठाउनेछौं। पासवर्ड चाहिँदैन।'});
   String get phoneLabel => _t({'en': 'Phone number', 'bn': 'ফোন নম্বর', 'hi': 'फ़ोन नंबर', 'ne': 'फोन नम्बर'});
   String get sendCode => _t({'en': 'Send code on WhatsApp', 'bn': 'হোয়াটসঅ্যাপে কোড পাঠান', 'hi': 'व्हाट्सऐप पर कोड भेजें', 'ne': 'ह्वाट्सएपमा कोड पठाउनुहोस्'});
-  String get enterCode => _t({'en': 'Enter the 6-digit code', 'bn': '৬ সংখ্যার কোডটি লিখুন', 'hi': '6 अंकों का कोड डालें', 'ne': '६ अङ्कको कोड लेख्नुहोस्'});
+  String get enterCode => _t({'en': 'Enter the 6-digit code', 'bn': '6 সংখ্যার কোডটি লিখুন', 'hi': '6 अंकों का कोड डालें', 'ne': '6 अङ्कको कोड लेख्नुहोस्'});
   String codeSentTo(String phone) => _t({'en': 'Sent on WhatsApp to $phone', 'bn': '$phone নম্বরে হোয়াটসঅ্যাপে পাঠানো হয়েছে', 'hi': '$phone पर व्हाट्सऐप से भेजा गया', 'ne': '$phone मा ह्वाट्सएपबाट पठाइयो'});
   String get verify => _t({'en': 'Sign in', 'bn': 'লগইন করুন', 'hi': 'साइन इन करें', 'ne': 'साइन इन गर्नुहोस्'});
   String get wrongNumber => _t({'en': 'Change number', 'bn': 'নম্বর বদলান', 'hi': 'नंबर बदलें', 'ne': 'नम्बर बदल्नुहोस्'});
-  String get phoneInvalid => _t({'en': 'Enter a 10-digit mobile number.', 'bn': '১০ সংখ্যার মোবাইল নম্বর দিন।', 'hi': '10 अंकों का मोबाइल नंबर डालें।', 'ne': '१० अङ्कको मोबाइल नम्बर हाल्नुहोस्।'});
+  String get phoneInvalid => _t({'en': 'Enter a 10-digit mobile number.', 'bn': '10 সংখ্যার মোবাইল নম্বর দিন।', 'hi': '10 अंकों का मोबाइल नंबर डालें।', 'ne': '10 अङ्कको मोबाइल नम्बर हाल्नुहोस्।'});
 
   String get today => _t({'en': 'Today', 'bn': 'আজ', 'hi': 'आज', 'ne': 'आज'});
   String get notices => _t({'en': 'Notices', 'bn': 'নোটিস', 'hi': 'सूचनाएँ', 'ne': 'सूचनाहरू'});

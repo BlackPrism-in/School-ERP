@@ -14,6 +14,8 @@ const day = useQuery({
   queryKey: computed(() => ['timetable', 'cover', picked.value]),
   queryFn: () => timetable.cover(picked.value || undefined),
 })
+/** Every day still short of someone, so nobody has to look day by day. */
+const open = useQuery({ queryKey: ['timetable', 'cover-open'], queryFn: timetable.coverOpen, retry: false })
 const date = computed(() => picked.value || day.data.value?.date || '')
 
 const problem = ref('')
@@ -21,7 +23,7 @@ const set = useMutation({
   mutationFn: (v: { entryId: string; staffId: string | null }) => timetable.setCover({ ...v, date: day.data.value!.date }),
   onSuccess: () => (problem.value = ''),
   onError: (e) => (problem.value = problemText(e)),
-  onSettled: () => queryClient.invalidateQueries({ queryKey: ['timetable'] }),
+  onSettled: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['timetable'] }), queryClient.invalidateQueries({ queryKey: ['dashboard'] })]),
 })
 </script>
 
@@ -32,6 +34,9 @@ const set = useMutation({
       <label class="pick">Day <input :value="date" type="date" class="ui-select" @change="picked = ($event.target as HTMLInputElement).value" /></label>
     </div>
     <p class="ui-note">Teachers on approved leave. <RouterLink to="/app/leave">See leave requests</RouterLink></p>
+    <div v-if="open.data.value?.data.length" class="ui-tabs" role="group" aria-label="Days that still need cover">
+      <button v-for="d in open.data.value.data" :key="d.date" type="button" :aria-pressed="d.date === date" @click="picked = d.date">{{ shortDay(d.date) }}: {{ d.periods }} {{ d.periods === 1 ? 'period' : 'periods' }}</button>
+    </div>
     <p v-if="problem" class="ui-problem" role="alert">{{ problem }}</p>
     <LoadingPanel v-if="day.isPending.value" :rows="3" />
     <ErrorPanel v-else-if="day.isError.value" :error="day.error.value" @retry="day.refetch()" />

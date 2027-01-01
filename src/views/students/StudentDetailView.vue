@@ -388,7 +388,7 @@ function formatDate(value: string | null | undefined) {
   display: inline-block;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-transform: capitalize;
   background: rgba(148, 163, 184, 0.16);
@@ -398,7 +398,7 @@ function formatDate(value: string | null | undefined) {
 
 .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0; }
 @media (max-width: 720px) { .detail-grid { grid-template-columns: repeat(2, 1fr); } }
-.detail-grid dt { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 4px; }
+.detail-grid dt { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 4px; }
 .detail-grid dd { margin: 0; font-weight: 600; }
 .cap { text-transform: capitalize; }
 .address { margin: 0; line-height: 1.6; }
@@ -423,8 +423,8 @@ function formatDate(value: string | null | undefined) {
   font-weight: 400;
 }
 .form-grid .invalid { border-color: #dc2626; }
-.field-error { font-weight: 400; font-size: 0.78rem; color: #dc2626; }
-.hint { font-weight: 400; font-size: 0.78rem; opacity: 0.8; }
+.field-error { font-weight: 400; font-size: 0.82rem; color: #dc2626; }
+.hint { font-weight: 400; font-size: 0.82rem; opacity: 0.8; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .modal-actions button, .page-actions button {

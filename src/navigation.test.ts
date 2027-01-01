@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { navigationFor, findNavItem } from './navigation'
+import { navigationFor } from './navigation'
+import { router } from './router'
 import type { Permission, RoleKey } from './api/types'
 
 /**
@@ -88,26 +89,13 @@ describe('navigation by role', () => {
   })
 })
 
-describe('module status', () => {
-  it('marks the four MVP modules as live', () => {
-    for (const id of ['attendance', 'notices', 'exams', 'fees']) {
-      expect(findNavItem(id)?.status).toBe('live')
-    }
-  })
-
-  it('routes every planned module to the roadmap view, never a dead link', () => {
-    const planned = navigationFor(ADMIN, ['admin']).filter((i) => i.status === 'planned')
-    expect(planned.length).toBeGreaterThan(0)
-    for (const item of planned) {
-      expect(item.to).toMatch(/^\/app\/module\//)
-      // The roadmap page renders this, so an empty one would be a blank panel.
-      expect(item.summary).toBeTruthy()
-    }
-  })
-
-  it('points every live module at a real route, not the roadmap', () => {
-    for (const item of navigationFor(ADMIN, ['admin'])) {
-      if (item.status === 'live') expect(item.to).not.toContain('/module/')
+describe('every link', () => {
+  it('opens a real page', () => {
+    const everyone = navigationFor(ADMIN, ['superadmin', 'admin', 'teacher', 'accountant', 'guardian'])
+    for (const item of everyone) {
+      const page = router.resolve(item.to)
+      expect(page.name, item.id).toBeTruthy()
+      expect(page.name, item.id).not.toBe('not-found')
     }
   })
 })

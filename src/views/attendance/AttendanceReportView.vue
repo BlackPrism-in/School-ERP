@@ -154,7 +154,7 @@ function exportCsv() {
 
 <style scoped>
 .toolbar { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 18px; }
-.picker { display: grid; gap: 6px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; }
+.picker { display: grid; gap: 6px; font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; }
 .picker select, .picker input {
   padding: 10px 12px;
   border-radius: 10px;
@@ -169,13 +169,11 @@ function exportCsv() {
 }
 
 .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.22); }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .data-table th {
   padding: 11px 14px;
   text-align: left;
-  font-size: 0.73rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(148, 163, 184, 0.13); }

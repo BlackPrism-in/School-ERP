@@ -292,12 +292,12 @@ function formatWhen(value: string) {
 .notice-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .notice-list h3 { margin: 0 0 5px; font-size: 1rem; }
 .notice-list p { margin: 0 0 7px; font-size: 0.88rem; line-height: 1.55; opacity: 0.8; }
-.notice-list small { font-size: 0.78rem; opacity: 0.8; }
+.notice-list small { font-size: 0.82rem; opacity: 0.8; }
 
 .pill {
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.82rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -319,7 +319,7 @@ function formatWhen(value: string) {
   border: 1px solid rgba(148, 163, 184, 0.32);
   background: none;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   cursor: pointer;
 }
 .mini.danger { color: #b91c1c; border-color: rgba(220, 38, 38, 0.3); }

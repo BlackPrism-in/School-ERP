@@ -290,7 +290,7 @@ function formatDate(value: string) {
 .setup-list li:first-child { border-top: none; }
 .setup-list li > span { flex: 1; min-width: 0; }
 .setup-list strong { display: block; font-size: 0.88rem; }
-.setup-list small { font-size: 0.76rem; opacity: 0.8; }
+.setup-list small { font-size: 0.82rem; opacity: 0.8; }
 /* Only the subject kind needs capitalising; it leaked onto counts like "0 sections". */
 .setup-list .kind { text-transform: capitalize; }
 .empty-row { font-size: 0.85rem; opacity: 0.8; padding: 14px 2px; }

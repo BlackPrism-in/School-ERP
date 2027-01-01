@@ -131,6 +131,8 @@ export type DashboardSummary = {
   staff: { total: number } | null
   sections: { total: number } | null
   availableModules: string[]
+  /** Missing from a server that has not been updated yet. */
+  coverNeeded?: OpenCover[]
 }
 
 // ---------------------------------------------------------------- school
@@ -295,6 +297,9 @@ export type MyTimetable = {
   entries: (Lesson & { weekday: number })[]
   covers: (Lesson & { date: string; insteadOf: string | null })[]
 }
+
+/** A day with classes whose teacher is away and nobody to take them yet. */
+export type OpenCover = { date: string; periods: number; away: string }
 
 export type CoverDay = {
   date: string

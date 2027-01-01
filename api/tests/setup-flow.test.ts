@@ -147,6 +147,9 @@ describe('a new school year', () => {
     const copied = (await call('GET', `/school/sections?sessionId=${next}`, admin)).json().data
     expect(copied.map((s: { className: string; name: string }) => `${s.className} ${s.name}`)).toEqual(['Grade 1 A', 'Grade 10 A', 'Grade 10 B'])
     expect(copied.every((s: { studentCount: number }) => s.studentCount === 0)).toBe(true)
+    // Setup counts this year's sections only.
+    const counts = (await call('GET', '/school/classes', admin)).json().data.map((c: { name: string; sectionCount: number }) => [c.name, c.sectionCount])
+    expect(counts).toEqual([['Grade 1', 1], ['Grade 10', 2]])
     const now = (await call('GET', '/school/sessions', admin)).json().data.find((s: { isCurrent: boolean }) => s.isCurrent)
     expect(now.name).toBe('2026-27')
   })

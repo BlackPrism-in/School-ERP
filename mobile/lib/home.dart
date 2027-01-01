@@ -226,7 +226,7 @@ class TodayPage extends StatelessWidget {
                     fg: att.mark == Mark.absent ? Brand.rose : (att.mark == Mark.none ? Brand.slate : Brand.leaf),
                     title: markLabel(s, att.mark),
                     subtitle: att.markedAt != null
-                        ? s.markedBy(DateFormat.jm(lang).format(att.markedAt!), att.teacher ?? '')
+                        ? s.markedBy(s.time(att.markedAt!), att.teacher ?? '')
                         : null,
                   ),
                   if (toDo.isNotEmpty)

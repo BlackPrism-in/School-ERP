@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/date_symbol_data_local.dart';
 
 import 'alerts.dart';
 import 'api.dart';
@@ -19,7 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Fonts ship inside the app (assets/google_fonts): no download on a weak network.
   GoogleFonts.config.allowRuntimeFetching = false;
-  await initializeDateFormatting();
+  await initLanguages();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   runApp(const EduNovaApp());
 }

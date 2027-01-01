@@ -4,6 +4,7 @@ import type { Tx } from '../../db/client.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { schoolToday } from '../../lib/school-day.js'
 import { alertUsers } from '../alerts/alerts.js'
+import { openCover } from '../timetable/routes.js'
 
 /** Staff leave: anyone on the staff asks, the office decides. */
 
@@ -132,6 +133,7 @@ export async function leaveRoutes(app: FastifyInstance) {
     const principal = request.require('staff.write')
     const { id } = idParam.parse(request.params)
     const body = z.object({ approve: z.boolean(), note: z.string().trim().max(300).optional() }).parse(request.body)
+    if (!body.approve && (body.note ?? '').length < 3) throw badRequest('Say why, so they know what to do next.', 'reason_required')
     return request.tx(async (tx) => {
       const [row] = await tx<{ status: string; staff_id: string; user_id: string | null; from: string; to: string }[]>`
         select lr.status, lr.staff_id, st.user_id, to_char(lr.from_date, 'YYYY-MM-DD') as from, to_char(lr.to_date, 'YYYY-MM-DD') as to
@@ -153,7 +155,9 @@ export async function leaveRoutes(app: FastifyInstance) {
       if (row.user_id) {
         await alertUsers(tx, [row.user_id], body.approve ? 'leave_approved' : 'leave_rejected', { dates: range(row.from, row.to) }, `leave-decided:${id}`)
       }
-      return { id, status }
+      // Where the office goes next: the first day that needs someone.
+      const [first] = body.approve ? await openCover(tx, { leaveId: id }) : []
+      return { id, status, coverFrom: first?.date ?? null }
     })
   })
 }

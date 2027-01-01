@@ -9,7 +9,7 @@ import 'widgets.dart';
 /// "09:30" as the phone's language writes it.
 String clock(BuildContext context, String time) {
   final p = time.split(':').map(int.parse).toList();
-  return DateFormat.jm(Localizations.localeOf(context).languageCode).format(DateTime(2000, 1, 1, p[0], p[1]));
+  return S.of(context).time(DateTime(2000, 1, 1, p[0], p[1]));
 }
 
 /// One period: when, what, and for cover, whose place is being taken.

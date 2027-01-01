@@ -93,7 +93,7 @@ describe('leave and cover', () => {
     expect((await call('GET', `/cover?date=${today}`, admin)).json().data).toEqual([])
     expect((await call('GET', '/leave?status=pending', admin)).json().data).toEqual([expect.objectContaining({ id: leaveId, staffName: 'Asha', reason: 'Fever' })])
     expect((await call('POST', `/leave/${leaveId}/decide`, admin, { approve: true, note: 'Get well' })).json().status).toBe('approved')
-    expect((await call('POST', `/leave/${leaveId}/decide`, admin, { approve: false })).statusCode).toBe(409)
+    expect((await call('POST', `/leave/${leaveId}/decide`, admin, { approve: false, note: 'Too late' })).statusCode).toBe(409)
     expect((await call('GET', '/leave/mine', asha)).json().data[0]).toMatchObject({ status: 'approved', decisionNote: 'Get well' })
     expect((await call('GET', '/leave/mine', bina)).json().data).toEqual([])
   })
@@ -129,6 +129,50 @@ describe('leave and cover', () => {
     expect(first.coverName).toBe('Bina')
     await call('PUT', '/cover', admin, { entryId: first.entryId, date: today, staffId: null })
     expect((await call('GET', `/attendance/register?sectionId=${fixture.sectionA}&date=${today}`, bina)).statusCode).toBe(403)
+  })
+
+  it('lists the days nobody covers yet, to the office and on its dashboard', async () => {
+    const tomorrow = schoolDay(1)
+    const open = async () => (await call('GET', '/cover/open', admin)).json().data.filter((d: { date: string }) => d.date > today)
+    const entry = (await call('PUT', '/timetable', admin, box({ weekday: weekday(tomorrow) }))).json().id
+    const needed = { date: tomorrow, periods: 1, away: 'Asha' }
+    expect((await call('GET', '/cover/open', asha)).statusCode).toBe(403)
+    expect(await open()).toEqual([needed])
+    expect((await call('GET', '/dashboard/summary', admin)).json().coverNeeded).toContainEqual(needed)
+    expect((await call('GET', '/dashboard/summary', asha)).json().coverNeeded).toEqual([])
+
+    await db()`insert into holiday (tenant_id, session_id, date, name) select ${fixture.tenantId}, id, ${tomorrow}, 'Puja' from academic_session where is_current`
+    expect(await open()).toEqual([])
+    await db()`delete from holiday where name = 'Puja'`
+
+    await call('PUT', '/cover', admin, { entryId: entry, date: tomorrow, staffId: binaId })
+    expect(await open()).toEqual([])
+    await call('DELETE', `/timetable/${entry}`, admin)
+  })
+
+  it('sends the office to the first day that needs someone, and leaves today’s finished periods out', async () => {
+    const week = schoolDay(7)
+    const ask = async (from: string, to: string) => (await call('POST', '/leave', asha, { fromDate: from, toDate: to, reason: 'Course' })).json().id
+    const decide = async (id: string, body: object) => call('POST', `/leave/${id}/decide`, admin, body)
+    // Nothing is taught on the days before that weekday comes round again.
+    const quiet = await ask(schoolDay(3), schoolDay(4))
+    expect((await decide(quiet, { approve: true })).json().coverFrom).toBeNull()
+    const busy = await ask(schoolDay(6), schoolDay(8))
+    expect((await decide(busy, { approve: true })).json().coverFrom).toBe(week)
+
+    await db()`update period set start_time = '00:00', end_time = '00:00:01' where id = ${p1}`
+    const [now] = (await call('GET', '/cover/open', admin)).json().data.filter((d: { date: string }) => d.date === today)
+    expect(now?.periods ?? 0).toBeLessThan(2)
+    await db()`update period set start_time = '09:00', end_time = '09:40' where id = ${p1}`
+  })
+
+  it('needs a reason to turn leave down, and passes it on', async () => {
+    const id = (await call('POST', '/leave', bina, { fromDate: schoolDay(10), toDate: schoolDay(10), reason: 'Trip' })).json().id
+    const turnDown = (note?: string) => call('POST', `/leave/${id}/decide`, admin, { approve: false, note })
+    expect((await turnDown()).json().error.code).toBe('reason_required')
+    expect((await turnDown('  ')).statusCode).toBe(400)
+    expect((await turnDown('Exams that day')).json()).toEqual({ id, status: 'rejected', coverFrom: null })
+    expect((await call('GET', '/leave/mine', bina)).json().data[0]).toMatchObject({ status: 'rejected', decisionNote: 'Exams that day' })
   })
 
   it('can be cancelled before it starts, not after', async () => {

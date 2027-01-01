@@ -184,7 +184,7 @@ const createAccount = useMutation({
           <select v-model="accountForm.role">
             <option value="teacher">Teacher</option>
             <option value="accountant">Accountant</option>
-            <option value="admin">Administrator</option>
+            <option value="admin">Principal (sees and manages everything)</option>
           </select>
         </label>
         <p class="note">They sign in with a code sent to this number on WhatsApp. No password needed.</p>
@@ -221,19 +221,19 @@ const createAccount = useMutation({
 .toolbar-search input { flex: 1; padding: 11px 0; border: none; background: none; font: inherit; outline: none; }
 
 .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(148,163,184,0.22); }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.89rem; }
-.data-table th { padding: 11px 14px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid rgba(148,163,184,0.22); }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.data-table th { padding: 11px 14px; text-align: left; font-size: 0.82rem; border-bottom: 1px solid rgba(148,163,184,0.22); }
 .data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(148,163,184,0.12); }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 th.num { text-align: right; }
 .mono { font-variant-numeric: tabular-nums; }
-.tag { display: inline-block; margin-left: 7px; padding: 2px 7px; border-radius: 999px; font-size: 0.7rem; background: rgba(148,163,184,0.16); opacity: 0.8; }
+.tag { display: inline-block; margin-left: 7px; padding: 2px 7px; border-radius: 999px; font-size: 0.82rem; background: rgba(148,163,184,0.16); opacity: 0.8; }
 
-.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.73rem; font-weight: 600; background: rgba(148,163,184,0.16); }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(148,163,184,0.16); }
 .badge.active { background: rgba(22,163,74,0.13); color: #166534; }
 
-.mini { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.32); background: none; font: inherit; font-size: 0.78rem; cursor: pointer; }
+.mini { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.32); background: none; font: inherit; font-size: 0.82rem; cursor: pointer; }
 
 .empty-state { display: grid; justify-items: center; gap: 8px; padding: 48px 24px; text-align: center; border-radius: 16px; border: 1px dashed rgba(148,163,184,0.42); }
 .empty-state svg { opacity: 0.4; }

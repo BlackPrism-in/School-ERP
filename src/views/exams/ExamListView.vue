@@ -130,7 +130,7 @@ const problem = ref('')
 
 .status-pill {
   flex: none; padding: 4px 11px; border-radius: 999px;
-  font-size: 0.74rem; font-weight: 700; text-transform: capitalize;
+  font-size: 0.82rem; font-weight: 700; text-transform: capitalize;
   background: rgba(148, 163, 184, 0.16);
 }
 .status-pill.mark_entry { background: rgba(59, 130, 246, 0.13); color: #1d4ed8; }

@@ -10,6 +10,7 @@ import type {
   ChildToday,
   ClassLevel,
   CoverDay,
+  OpenCover,
   CurrentUser,
   DashboardSummary,
   Daybook,
@@ -151,6 +152,7 @@ export const timetable = {
     api.put<{ id: string }>('/timetable', input),
   clear: (id: string) => api.delete<{ id: string }>(`/timetable/${id}`),
   cover: (date?: string) => api.get<CoverDay>('/cover', { date }),
+  coverOpen: () => api.get<{ data: OpenCover[] }>('/cover/open'),
   setCover: (input: { entryId: string; date: string; staffId: string | null }) => api.put<{ ok: true }>('/cover', input),
 }
 
@@ -159,7 +161,7 @@ export const leave = {
   ask: (input: { fromDate: string; toDate: string; reason: string }) => api.post<{ id: string }>('/leave', input),
   cancel: (id: string) => api.post<{ id: string }>(`/leave/${id}/cancel`),
   all: () => api.get<{ today: string; data: StaffLeave[] }>('/leave'),
-  decide: (id: string, input: { approve: boolean; note?: string }) => api.post<{ id: string }>(`/leave/${id}/decide`, input),
+  decide: (id: string, input: { approve: boolean; note?: string }) => api.post<{ id: string; coverFrom?: string | null }>(`/leave/${id}/decide`, input),
 }
 
 export type HomeworkInput = { sectionId: string; subjectId: string; title: string; body: string; dueDate: string }

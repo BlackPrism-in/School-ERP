@@ -292,8 +292,8 @@ function reset() {
 }
 
 .preview-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid rgba(148,163,184,0.2); }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-.data-table th { padding: 9px 12px; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; border-bottom: 1px solid rgba(148,163,184,0.22); white-space: nowrap; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.data-table th { padding: 9px 12px; text-align: left; font-size: 0.82rem; border-bottom: 1px solid rgba(148,163,184,0.22); white-space: nowrap; }
 .data-table td { padding: 8px 12px; border-bottom: 1px solid rgba(148,163,184,0.12); white-space: nowrap; }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .num { text-align: right; }

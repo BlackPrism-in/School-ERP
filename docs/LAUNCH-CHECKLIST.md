@@ -79,18 +79,18 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 
 - [ ] **B1 API and database in the same region.** Render has no Mumbai region and the database is there. Choice: move the API to a small server in Mumbai (AWS Lightsail, about $7 a month, which also settles B3), or stay on Render.
 - [x] **B2 Fewer database trips per request.** From 21 on average to 7; the dashboard from 29 to 6. Measured live on 2 Jan 2027: dashboard 2.0 s to 0.5 s, lists 1.3 s to 0.5 s. A test keeps it that way. No Redis needed: it would have to remember who is signed in, so a blocked account would keep working for a while.
-- [ ] **B3 A server that never sleeps** before any school demo.
+- [ ] **B3 A server that never sleeps** before any school demo. Free answer for the demo: a timer in Supabase that calls the health check every 10 minutes, so Render's free server stays awake (one server fits in the 750 free hours a month). A real school needs paid hosting. Script: `supabase/demo/keep-awake.sql`.
 
 **C. Everyday polish**
 
-- [ ] **C1** Approving leave should lead straight to arranging cover, and the dashboard should show periods with nobody to take them.
-- [ ] **C2** Ask for a reason when turning leave down.
-- [ ] **C3** Hide the add-paper form and "Enter marks" once an exam is closed.
-- [ ] **C4** Class counts in School setup include next year's sections (shows 4 instead of 2).
-- [ ] **C5** "No classes available" shows while the register is still loading.
-- [ ] **C6** Larger text in office tables; "Principal" instead of "Administrator"; remove the "Being built in phases" panel and locked modules from a school's menu.
-- [ ] **C7** In the app, attendance waiting to send shows the old present and absent counts.
-- [ ] **C8** In Bengali the app mixes ১ and 1, and "AM" stays in English.
+- [x] **C1** Approving leave opens the first day that needs cover. The Cover page lists every such day, and the dashboard shows the next week's classes with nobody to take them.
+- [x] **C2** Turning leave down needs a reason, which the teacher sees.
+- [x] **C3** A closed exam hides the add-paper form and offers "See marks" instead of "Enter marks". The mark sheet lists only that class's sections.
+- [x] **C4** Class counts in School setup are for this year only.
+- [x] **C5** The register says "Loading classes" while it loads.
+- [x] **C6** Office tables and menus use readable text (tables were 10 px, now 15 px), "Principal" replaces "Administrator", and the menu lists only what works.
+- [x] **C7** In the app, a class waiting to send shows what was marked on the phone.
+- [x] **C8** In Bengali, Hindi and Nepali the app uses the digits 0 to 9 everywhere and says "সকাল 9:30" instead of "AM". A native speaker should confirm the wording.
 
 **D. To match competitors, in this order**
 

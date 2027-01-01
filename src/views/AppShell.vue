@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
-import { ChevronDown, LockKeyhole, LogOut, Menu, Search, ShieldAlert, Sparkles, X } from 'lucide-vue-next'
+import { ChevronDown, LogOut, Menu, Search, ShieldAlert, X } from 'lucide-vue-next'
 import { auth, dashboard } from '../api/endpoints'
 import { clearSession, currentUser, initials, primaryRoleLabel } from '../session'
 import { navigationFor, type NavItem } from '../navigation'
@@ -99,21 +99,14 @@ async function signOut() {
             v-for="item in group.items"
             :key="item.id"
             :data-route="item.id"
-            :class="{ active: isActive(item), 'nav-planned': item.status === 'planned' }"
+            :class="{ active: isActive(item) }"
             @click="go(item)"
           >
             <component :is="item.icon" :size="18" :stroke-width="1.8" />
             <span>{{ item.label }}</span>
-            <LockKeyhole v-if="item.status === 'planned'" class="planned-mark" :size="13" />
           </button>
         </template>
       </nav>
-
-      <div v-if="navigation.some((i) => i.status === 'planned')" class="help-card">
-        <Sparkles :size="19" />
-        <strong>Being built in phases</strong>
-        <p>Modules marked with a lock are not connected yet. They show what is coming, not sample data.</p>
-      </div>
 
       <button class="collapse" :disabled="signingOut" @click="signOut">
         <LogOut :size="18" /> {{ signingOut ? 'Signing out…' : 'Sign out' }}
@@ -131,7 +124,6 @@ async function signOut() {
             <button v-for="m in matches" :key="m.id" @click="go(m)">
               <component :is="m.icon" :size="15" />
               {{ m.label }}
-              <small v-if="m.status === 'planned'">Planned</small>
             </button>
           </div>
         </div>
@@ -163,10 +155,6 @@ async function signOut() {
 </template>
 
 <style scoped>
-.nav-planned { opacity: 0.85; }
-.nav-planned:hover { opacity: 1; }
-.planned-mark { margin-left: auto; flex: none; opacity: 0.7; }
-
 .search { position: relative; }
 .search-results {
   position: absolute;
@@ -195,7 +183,6 @@ async function signOut() {
   cursor: pointer;
 }
 .search-results button:hover { background: rgba(91, 77, 247, 0.08); }
-.search-results small { margin-left: auto; font-size: 0.72rem; opacity: 0.6; }
 
 .mfa-warning {
   display: inline-flex;

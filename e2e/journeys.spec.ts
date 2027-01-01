@@ -204,6 +204,12 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
     await expect(page.getByRole('cell', { name: 'Aarav Mehta' })).toBeVisible()
     // 88/100 for the top pupil.
     await expect(page.getByText('88%')).toBeVisible()
+
+    // Closed: nothing invites a change, and the marks can still be read.
+    await expect(page.locator('.add-paper')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Enter marks' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'See marks' }).click()
+    await expect(page.locator('.data-table input[type=number]').first()).toBeDisabled()
   })
 
   test('an exam can be reopened, and an empty one goes nowhere but away', async ({ page }) => {
@@ -225,7 +231,8 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
     await page.getByRole('button', { name: /Add/ }).click()
     await expect(page.getByRole('cell', { name: 'Mathematics' })).toBeVisible()
 
-    // From the exam's own page this time.
+    // From the exam's own page this time. No marks button before entry opens.
+    await expect(page.getByRole('button', { name: /marks/ })).toHaveCount(0)
     await page.getByRole('button', { name: 'Open mark entry' }).click()
     await page.getByRole('button', { name: 'Close entry' }).click()
     await expect(dialog(page)).toContainText('still missing')

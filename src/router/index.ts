@@ -194,11 +194,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/SecurityView.vue'),
         meta: { allowBeforeMfa: true, title: 'Security · EduNova' },
       },
-      {
-        path: 'module/:key',
-        name: 'planned-module',
-        component: () => import('../views/PlannedModuleView.vue'),
-      },
     ],
   },
   {

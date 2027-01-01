@@ -288,7 +288,7 @@ function select(id: string) {
 }
 .result-list button:hover { border-color: var(--brand, #5b4df7); }
 .result-list strong { display: block; font-size: 0.9rem; }
-.result-list small { font-size: 0.78rem; opacity: 0.8; }
+.result-list small { font-size: 0.82rem; opacity: 0.8; }
 
 .back-link { border: none; background: none; padding: 0 0 14px; font: inherit; font-size: 0.86rem; opacity: 0.8; cursor: pointer; }
 
@@ -298,7 +298,7 @@ function select(id: string) {
   padding: 15px 18px; border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.22); background: var(--surface, #fff);
 }
-.totals small { display: block; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 5px; }
+.totals small { display: block; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 5px; }
 .totals strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .totals .paid { color: #15803d; }
 .totals .due { color: #b91c1c; }
@@ -326,10 +326,9 @@ function select(id: string) {
 .collect-form .primary:disabled { opacity: 0.5; cursor: default; }
 .hint-error { margin: 10px 0 0; font-size: 0.82rem; color: #b91c1c; }
 
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .data-table th {
-  padding: 9px 12px; text-align: left; font-size: 0.72rem;
-  text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 9px 12px; text-align: left; font-size: 0.82rem;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 10px 12px; border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
@@ -341,9 +340,9 @@ th.num { text-align: right; }
 .muted { }
 tr.reversed { opacity: 0.8; }
 tr.reversed .mono { text-decoration: line-through; }
-.reason { display: block; font-size: 0.74rem; opacity: 0.8; }
+.reason { display: block; font-size: 0.82rem; opacity: 0.8; }
 
-.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.73rem; font-weight: 600; text-transform: capitalize; background: rgba(148,163,184,0.16); }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; text-transform: capitalize; background: rgba(148,163,184,0.16); }
 .badge.paid, .badge.completed { background: rgba(22, 163, 74, 0.13); color: #15803d; }
 .badge.partly_paid { background: rgba(234, 88, 12, 0.12); color: #c2410c; }
 .badge.issued { background: rgba(59, 130, 246, 0.12); color: #1d4ed8; }
@@ -353,7 +352,7 @@ tr.reversed .mono { text-decoration: line-through; }
   display: inline-flex; align-items: center; gap: 5px;
   padding: 5px 10px; border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.32); background: none;
-  font: inherit; font-size: 0.77rem; cursor: pointer;
+  font: inherit; font-size: 0.82rem; cursor: pointer;
 }
 .mini.danger { color: #b91c1c; border-color: rgba(220, 38, 38, 0.3); }
 

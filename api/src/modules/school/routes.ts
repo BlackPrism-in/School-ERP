@@ -128,6 +128,7 @@ export async function schoolRoutes(app: FastifyInstance) {
                count(distinct sec.id) filter (where sec.deleted_at is null) as "sectionCount"
           from class_level cl
           left join section sec on sec.class_level_id = cl.id
+               and sec.session_id = (select id from academic_session where is_current limit 1)
          where cl.deleted_at is null
          group by cl.id
          order by cl.sort_order, cl.name

@@ -95,6 +95,10 @@ class RegisterDraft {
   /// Why the school refused it. Null while it is only waiting for a signal.
   final String? problem;
 
+  /// What the class card shows while this waits, counted as the school counts.
+  int get present => marks.values.where((m) => m == Attend.present || m == Attend.late).length;
+  int get absent => marks.values.where((m) => m == Attend.absent).length;
+
   String get key => '$sectionId|$date';
 
   RegisterDraft copyWith({String? Function()? baseVersion, String? problem}) => RegisterDraft(

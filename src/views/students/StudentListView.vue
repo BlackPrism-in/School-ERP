@@ -275,13 +275,11 @@ function fullName(s: { firstName: string; lastName: string | null }) {
 
 .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.22); }
 .table-wrap.refreshing { opacity: 0.72; transition: opacity 0.15s; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .data-table th {
   padding: 12px 16px;
   text-align: left;
-  font-size: 0.76rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.82rem;
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
 .data-table td { padding: 13px 16px; border-bottom: 1px solid rgba(148, 163, 184, 0.13); }
@@ -296,7 +294,7 @@ function fullName(s: { firstName: string; lastName: string | null }) {
   display: inline-block;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-transform: capitalize;
   background: rgba(148, 163, 184, 0.16);
@@ -370,7 +368,7 @@ function fullName(s: { firstName: string; lastName: string | null }) {
   font-weight: 400;
 }
 .form-grid .invalid { border-color: #dc2626; }
-.field-error { font-weight: 400; font-size: 0.78rem; color: #dc2626; }
+.field-error { font-weight: 400; font-size: 0.82rem; color: #dc2626; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .modal-actions button { padding: 10px 18px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; }

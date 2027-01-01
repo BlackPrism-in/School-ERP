@@ -6,6 +6,7 @@ import {
   ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, UserCog, Users,
 } from 'lucide-vue-next'
 import { dashboard, notices } from '../api/endpoints'
+import { shortDay } from '../lib/format'
 import { can, currentUser, hasRole, primaryRoleLabel } from '../session'
 import ClassRegisters from '../components/ClassRegisters.vue'
 import FeeDesk from '../components/FeeDesk.vue'
@@ -88,6 +89,8 @@ const people = computed(() => {
   return rows
 })
 
+const coverNeeded = computed(() => data.value?.coverNeeded ?? [])
+
 const isEmpty = computed(() => view.value !== 'teacher' && data.value?.students?.total === 0)
 
 function ago(iso: string) {
@@ -127,6 +130,19 @@ function ago(iso: string) {
         :marks="data.marksToEnter"
         :holiday="data.holiday?.name ?? null"
       />
+
+      <section v-if="coverNeeded.length" class="cover" aria-labelledby="cover-needed">
+        <h2 id="cover-needed">Classes with nobody to take them</h2>
+        <ul>
+          <li v-for="c in coverNeeded" :key="c.date">
+            <div>
+              <strong>{{ c.date === data.today ? 'Today' : shortDay(c.date) }}: {{ c.periods }} {{ c.periods === 1 ? 'period' : 'periods' }}</strong>
+              <small>On leave: {{ c.away }}</small>
+            </div>
+            <RouterLink class="dash-btn" :to="{ path: '/app/timetable', query: { tab: 'cover', date: c.date } }" :aria-label="`Arrange cover for ${c.date === data.today ? 'today' : shortDay(c.date)}`">Arrange cover</RouterLink>
+          </li>
+        </ul>
+      </section>
 
       <section v-if="!isEmpty" class="today" aria-label="Today">
         <!-- Attendance -->
@@ -277,6 +293,15 @@ function ago(iso: string) {
   color: var(--indigo); font-weight: 700; text-decoration: none;
 }
 .tile-action:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* --------------------------------------------------------------- cover */
+.cover { background: var(--saffron-50); border: 1px solid #f6d3ad; border-radius: 24px; padding: 20px 22px; }
+.cover h2 { font-size: 1.15rem; font-weight: 700; }
+.cover ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.cover li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; }
+.cover strong { display: block; color: var(--ink); }
+.cover small { color: var(--slate); font-size: 0.9rem; }
+.cover .dash-btn { white-space: nowrap; }
 
 /* -------------------------------------------------------------- people */
 .people { display: flex; flex-wrap: wrap; gap: 12px; }
