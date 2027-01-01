@@ -82,7 +82,7 @@ export async function examRoutes(app: FastifyInstance) {
   })
 
   app.get('/exams/:id', async (request) => {
-    request.require('exam.read')
+    const principal = request.require('exam.read')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
 
     return request.tx(async (tx) => {
@@ -92,7 +92,10 @@ export async function examRoutes(app: FastifyInstance) {
           from exam e join class_level cl on cl.id = e.class_level_id
          where e.id = ${id}
       `
-      if (!exam) throw notFound('No such exam.')
+      // The same rule as the list: a draft is the office's own working copy.
+      if (!exam || (exam.status === 'draft' && !principal.permissions.has('exam.configure'))) {
+        throw notFound('No such exam.')
+      }
 
       const subjects = await tx<Record<string, unknown>[]>`
         select es.id, es.subject_id as "subjectId", sub.name as "subjectName",

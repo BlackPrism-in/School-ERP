@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { hashPassword } from '../../auth/password.js'
 import { randomBytes } from 'node:crypto'
-import { conflict, notFound, badRequest } from '../../lib/errors.js'
+import { conflict, forbidden, notFound, badRequest } from '../../lib/errors.js'
 import { ROLE_KEYS } from '../../rbac/permissions.js'
 import { accountCreatedMail, sendMail } from '../../lib/mailer.js'
 import { normalizeIndianMobile } from '../../lib/phone.js'
+import type { Tx } from '../../db/client.js'
+import type { Principal } from '../../plugins/context.js'
 
 const staffInput = z.object({
   employeeNo: z.string().trim().min(1).max(40),
@@ -21,6 +23,23 @@ const staffInput = z.object({
   joinDate: z.string().date().optional(),
   employmentType: z.enum(['permanent', 'contract', 'part_time', 'visiting']).optional(),
 })
+
+/**
+ * Built by hand rather than with .partial(): Zod still fills in a default for
+ * a missing key, so editing a clerk's phone would have marked them as teaching.
+ * Optional details can be cleared with null.
+ */
+const staffPatch = staffInput
+  .extend({
+    isTeaching: z.boolean(),
+    lastName: staffInput.shape.lastName.nullable(),
+    designation: staffInput.shape.designation.nullable(),
+    department: staffInput.shape.department.nullable(),
+    phone: staffInput.shape.phone.nullable(),
+    email: staffInput.shape.email.nullable(),
+    joinDate: staffInput.shape.joinDate.nullable(),
+  })
+  .partial()
 
 /**
  * Staff records, their login accounts, and which classes they teach.
@@ -156,9 +175,9 @@ export async function staffRoutes(app: FastifyInstance) {
   })
 
   app.patch('/staff/:id', async (request) => {
-    request.require('staff.write')
+    const principal = request.require('staff.write')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
-    const body = staffInput.partial().parse(request.body)
+    const body = staffPatch.parse(request.body)
 
     if (Object.keys(body).length === 0) return { id, updated: false }
 
@@ -173,6 +192,8 @@ export async function staffRoutes(app: FastifyInstance) {
       for (const [key, column] of Object.entries(map)) {
         if (body[key as keyof typeof body] !== undefined) patch[column] = body[key as keyof typeof body]
       }
+
+      if (body.phone !== undefined) await moveLogin(tx, principal, id, body.phone)
 
       const rows = await tx<{ id: string }[]>`
         update staff set ${tx(patch)} where id = ${id} and deleted_at is null returning id
@@ -253,6 +274,10 @@ export async function staffRoutes(app: FastifyInstance) {
       .parse(request.body)
     const phone = body.phone ?? null
     const email = body.email ?? null
+
+    if (body.role === 'superadmin' && !request.principal!.roles.includes('superadmin')) {
+      throw forbidden('Only the owner can create another owner login.')
+    }
 
     return request.tx(async (tx) => {
       const [staff] = await tx<{ id: string; user_id: string | null; first_name: string; last_name: string | null }[]>`
@@ -386,4 +411,37 @@ export async function staffRoutes(app: FastifyInstance) {
       return { id: assignmentId, removed: true }
     })
   })
+}
+
+/**
+ * The mobile number on a staff record is how that person signs in, so changing
+ * one has to change the other, or the code keeps going to the old phone.
+ * Whoever holds the old number is signed out.
+ */
+async function moveLogin(tx: Tx, principal: Principal, staffId: string, typed: string | null) {
+  const [login] = await tx<{ id: string; phone: string | null; is_owner: boolean }[]>`
+    select u.id, u.phone,
+           exists (select 1 from user_role ur join role r on r.id = ur.role_id
+                    where ur.user_id = u.id and r.key = 'superadmin') as is_owner
+      from staff st join app_user u on u.id = st.user_id
+     where st.id = ${staffId} and st.deleted_at is null and u.deleted_at is null
+  `
+  // No login, or one that never used a phone: it is only a contact number.
+  if (!login?.phone && !typed) return
+  if (!login) return
+
+  const phone = typed ? normalizeIndianMobile(typed) : null
+  if (!phone) throw badRequest('They sign in with this number, so it must be a 10-digit mobile number.')
+  if (phone === login.phone) return
+
+  if (!principal.permissions.has('user.manage') || (login.is_owner && !principal.roles.includes('superadmin'))) {
+    throw forbidden('Only the owner can change the number on that login.')
+  }
+  const [taken] = await tx`
+    select 1 from app_user where phone = ${phone} and id <> ${login.id} and deleted_at is null
+  `
+  if (taken) throw conflict('That mobile number already has an account.', 'phone_taken')
+
+  await tx`update app_user set phone = ${phone} where id = ${login.id}`
+  await tx`delete from user_session where user_id = ${login.id}`
 }

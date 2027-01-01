@@ -73,6 +73,14 @@ export async function resolveAccessScope(
 }
 
 /**
+ * For school-wide lists. Parents and students hold fee.read for their own
+ * child, so the permission alone would hand them every family's figures.
+ */
+export function assertSchoolWide(scope: AccessScope): void {
+  if (scope.kind !== 'all') throw forbidden('Only the school office can see this.')
+}
+
+/**
  * Throws unless the scope permits this section. The attendance register is
  * addressed by section, so this is the gate that stops a teacher marking a
  * class they do not teach.

@@ -29,6 +29,7 @@ export const PERMISSIONS = [
   'exam.publish',
   'notice.read',
   'notice.write',
+  'homework.write',
   'report.read',
   'audit.read',
   'user.manage',

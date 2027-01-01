@@ -27,6 +27,9 @@ const noticeInput = z.object({
   audiences: audienceSchema,
 })
 
+/** Not plain .partial(): Zod would fill in the default and reset the priority on every edit. */
+const noticePatch = noticeInput.extend({ priority: noticeInput.shape.priority.unwrap() }).partial()
+
 /**
  * Resolves the set of audience keys that make a notice visible to this user.
  *
@@ -268,7 +271,7 @@ export async function noticeRoutes(app: FastifyInstance) {
   app.patch('/notices/:id', async (request) => {
     const principal = request.require('notice.write')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
-    const body = noticeInput.partial().parse(request.body)
+    const body = noticePatch.parse(request.body)
     if (body.audiences) assertAudiencesInScope(principal, body.audiences)
 
     return request.tx(async (tx) => {

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
-import { assertStudentInScope } from '../../rbac/scope.js'
+import { assertSchoolWide, assertStudentInScope } from '../../rbac/scope.js'
 import type { Tx } from '../../db/client.js'
 
 /**
@@ -26,7 +26,7 @@ export async function feeRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ fee heads
 
   app.get('/fees/heads', async (request) => {
-    request.require('fee.read')
+    assertSchoolWide(request.require('fee.read').scope)
     return request.tx(async (tx) => {
       const rows = await tx<Record<string, unknown>[]>`
         select id, name, code, is_recurring as "isRecurring", sort_order as "sortOrder"
@@ -63,19 +63,26 @@ export async function feeRoutes(app: FastifyInstance) {
   // ------------------------------------------------------- fee structures
 
   app.get('/fees/structures', async (request) => {
-    request.require('fee.read')
+    assertSchoolWide(request.require('fee.read').scope)
     return request.tx(async (tx) => {
       const rows = await tx<Record<string, unknown>[]>`
         select fs.id, fs.name, fs.status, fs.class_level_id as "classLevelId",
                cl.name as "className",
-               coalesce(sum(fsi.amount), 0)::text as "totalAmount",
-               count(distinct fa.id) as "assignedCount"
+               -- Separate subqueries: joining items and students together
+               -- would count every fee once per student billed.
+               (select to_char(min(fi.due_date), 'YYYY-MM-DD') from fee_instalment fi
+                 where fi.fee_structure_id = fs.id) as "dueDate",
+               coalesce((select sum(i.amount) from fee_structure_item i
+                          where i.fee_structure_id = fs.id), 0)::text as "totalAmount",
+               (select count(*) from fee_assignment fa
+                 where fa.fee_structure_id = fs.id) as "assignedCount",
+               coalesce((select json_agg(json_build_object('name', fh.name, 'amount', i.amount::text)
+                                         order by i.amount desc, fh.name)
+                           from fee_structure_item i join fee_head fh on fh.id = i.fee_head_id
+                          where i.fee_structure_id = fs.id), '[]'::json) as items
           from fee_structure fs
           left join class_level cl on cl.id = fs.class_level_id
-          left join fee_structure_item fsi on fsi.fee_structure_id = fs.id
-          left join fee_assignment fa on fa.fee_structure_id = fs.id
           join academic_session s on s.id = fs.session_id and s.is_current
-         group by fs.id, cl.name
          order by cl.sort_order nulls first, fs.name
       `
       return { data: rows.map((r) => ({ ...r, assignedCount: Number(r.assignedCount) })) }
@@ -140,10 +147,22 @@ export async function feeRoutes(app: FastifyInstance) {
       .parse(request.body)
 
     return request.tx(async (tx) => {
-      const [structure] = await tx<{ id: string; session_id: string }[]>`
-        select id, session_id from fee_structure where id = ${body.feeStructureId}
+      const [structure] = await tx<{ id: string; session_id: string; class_level_id: string | null }[]>`
+        select id, session_id, class_level_id from fee_structure where id = ${body.feeStructureId}
       `
       if (!structure) throw notFound('No such fee structure.')
+
+      const [section] = await tx<{ session_id: string; class_level_id: string }[]>`
+        select session_id, class_level_id from section
+         where id = ${body.sectionId} and deleted_at is null
+      `
+      if (!section) throw notFound('No such section.')
+      if (structure.class_level_id && structure.class_level_id !== section.class_level_id) {
+        throw badRequest('That fee plan is for a different class.')
+      }
+      if (structure.session_id !== section.session_id) {
+        throw badRequest('That fee plan is for a different school year.')
+      }
 
       const enrolments = await tx<{ id: string }[]>`
         select id from enrolment where section_id = ${body.sectionId} and status = 'enrolled'
@@ -406,7 +425,7 @@ export async function feeRoutes(app: FastifyInstance) {
 
   /** The office's end-of-day cash-up. */
   app.get('/fees/daybook', async (request) => {
-    request.require('fee.read')
+    assertSchoolWide(request.require('fee.read').scope)
     const query = z
       .object({ date: z.string().date().optional() })
       .parse(request.query)
@@ -448,7 +467,7 @@ export async function feeRoutes(app: FastifyInstance) {
   })
 
   app.get('/fees/outstanding', async (request) => {
-    request.require('fee.read')
+    assertSchoolWide(request.require('fee.read').scope)
     return request.tx(async (tx) => {
       const rows = await tx<Record<string, unknown>[]>`
         select st.id as "studentId",

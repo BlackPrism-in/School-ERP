@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { Tx } from '../../db/client.js'
 import { forbidden, notFound } from '../../lib/errors.js'
+import { schoolProfile } from '../school/routes.js'
 
 /**
  * What a parent sees in the app: their own children, and nothing else.
@@ -15,6 +16,7 @@ import { forbidden, notFound } from '../../lib/errors.js'
 type Child = {
   studentId: string
   enrolmentId: string | null
+  sectionId: string | null
   firstName: string
   lastName: string | null
   className: string | null
@@ -25,7 +27,7 @@ type Child = {
 
 async function myChildren(tx: Tx, userId: string): Promise<Child[]> {
   return tx<Child[]>`
-    select s.id as "studentId", e.id as "enrolmentId",
+    select s.id as "studentId", e.id as "enrolmentId", e.section_id as "sectionId",
            s.first_name as "firstName", s.last_name as "lastName",
            cl.name as "className", sec.name as "sectionName", e.roll_no as "rollNo",
            sg.relation
@@ -47,6 +49,44 @@ async function childOf(tx: Tx, userId: string, studentId: string): Promise<Child
   return child
 }
 
+type HomeworkItem = {
+  id: string
+  title: string
+  body: string
+  dueDate: string
+  subjectName: string
+  setBy: string | null
+  seen: boolean
+}
+
+/** Homework for the child's present class: what is due, and the last two weeks. */
+async function homeworkFor(tx: Tx, child: Child, today: string): Promise<HomeworkItem[]> {
+  if (!child.enrolmentId || !child.sectionId) return []
+  return tx<HomeworkItem[]>`
+    select h.id, h.title, h.body, to_char(h.due_date, 'YYYY-MM-DD') as "dueDate",
+           sub.name as "subjectName", u.display_name as "setBy",
+           (hs.homework_id is not null) as seen
+      from homework h
+      join subject sub on sub.id = h.subject_id
+      left join app_user u on u.id = h.created_by
+      left join homework_seen hs on hs.homework_id = h.id and hs.enrolment_id = ${child.enrolmentId}
+     where h.section_id = ${child.sectionId} and h.deleted_at is null
+       and h.due_date >= ${today}::date - 14
+     -- Still to do first, soonest first; then the past, newest first.
+     order by (h.due_date < ${today}::date),
+              case when h.due_date >= ${today}::date then h.due_date end,
+              h.due_date desc, h.created_at
+  `
+}
+
+async function schoolToday(tx: Tx): Promise<string> {
+  const [row] = await tx<{ today: string }[]>`
+    select to_char((now() at time zone timezone)::date, 'YYYY-MM-DD') as today
+      from tenant where id = app_current_tenant()
+  `
+  return row!.today
+}
+
 const idParam = z.object({ studentId: z.string().uuid() })
 
 export async function parentRoutes(app: FastifyInstance) {
@@ -59,8 +99,8 @@ export async function parentRoutes(app: FastifyInstance) {
   app.get('/parent/children', async (request) => {
     const { user } = request.requirePrincipal()
     return request.tx(async (tx) => {
-      const [school] = await tx<{ name: string }[]>`select name from tenant where id = app_current_tenant()`
-      return { school: school?.name ?? null, children: await myChildren(tx, user.userId) }
+      const school = await schoolProfile(tx)
+      return { school: school.name, officePhone: school.phone, children: await myChildren(tx, user.userId) }
     })
   })
 
@@ -111,6 +151,8 @@ export async function parentRoutes(app: FastifyInstance) {
         week,
         nextDue: due[0] ? { ...due[0], balance: Number(due[0].balance) } : null,
         totalDue: due.reduce((sum, d) => sum + Number(d.balance), 0),
+        // What is still to be handed in.
+        homework: (await homeworkFor(tx, child, today)).filter((h) => h.dueDate >= today),
       }
     })
   })
@@ -156,6 +198,81 @@ export async function parentRoutes(app: FastifyInstance) {
         // Online payment is switched on with Razorpay; until then the app says
         // to pay at the school office rather than showing a button that fails.
         onlinePayment: false,
+      }
+    })
+  })
+
+  /** GET /parent/children/:id/homework — what is due, and the last two weeks. */
+  app.get('/parent/children/:studentId/homework', async (request) => {
+    const { user } = request.requirePrincipal()
+    const { studentId } = idParam.parse(request.params)
+    return request.tx(async (tx) => {
+      const child = await childOf(tx, user.userId, studentId)
+      const today = await schoolToday(tx)
+      return { child, today, data: await homeworkFor(tx, child, today) }
+    })
+  })
+
+  app.post('/parent/children/:studentId/homework/:homeworkId/seen', async (request) => {
+    const { user } = request.requirePrincipal()
+    const { studentId, homeworkId } = idParam.extend({ homeworkId: z.string().uuid() }).parse(request.params)
+    return request.tx(async (tx) => {
+      const child = await childOf(tx, user.userId, studentId)
+      const [homework] = await tx`
+        select 1 from homework
+         where id = ${homeworkId} and deleted_at is null
+           and section_id = ${child.sectionId}::uuid
+      `
+      if (!homework || !child.enrolmentId) throw notFound('No such homework.')
+      await tx`
+        insert into homework_seen (homework_id, enrolment_id, tenant_id, seen_by)
+        values (${homeworkId}, ${child.enrolmentId}, app_current_tenant(), ${user.userId})
+        on conflict do nothing
+      `
+      return { id: homeworkId, seen: true }
+    })
+  })
+
+  /** GET /parent/children/:id/results — published exams only, this year and before. */
+  app.get('/parent/children/:studentId/results', async (request) => {
+    const { user } = request.requirePrincipal()
+    const { studentId } = idParam.parse(request.params)
+    return request.tx(async (tx) => {
+      const child = await childOf(tx, user.userId, studentId)
+      const rows = await tx<
+        {
+          examId: string; name: string; sessionName: string; className: string; publishedAt: Date | null
+          obtained: string; maxMarks: string; percentage: string | null; grade: string | null
+          outcome: string | null; subjects: unknown
+        }[]
+      >`
+        select ex.id as "examId", ex.name, ses.name as "sessionName", cl.name as "className",
+               ex.published_at as "publishedAt",
+               r.obtained_marks as obtained, r.max_marks as "maxMarks", r.percentage, r.grade, r.outcome,
+               coalesce((
+                 select json_agg(json_build_object(
+                          'name', sub.name, 'obtained', m.total_marks, 'maxMarks', es.total_max,
+                          'passMarks', es.pass_marks, 'absent', m.is_absent) order by sub.name)
+                   from exam_subject es
+                   join subject sub on sub.id = es.subject_id
+                   join mark m on m.exam_subject_id = es.id and m.enrolment_id = r.enrolment_id
+                  where es.exam_id = ex.id
+               ), '[]'::json) as subjects
+          from exam_result r
+          join enrolment e on e.id = r.enrolment_id and e.student_id = ${child.studentId}
+          join exam ex on ex.id = r.exam_id and ex.status in ('published', 'locked')
+          join academic_session ses on ses.id = ex.session_id
+          join class_level cl on cl.id = ex.class_level_id
+         order by ex.published_at desc nulls last
+      `
+      return {
+        child,
+        data: rows.map((r) => ({
+          ...r,
+          obtained: Number(r.obtained),
+          maxMarks: Number(r.maxMarks),
+          percentage: r.percentage === null ? null : Number(r.percentage),
+        })),
       }
     })
   })

@@ -88,18 +88,18 @@ export async function promotionRoutes(app: FastifyInstance) {
 }
 
 async function buildPlan(tx: Tx, fromSectionId: string, toSectionId: string) {
-  const [from] = await tx<{ id: string; session_id: string; name: string; class_name: string; session_name: string }[]>`
-    select sec.id, sec.session_id, sec.name, cl.name as class_name, s.name as session_name
+  const [from] = await tx<{ id: string; session_id: string; starts: Date; name: string; class_name: string; session_name: string }[]>`
+    select sec.id, sec.session_id, s.start_date as starts, sec.name, cl.name as class_name, s.name as session_name
       from section sec
       join class_level cl on cl.id = sec.class_level_id
       join academic_session s on s.id = sec.session_id
      where sec.id = ${fromSectionId} and sec.deleted_at is null
   `
   const [to] = await tx<
-    { id: string; session_id: string; branch_id: string; class_level_id: string; capacity: number | null;
+    { id: string; session_id: string; starts: Date; branch_id: string; class_level_id: string; capacity: number | null;
       name: string; class_name: string; session_name: string }[]
   >`
-    select sec.id, sec.session_id, sec.branch_id, sec.class_level_id, sec.capacity,
+    select sec.id, sec.session_id, s.start_date as starts, sec.branch_id, sec.class_level_id, sec.capacity,
            sec.name, cl.name as class_name, s.name as session_name
       from section sec
       join class_level cl on cl.id = sec.class_level_id
@@ -115,6 +115,8 @@ async function buildPlan(tx: Tx, fromSectionId: string, toSectionId: string) {
     blockers.push(
       `Both sections are in ${from.session_name}. Promotion moves students into the next academic session.`,
     )
+  } else if (from && to && to.starts < from.starts) {
+    blockers.push(`${to.session_name} is before ${from.session_name}. Students can only move forward a year.`)
   }
 
   const students = from
