@@ -349,6 +349,16 @@ describe('MFA', () => {
       payload: { email: 'mfa@test.school', password: PASSWORD, totp: recoveryCodes[0] },
     })
     expect(replay.statusCode).toBe(401)
+
+    // Codes can be replaced later, with a code from the app. The old ones stop.
+    const remake = (code: string) =>
+      app.inject({ method: 'POST', url: '/auth/mfa/confirm', headers: { cookie }, payload: { code } })
+    expect((await remake(recoveryCodes[1]!)).statusCode).toBe(400)
+    const fresh: string[] = (await remake(generateCode(secret))).json().recoveryCodes
+    const signIn = (totp: string) =>
+      app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'mfa@test.school', password: PASSWORD, totp } })
+    expect((await signIn(recoveryCodes[1]!)).statusCode).toBe(401)
+    expect((await signIn(fresh[0]!)).statusCode).toBe(200)
   })
 
   it('tells an admin without MFA to enrol', async () => {

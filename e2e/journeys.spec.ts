@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
 import { generateCode } from '../api/src/auth/totp.js'
-import { PASSWORD, RESET_TOKEN, dialog, enterAdminCode, nav, openPasswordForm, signIn, signOut, waitForLoaded } from './helpers'
+import { PASSWORD, RESET_TOKEN, dialog, enterAdminCode, nav, openPasswordForm, scan, signIn, signOut, waitForLoaded } from './helpers'
 
 /**
  * The six journeys from PRODUCTION-PLAN.md §Phase 4, run against a real API
@@ -294,6 +295,15 @@ test.describe('Session handling', () => {
   })
 })
 
+/** Downloads the recovery codes on screen and returns the ones in the file. */
+async function downloadCodes(page: Page) {
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download codes' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('edunova-recovery-codes.txt')
+  return readFileSync(await file.path(), 'utf8').match(/^[0-9A-F]{5}-[0-9A-F]{5}(?=\r$)/gm) ?? []
+}
+
 test.describe('Account security', () => {
   test('an admin must turn on two-factor before anything else opens', async ({ page }) => {
     await signIn(page, 'newadmin@e2e.school')
@@ -309,6 +319,22 @@ test.describe('Account security', () => {
     await page.getByPlaceholder('123456').fill(generateCode(secret!.trim()))
     await page.getByRole('button', { name: 'Verify and turn on' }).click()
     await expect(page.getByText('Two-factor authentication is now on')).toBeVisible()
+    const shown = await page.locator('.codes li').allTextContents()
+    expect(await downloadCodes(page)).toEqual(shown)
+
+    // Codes that were never saved can be replaced, with a code from the app.
+    await page.reload()
+    await page.getByRole('button', { name: 'Make new recovery codes' }).click()
+    await page.getByLabel('Authentication code').fill('000000')
+    await page.getByRole('button', { name: 'Make new codes' }).click()
+    await expect(page.getByRole('alert')).toContainText('not valid')
+    expect(await scan(page)).toEqual([])
+    await page.getByLabel('Authentication code').fill(generateCode(secret!.trim()))
+    await page.getByRole('button', { name: 'Make new codes' }).click()
+    await expect(page.getByText('Your new recovery codes')).toBeVisible()
+    const fresh = await downloadCodes(page)
+    expect(fresh).toHaveLength(10)
+    expect(fresh.filter((c) => shown.includes(c))).toEqual([])
 
     await page.goto('/app/students')
     await expect(page).toHaveURL(/\/app\/students$/)

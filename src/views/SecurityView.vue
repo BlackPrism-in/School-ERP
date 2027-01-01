@@ -2,9 +2,10 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useMutation } from '@tanstack/vue-query'
-import { CheckCircle2, Copy, KeyRound, LogOut, ShieldCheck, ShieldAlert } from 'lucide-vue-next'
+import { CheckCircle2, Copy, Download, KeyRound, LogOut, ShieldCheck, ShieldAlert } from 'lucide-vue-next'
 import { auth } from '../api/endpoints'
 import { ApiError } from '../api/client'
+import CodeInput from '../components/CodeInput.vue'
 import QrCode from '../components/QrCode.vue'
 import { clearSession, currentUser, refreshSession, primaryRoleLabel } from '../session'
 
@@ -17,6 +18,8 @@ const code = ref('')
 const recoveryCodes = ref<string[]>([])
 const error = ref('')
 const copied = ref(false)
+/** Replacing the recovery codes, as opposed to turning two-factor on. */
+const replacing = ref(false)
 
 const begin = useMutation({
   mutationFn: auth.mfaBegin,
@@ -45,6 +48,12 @@ const confirm = useMutation({
   },
 })
 
+function startReplacing() {
+  replacing.value = true
+  code.value = ''
+  error.value = ''
+}
+
 const signOutError = ref('')
 const signOutAll = useMutation({
   mutationFn: auth.logoutAll,
@@ -61,6 +70,26 @@ async function copyRecovery() {
   await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
   copied.value = true
   setTimeout(() => (copied.value = false), 2000)
+}
+
+function downloadRecovery() {
+  const text = [
+    'EduNova recovery codes',
+    `Account: ${user.value?.email ?? user.value?.displayName ?? ''}`,
+    `Made on: ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+    '',
+    'Use one if you lose your phone. Each code works once.',
+    'Keep this file private. Making new codes cancels these.',
+    '',
+    ...recoveryCodes.value,
+    '',
+  ].join('\r\n')
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'edunova-recovery-codes.txt'
+  link.click()
+  URL.revokeObjectURL(url)
 }
 </script>
 
@@ -104,12 +133,32 @@ async function copyRecovery() {
     </div>
 
     <!-- Already on -->
-    <div v-if="user?.mfaEnabled && !recoveryCodes.length" class="status-row on">
-      <ShieldCheck :size="19" />
-      <div>
-        <strong>Two-factor authentication is on</strong>
-        <p>You’ll be asked for a code from your authenticator app each time you sign in.</p>
+    <div v-if="user?.mfaEnabled && !recoveryCodes.length">
+      <div class="status-row on">
+        <ShieldCheck :size="19" />
+        <div>
+          <strong>Two-factor authentication is on</strong>
+          <p>You’ll be asked for a code from your authenticator app each time you sign in.</p>
+        </div>
       </div>
+
+      <h4>Recovery codes</h4>
+      <p class="hint">They let you in if you lose your phone. If you didn’t save them, make new ones. The old codes stop working.</p>
+      <button v-if="!replacing" class="action-link" @click="startReplacing"><KeyRound :size="16" /> Make new recovery codes</button>
+      <form v-else class="replace-form" @submit.prevent="confirm.mutate()">
+        <p class="hint">Enter the 6-digit code from your authenticator app.</p>
+        <CodeInput
+          v-model="code" label="Authentication code" :busy="confirm.isPending.value"
+          :invalid="!!error && !code" @update:model-value="error = ''"
+        />
+        <p v-if="error" class="login-error" role="alert">{{ error }}</p>
+        <div class="code-buttons">
+          <button class="primary" :disabled="confirm.isPending.value || code.length < 6">
+            {{ confirm.isPending.value ? 'Making codes…' : 'Make new codes' }}
+          </button>
+          <button type="button" class="action-link" @click="replacing = false">Cancel</button>
+        </div>
+      </form>
     </div>
 
     <!-- Just enrolled: show recovery codes once -->
@@ -117,16 +166,20 @@ async function copyRecovery() {
       <div class="status-row on">
         <CheckCircle2 :size="19" />
         <div>
-          <strong>Two-factor authentication is now on</strong>
+          <strong>{{ replacing ? 'Your new recovery codes' : 'Two-factor authentication is now on' }}</strong>
           <p>Save these recovery codes somewhere safe. Each works once, and this is the only time they’re shown.</p>
+          <p v-if="replacing">Your old codes no longer work.</p>
         </div>
       </div>
       <ul class="codes">
         <li v-for="rc in recoveryCodes" :key="rc">{{ rc }}</li>
       </ul>
-      <button class="action-link" @click="copyRecovery">
-        <Copy :size="15" /> {{ copied ? 'Copied' : 'Copy all codes' }}
-      </button>
+      <div class="code-buttons">
+        <button class="primary" @click="downloadRecovery"><Download :size="16" /> Download codes</button>
+        <button class="action-link" @click="copyRecovery">
+          <Copy :size="15" /> {{ copied ? 'Copied' : 'Copy all codes' }}
+        </button>
+      </div>
     </div>
 
     <!-- Enrolment in progress -->
@@ -231,7 +284,15 @@ async function copyRecovery() {
   letter-spacing: 0.18em;
   text-align: center;
 }
+.code-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+h4 { margin: 0 0 4px; font-size: 0.95rem; }
+.hint { margin: 0 0 12px; font-size: 0.86rem; line-height: 1.5; color: #5f6275; }
+.replace-form { max-width: 380px; }
+.replace-form .code-buttons { margin-top: 16px; }
 .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 11px 20px;
   border: none;
   border-radius: 10px;
