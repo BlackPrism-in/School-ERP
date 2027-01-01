@@ -399,12 +399,29 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/auth/mfa/begin', async (request) => {
     const principal = request.requirePrincipal()
-    if (principal.user.mfaEnabled) throw badRequest('Two-factor authentication is already on.')
-
+    const { userId, mfaEnabled } = principal.user
     const secret = generateSecret()
-    await request.tx(
-      (tx) => tx`update app_user set mfa_secret = ${secret} where id = ${principal.user.userId}`,
-    )
+
+    if (!mfaEnabled) {
+      await request.tx((tx) => tx`update app_user set mfa_secret = ${secret} where id = ${userId}`)
+    } else {
+      // Moving to a new app. A signed-in browser left open must not be enough,
+      // so it takes a code from the old app, or a recovery code if that is lost.
+      const { code } = z.object({ code: z.string().trim().min(6).max(40) }).parse(request.body ?? {})
+      await request.tx(async (tx) => {
+        const [user] = await tx<{ mfa_secret: string | null; mfa_recovery_codes: string[] | null }[]>`
+          select mfa_secret, mfa_recovery_codes from app_user where id = ${userId} for update
+        `
+        const fromApp = !!user?.mfa_secret && verifyCode(user.mfa_secret, code)
+        const remaining = fromApp ? user.mfa_recovery_codes : spendRecoveryCode(userId, user?.mfa_recovery_codes ?? null, code)
+        if (!fromApp && !remaining) throw badRequest('That code is not valid. Try the next one.')
+        await tx`
+          update app_user set mfa_pending_secret = ${secret}, mfa_pending_until = now() + interval '15 minutes',
+                 mfa_recovery_codes = ${remaining}
+           where id = ${userId}
+        `
+      })
+    }
 
     return {
       secret,
@@ -413,25 +430,33 @@ export async function authRoutes(app: FastifyInstance) {
   })
 
   app.post('/auth/mfa/confirm', async (request) => {
-    const body = z.object({ code: z.string().min(6).max(10) }).parse(request.body)
+    const body = z.object({
+      code: z.string().min(6).max(10),
+      /** The code is from the app being moved to, not the one in use. */
+      newApp: z.boolean().default(false),
+    }).parse(request.body)
     const principal = request.requirePrincipal()
 
     const recoveryCodes = generateRecoveryCodes()
 
     await request.tx(async (tx) => {
       const rows = await tx<{ mfa_secret: string | null }[]>`
-        select mfa_secret from app_user where id = ${principal.user.userId}
+        select ${body.newApp
+          ? tx`case when mfa_pending_until > now() then mfa_pending_secret end`
+          : tx`mfa_secret`} as mfa_secret
+          from app_user where id = ${principal.user.userId} for update
       `
       const secret = rows[0]?.mfa_secret
-      if (!secret) throw badRequest('Start two-factor setup first.')
+      if (!secret) throw badRequest(body.newApp ? 'That took too long. Start again.' : 'Start two-factor setup first.')
       if (!verifyCode(secret, body.code)) throw badRequest('That code is not valid. Try the next one.')
 
       await tx`
         update app_user set mfa_enabled = true, mfa_recovery_codes = ${recoveryCodes.map((c) => hashRecoveryCode(principal.user.userId, c))}
+               ${body.newApp ? tx`, mfa_secret = ${secret}, mfa_pending_secret = null, mfa_pending_until = null` : tx``}
          where id = ${principal.user.userId}
       `
       await writeAudit(tx, {
-        action: 'mfa_enrolled',
+        action: body.newApp ? 'mfa_app_changed' : 'mfa_enrolled',
         entityType: 'app_user',
         entityId: principal.user.userId,
         actorUserId: principal.user.userId,

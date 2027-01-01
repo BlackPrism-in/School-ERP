@@ -370,6 +370,35 @@ describe('MFA', () => {
       app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'mfa@test.school', password: PASSWORD, totp } })
     expect((await signIn(recoveryCodes[1]!)).statusCode).toBe(401)
     expect((await signIn(fresh[0]!)).statusCode).toBe(200)
+
+    // Moving to a new app: proof first, and the old app works until the end.
+    const move = (payload: object) => app.inject({ method: 'POST', url: '/auth/mfa/begin', headers: { cookie }, payload })
+    const finish = (code: string) =>
+      app.inject({ method: 'POST', url: '/auth/mfa/confirm', headers: { cookie }, payload: { code, newApp: true } })
+    expect((await move({})).statusCode).toBe(400)
+    expect((await move({ code: '000000' })).statusCode).toBe(400)
+    expect((await finish(generateCode(secret))).statusCode).toBe(400)
+
+    const moved: string = (await move({ code: generateCode(secret) })).json().secret
+    expect(moved).not.toBe(secret)
+    expect((await signIn(generateCode(moved))).statusCode).toBe(401)
+    expect((await signIn(generateCode(secret))).statusCode).toBe(200)
+    expect((await finish(generateCode(secret))).statusCode).toBe(400)
+    const last: string[] = (await finish(generateCode(moved))).json().recoveryCodes
+    expect(last).toHaveLength(10)
+    expect((await signIn(generateCode(secret))).statusCode).toBe(401)
+    expect((await signIn(fresh[1]!)).statusCode).toBe(401)
+    expect((await signIn(generateCode(moved))).statusCode).toBe(200)
+
+    // Old phone gone: a recovery code starts it, once. Waiting too long ends it.
+    const third: string = (await move({ code: last[0]! })).json().secret
+    expect((await move({ code: last[0]! })).statusCode).toBe(400)
+    await db()`update app_user set mfa_pending_until = now() - interval '1 second' where email = 'mfa@test.school'`
+    expect((await finish(generateCode(third))).statusCode).toBe(400)
+    const [history] = await db()<{ all: string }[]>`
+      select string_agg(coalesce(before_data::text, '') || coalesce(after_data::text, ''), ' ') as all from audit_log
+    `
+    for (const hidden of [moved, third]) expect(history!.all).not.toContain(hidden)
   })
 
   it('tells an admin without MFA to enrol', async () => {

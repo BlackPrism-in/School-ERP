@@ -70,10 +70,11 @@ export const auth = {
   resetPassword: (token: string, newPassword: string) =>
     api.post<{ ok: true; message: string }>('/auth/reset-password', { token, newPassword }),
 
-  mfaBegin: () => api.post<{ secret: string; otpauthUri: string }>('/auth/mfa/begin'),
+  /** `code`: from the current app, or a recovery code. Only needed to move to a new app. */
+  mfaBegin: (code?: string) => api.post<{ secret: string; otpauthUri: string }>('/auth/mfa/begin', { code }),
 
-  mfaConfirm: (code: string) =>
-    api.post<{ ok: true; recoveryCodes: string[] }>('/auth/mfa/confirm', { code }),
+  mfaConfirm: (code: string, newApp = false) =>
+    api.post<{ ok: true; recoveryCodes: string[] }>('/auth/mfa/confirm', { code, newApp }),
 }
 
 export type StudentQuery = {

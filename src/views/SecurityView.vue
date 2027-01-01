@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useMutation } from '@tanstack/vue-query'
-import { CheckCircle2, Copy, Download, KeyRound, LogOut, ShieldCheck, ShieldAlert } from 'lucide-vue-next'
+import { CheckCircle2, Copy, Download, KeyRound, LogOut, ShieldCheck, ShieldAlert, Smartphone } from 'lucide-vue-next'
 import { auth } from '../api/endpoints'
 import { ApiError } from '../api/client'
 import CodeInput from '../components/CodeInput.vue'
@@ -18,23 +18,26 @@ const code = ref('')
 const recoveryCodes = ref<string[]>([])
 const error = ref('')
 const copied = ref(false)
-/** Replacing the recovery codes, as opposed to turning two-factor on. */
-const replacing = ref(false)
+/** What someone who already has two-factor is changing. */
+const changing = ref<'' | 'codes' | 'app'>('')
+const useRecoveryCode = ref(false)
 
 const begin = useMutation({
-  mutationFn: auth.mfaBegin,
+  mutationFn: () => auth.mfaBegin(changing.value === 'app' ? code.value.trim() : undefined),
   onSuccess: (result) => {
+    code.value = ''
     secret.value = result.secret
     otpauthUri.value = result.otpauthUri
     error.value = ''
   },
   onError: (caught) => {
     error.value = caught instanceof ApiError ? caught.message : 'Could not start setup.'
+    code.value = ''
   },
 })
 
 const confirm = useMutation({
-  mutationFn: () => auth.mfaConfirm(code.value.trim()),
+  mutationFn: () => auth.mfaConfirm(code.value.trim(), changing.value === 'app'),
   onSuccess: async (result) => {
     recoveryCodes.value = result.recoveryCodes
     secret.value = ''
@@ -48,8 +51,10 @@ const confirm = useMutation({
   },
 })
 
-function startReplacing() {
-  replacing.value = true
+function start(what: '' | 'codes' | 'app') {
+  changing.value = what
+  useRecoveryCode.value = false
+  secret.value = ''
   code.value = ''
   error.value = ''
 }
@@ -133,7 +138,7 @@ function downloadRecovery() {
     </div>
 
     <!-- Already on -->
-    <div v-if="user?.mfaEnabled && !recoveryCodes.length">
+    <div v-if="user?.mfaEnabled && !recoveryCodes.length && !secret">
       <div class="status-row on">
         <ShieldCheck :size="19" />
         <div>
@@ -144,7 +149,7 @@ function downloadRecovery() {
 
       <h4>Recovery codes</h4>
       <p class="hint">They let you in if you lose your phone. If you didn’t save them, make new ones. The old codes stop working.</p>
-      <button v-if="!replacing" class="action-link" @click="startReplacing"><KeyRound :size="16" /> Make new recovery codes</button>
+      <button v-if="changing !== 'codes'" class="action-link" @click="start('codes')"><KeyRound :size="16" /> Make new recovery codes</button>
       <form v-else class="replace-form" @submit.prevent="confirm.mutate()">
         <p class="hint">Enter the 6-digit code from your authenticator app.</p>
         <CodeInput
@@ -156,7 +161,37 @@ function downloadRecovery() {
           <button class="primary" :disabled="confirm.isPending.value || code.length < 6">
             {{ confirm.isPending.value ? 'Making codes…' : 'Make new codes' }}
           </button>
-          <button type="button" class="action-link" @click="replacing = false">Cancel</button>
+          <button type="button" class="action-link" @click="start('')">Cancel</button>
+        </div>
+      </form>
+
+      <h4 class="next">Authenticator app</h4>
+      <p class="hint">New phone, or a different app? The old one keeps working until the new one is set up.</p>
+      <button v-if="changing !== 'app'" class="action-link" @click="start('app')"><Smartphone :size="16" /> Change authenticator app</button>
+      <form v-else class="replace-form" @submit.prevent="begin.mutate()">
+        <template v-if="useRecoveryCode">
+          <label class="hint" for="recovery-code">Enter one of your saved recovery codes. It can’t be used again.</label>
+          <input
+            id="recovery-code" v-model="code" class="recovery-input" autocomplete="off" autocapitalize="characters"
+            spellcheck="false" placeholder="ABCD-2345-EFGH-6789" required @input="error = ''"
+          />
+        </template>
+        <template v-else>
+          <p class="hint">Enter the 6-digit code from the app you use now.</p>
+          <CodeInput
+            v-model="code" label="Current authentication code" :busy="begin.isPending.value"
+            :invalid="!!error && !code" @update:model-value="error = ''"
+          />
+        </template>
+        <p v-if="error" class="login-error" role="alert">{{ error }}</p>
+        <button type="button" class="switch" @click="useRecoveryCode = !useRecoveryCode; code = ''; error = ''">
+          {{ useRecoveryCode ? 'Use my authenticator app' : 'Lost that phone? Use a recovery code' }}
+        </button>
+        <div class="code-buttons">
+          <button class="primary" :disabled="begin.isPending.value || code.trim().length < 6">
+            {{ begin.isPending.value ? 'Checking…' : 'Continue' }}
+          </button>
+          <button type="button" class="action-link" @click="start('')">Cancel</button>
         </div>
       </form>
     </div>
@@ -166,9 +201,9 @@ function downloadRecovery() {
       <div class="status-row on">
         <CheckCircle2 :size="19" />
         <div>
-          <strong>{{ replacing ? 'Your new recovery codes' : 'Two-factor authentication is now on' }}</strong>
+          <strong>{{ changing === 'app' ? 'Your new authenticator app is ready' : changing ? 'Your new recovery codes' : 'Two-factor authentication is now on' }}</strong>
           <p>Save these recovery codes somewhere safe. Each works once, and this is the only time they’re shown.</p>
-          <p v-if="replacing">Your old codes no longer work.</p>
+          <p v-if="changing">Your old recovery codes no longer work.{{ changing === 'app' ? ' You can delete the old EduNova entry from your old app.' : '' }}</p>
         </div>
       </div>
       <ul class="codes">
@@ -195,16 +230,17 @@ function downloadRecovery() {
             <code class="secret">{{ secret }}</code>
           </details>
         </li>
-        <li>Enter the 6-digit code it shows.</li>
+        <li>Enter the 6-digit code it shows{{ changing === 'app' ? ' for the new entry' : '' }}.</li>
       </ol>
 
       <form class="confirm-form" @submit.prevent="confirm.mutate()">
-        <input v-model="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="6" required />
+        <input v-model="code" aria-label="Code from the app" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="6" required />
         <button class="primary" :disabled="confirm.isPending.value || code.length < 6">
-          {{ confirm.isPending.value ? 'Verifying…' : 'Verify and turn on' }}
+          {{ confirm.isPending.value ? 'Verifying…' : changing === 'app' ? 'Use this app' : 'Verify and turn on' }}
         </button>
+        <button v-if="changing === 'app'" type="button" class="action-link" @click="start('')">Cancel</button>
       </form>
-      <p v-if="error" class="login-error">{{ error }}</p>
+      <p v-if="error" class="login-error" role="alert">{{ error }}</p>
     </div>
 
     <!-- Not set up -->
@@ -287,6 +323,10 @@ function downloadRecovery() {
 .code-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 h4 { margin: 0 0 4px; font-size: 0.95rem; }
 .hint { margin: 0 0 12px; font-size: 0.86rem; line-height: 1.5; color: #5f6275; }
+h4.next { margin-top: 24px; }
+label.hint { display: block; }
+.recovery-input { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 10px; border: 1px solid #8a8fa3; font: inherit; letter-spacing: 0.06em; }
+.switch { margin-top: 12px; padding: 4px 0; border: none; background: none; color: inherit; font: inherit; font-size: 0.86rem; text-decoration: underline; cursor: pointer; }
 .replace-form { max-width: 380px; }
 .replace-form .code-buttons { margin-top: 16px; }
 .primary {

@@ -391,6 +391,31 @@ test.describe('Account security', () => {
     expect(fresh).toHaveLength(10)
     expect(fresh.filter((c) => shown.includes(c))).toEqual([])
 
+    // A new phone: prove it with the old app, scan, confirm with the new one.
+    await page.reload()
+    await page.getByRole('button', { name: 'Change authenticator app' }).click()
+    await page.getByLabel('Current authentication code').fill(generateCode(secret!.trim()))
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible()
+    const moved = (await page.locator('code.secret').textContent())!.trim()
+    expect(moved).not.toBe(secret!.trim())
+    expect(await scan(page)).toEqual([])
+    await page.getByLabel('Code from the app').fill(generateCode(moved))
+    await page.getByRole('button', { name: 'Use this app' }).click()
+    await expect(page.getByText('Your new authenticator app is ready')).toBeVisible()
+    const last = await downloadCodes(page)
+
+    // The old phone is lost: a recovery code does instead.
+    await page.reload()
+    await page.getByRole('button', { name: 'Change authenticator app' }).click()
+    await page.getByRole('button', { name: /Use a recovery code/ }).click()
+    expect(await scan(page)).toEqual([])
+    await page.getByLabel(/saved recovery codes/).fill(last[0]!)
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('button', { name: 'Change authenticator app' })).toBeVisible()
+
     await page.goto('/app/students')
     await expect(page).toHaveURL(/\/app\/students$/)
   })

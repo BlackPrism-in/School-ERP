@@ -20,6 +20,7 @@ export type AuditEvent = {
     | 'password_reset_requested'
     | 'password_reset_completed'
     | 'mfa_enrolled'
+    | 'mfa_app_changed'
     | 'mfa_failed'
     | 'sensitive_read'
     | 'export'
