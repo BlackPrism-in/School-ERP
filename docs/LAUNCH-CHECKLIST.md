@@ -54,7 +54,7 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
 - [x] The link in the password-reset email opens a working page.
 - [x] The strict sign-in limit no longer counts page loads, so a school's shared Wi-Fi does not sign people out.
 - [x] Missing files return 404 on the website.
-- [ ] Put the API and the database in the same region: Render is in Singapore, Supabase in Mumbai, and the dashboard takes about 2 s.
+- [ ] Put the API and the database in the same region: Render is in Singapore, Supabase in Mumbai. The dashboard now takes about 0.5 s (was 2 s).
 - [ ] Delete the stale `api.schooldemo` DNS record and the old EduNova project in the other Vercel account.
 
 ## Found while testing the principal and teacher (1 Jan 2027)
@@ -72,13 +72,13 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 - [x] **A5 Clearing a student detail doesn't save.** An emptied City came back after saving.
 - [x] **A6 Absent students get a rank and grade E.** Show "Absent" with no rank or grade.
 - [x] **A7 Recovery codes** stored hashed, and check whether `trustProxy: true` lets someone get round the sign-in limits. Both done, and the change history no longer copies login details.
-- [ ] **A8 Renew two-factor.** "Change authenticator app" is built (needs migration 0021 and the next deploy). Then everyone with two-factor uses it once, which also gives new recovery codes.
+- [ ] **A8 Renew two-factor.** "Change authenticator app" is live (2 Jan 2027). Still to do: everyone with two-factor uses it once, which also gives new recovery codes.
 - [x] **A9 The right day before 5:30 am.** The server used the UTC date, so from midnight to 5:30 am in India it refused today's attendance and put the daybook on yesterday.
 
 **B. Speed**
 
 - [ ] **B1 API and database in the same region.** Render has no Mumbai region and the database is there. Choice: move the API to a small server in Mumbai (AWS Lightsail, about $7 a month, which also settles B3), or stay on Render.
-- [x] **B2 Fewer database trips per request.** From 21 on average to 7; the dashboard from 29 to 6. A test keeps it that way. No Redis needed: it would have to remember who is signed in, so a blocked account would keep working for a while.
+- [x] **B2 Fewer database trips per request.** From 21 on average to 7; the dashboard from 29 to 6. Measured live on 2 Jan 2027: dashboard 2.0 s to 0.5 s, lists 1.3 s to 0.5 s. A test keeps it that way. No Redis needed: it would have to remember who is signed in, so a blocked account would keep working for a while.
 - [ ] **B3 A server that never sleeps** before any school demo.
 
 **C. Everyday polish**

@@ -19,8 +19,8 @@
 | Area | State |
 |---|---|
 | Live demo web (schooldemo.blackprism.in) | 🟢 Up (HTTP 200, 15 Dec) |
-| Live demo API (edunova-api on Render, Singapore) | 🟡 Up on the free plan, so it sleeps; requests take 1.1–3.5 s |
-| Database (Supabase EduNova, Mumbai, free plan) | 🟢 Up, migrations 0001–0019 applied; free plan pauses when unused |
+| Live demo API (edunova-api on Render, Singapore) | 🟡 Up on the free plan, so it sleeps; awake, most pages take 0.5–0.7 s |
+| Database (Supabase EduNova, Mumbai, free plan) | 🟢 Up, migrations 0001–0021 applied; free plan pauses when unused |
 | Office web app (8 modules) | 🟢 Built, demo-ready |
 | Parent / teacher mobile apps | 🟡 Teacher app tested on an Android phone against the live school (1 Jan 2027); parent app still to test. Teacher design: [TEACHER-MODULE.md](TEACHER-MODULE.md) |
 | Online payments, messaging, Tally | 🟡 Razorpay payments and phone alerts built, waiting for keys; WhatsApp used for sign-in codes only; Tally not started |
