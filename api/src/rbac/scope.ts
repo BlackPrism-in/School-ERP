@@ -25,70 +25,63 @@ export type AccessScope =
 
 const SCHOOL_WIDE: readonly RoleKey[] = ['superadmin', 'admin', 'accountant']
 
-export async function resolveAccessScope(
-  tx: Tx,
-  input: { userId: string; roles: RoleKey[] },
-): Promise<AccessScope> {
-  if (input.roles.some((r) => SCHOOL_WIDE.includes(r))) return { kind: 'all' }
+export type ScopeColumns = {
+  section_ids: string[] | null
+  cover_ids: string[] | null
+  enrolment_ids: string[] | null
+}
 
-  if (input.roles.includes('teacher')) {
-    const rows = await tx<{ section_id: string }[]>`
-      select distinct section_id from (
-        select ta.section_id
-          from teaching_assignment ta
-          join staff st on st.id = ta.staff_id
-          join academic_session s on s.id = ta.session_id and s.is_current
-         where st.user_id = ${input.userId}
-        union
-        select sec.id
-          from section sec
-          join staff st on st.id = sec.class_teacher_id
-          join academic_session s on s.id = sec.session_id and s.is_current
-         where st.user_id = ${input.userId}
-      ) scoped
-    `
-    const sectionIds = rows.map((r) => r.section_id)
-    const covers = await tx<{ section_id: string }[]>`
-      select distinct te.section_id
-        from substitution su
-        join timetable_entry te on te.id = su.timetable_entry_id
-        join staff st on st.id = su.staff_id
-        join tenant t on t.id = su.tenant_id
-       where st.user_id = ${input.userId}
-         and su.date = (now() at time zone t.timezone)::date
-    `
-    return {
-      kind: 'sections',
-      sectionIds,
-      coverIds: covers.map((r) => r.section_id).filter((id) => !sectionIds.includes(id)),
-    }
+/**
+ * The ids behind a person's scope, as columns of the sign-in query, which has
+ * the session as `s` and the roles as `held`. Only the ones their roles need
+ * are worked out; accessScope() below decides which apply.
+ */
+export const scopeColumns = (tx: Tx) => tx`
+  case when 'teacher' = any(held.roles) then array(
+    select ta.section_id
+      from teaching_assignment ta
+      join staff st on st.id = ta.staff_id
+      join academic_session y on y.id = ta.session_id and y.is_current
+     where st.user_id = s.user_id
+    union
+    select sec.id
+      from section sec
+      join staff st on st.id = sec.class_teacher_id
+      join academic_session y on y.id = sec.session_id and y.is_current
+     where st.user_id = s.user_id
+  ) end as section_ids,
+  case when 'teacher' = any(held.roles) then array(
+    select distinct te.section_id
+      from substitution su
+      join timetable_entry te on te.id = su.timetable_entry_id
+      join staff st on st.id = su.staff_id
+      join tenant t on t.id = su.tenant_id
+     where st.user_id = s.user_id
+       and su.date = (now() at time zone t.timezone)::date
+  ) end as cover_ids,
+  case when 'student' = any(held.roles) then array(
+    select e.id
+      from enrolment e
+      join student st on st.id = e.student_id
+      join academic_session y on y.id = e.session_id and y.is_current
+     where st.user_id = s.user_id
+  ) when 'guardian' = any(held.roles) then array(
+    select e.id
+      from enrolment e
+      join student_guardian sg on sg.student_id = e.student_id
+      join guardian g on g.id = sg.guardian_id
+      join academic_session y on y.id = e.session_id and y.is_current
+     where g.user_id = s.user_id
+  ) end as enrolment_ids`
+
+export function accessScope(roles: RoleKey[], ids: ScopeColumns): AccessScope {
+  if (roles.some((r) => SCHOOL_WIDE.includes(r))) return { kind: 'all' }
+  if (roles.includes('teacher')) {
+    const sectionIds = ids.section_ids ?? []
+    return { kind: 'sections', sectionIds, coverIds: (ids.cover_ids ?? []).filter((id) => !sectionIds.includes(id)) }
   }
-
-  if (input.roles.includes('student')) {
-    const rows = await tx<{ id: string }[]>`
-      select e.id
-        from enrolment e
-        join student st on st.id = e.student_id
-        join academic_session s on s.id = e.session_id and s.is_current
-       where st.user_id = ${input.userId}
-    `
-    return { kind: 'enrolments', enrolmentIds: rows.map((r) => r.id) }
-  }
-
-  if (input.roles.includes('guardian')) {
-    const rows = await tx<{ id: string }[]>`
-      select e.id
-        from enrolment e
-        join student_guardian sg on sg.student_id = e.student_id
-        join guardian g on g.id = sg.guardian_id
-        join academic_session s on s.id = e.session_id and s.is_current
-       where g.user_id = ${input.userId}
-    `
-    return { kind: 'enrolments', enrolmentIds: rows.map((r) => r.id) }
-  }
-
   // A user with no scope-bearing role sees nothing, rather than everything.
-  return { kind: 'enrolments', enrolmentIds: [] }
+  return { kind: 'enrolments', enrolmentIds: ids.enrolment_ids ?? [] }
 }
 
 /**

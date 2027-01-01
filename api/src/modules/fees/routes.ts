@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
 import { assertSchoolWide, assertStudentInScope } from '../../rbac/scope.js'
 import type { Tx } from '../../db/client.js'
-import { schoolToday } from '../../lib/school-day.js'
+import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { alertFamilies } from '../alerts/alerts.js'
 import { nextNumber, recordPayment, refreshInvoiceStatuses } from './receipts.js'
 
@@ -204,11 +204,11 @@ export async function feeRoutes(app: FastifyInstance) {
 
         const [invoice] = await tx<{ id: string }[]>`
           insert into invoice (tenant_id, session_id, enrolment_id, fee_instalment_id,
-                               invoice_no, due_date, gross_amount, concession_amount,
+                               invoice_no, issue_date, due_date, gross_amount, concession_amount,
                                fine_amount, status, created_by)
           values (app_current_tenant(), ${structure.session_id}, ${enrolment.id},
-                  ${instalment?.id ?? null}, ${invoiceNo},
-                  ${instalment?.due_date ?? new Date().toISOString().slice(0, 10)},
+                  ${instalment?.id ?? null}, ${invoiceNo}, ${schoolDate(tx)},
+                  ${instalment ? tx`${instalment.due_date}` : schoolDate(tx)},
                   0, 0, 0, 'issued', ${principal.user.userId})
           returning id
         `
@@ -397,10 +397,11 @@ export async function feeRoutes(app: FastifyInstance) {
     const query = z
       .object({ date: z.string().date().optional() })
       .parse(request.query)
-    const date = query.date ?? new Date().toISOString().slice(0, 10)
 
     return request.tx(async (tx) => {
-      const rows = await tx<Record<string, unknown>[]>`
+      const date = query.date ?? (await schoolToday(tx))
+      const [rows, byMethod, [total]] = await Promise.all([
+        tx<Record<string, unknown>[]>`
         select p.receipt_no as "receiptNo", p.amount::text as amount, p.method, p.status,
                trim(st.first_name || ' ' || coalesce(st.last_name, '')) as "studentName",
                st.admission_no as "admissionNo", ${collectedBy(tx)} as "collectedBy"
@@ -410,20 +411,19 @@ export async function feeRoutes(app: FastifyInstance) {
           left join app_user u on u.id = p.collected_by
          where p.paid_on = ${date}
          order by p.created_at
-      `
-
-      const byMethod = await tx<{ method: string; total: string; count: string }[]>`
+      `,
+        tx<{ method: string; total: string; count: string }[]>`
         select method, sum(amount)::text as total, count(*) as count
           from payment
          where paid_on = ${date} and status = 'completed'
          group by method order by method
-      `
-
-      const [total] = await tx<{ collected: string; reversed: string }[]>`
+      `,
+        tx<{ collected: string; reversed: string }[]>`
         select coalesce(sum(amount) filter (where status = 'completed'), 0)::text as collected,
                coalesce(sum(amount) filter (where status = 'reversed'), 0)::text as reversed
           from payment where paid_on = ${date}
-      `
+      `,
+      ])
 
       return {
         date,
@@ -444,7 +444,7 @@ export async function feeRoutes(app: FastifyInstance) {
                cl.name as "className", sec.name as "sectionName",
                sum(b.balance_amount)::text as outstanding,
                min(i.due_date) as "earliestDue",
-               min(i.due_date) < current_date as overdue
+               min(i.due_date) < ${schoolDate(tx)} as overdue
           from invoice_balance b
           join invoice i on i.id = b.invoice_id
           join enrolment e on e.id = b.enrolment_id

@@ -7,6 +7,7 @@ import {
   login,
   makeApp,
   resetSchool,
+  schoolDay,
   type Fixture,
 } from './helpers.js'
 
@@ -406,7 +407,7 @@ describe('permissions and reporting', () => {
   })
 
   it('totals the daybook by method', async () => {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = schoolDay()
     const res = await app.inject({
       method: 'GET',
       url: `/fees/daybook?date=${today}`,

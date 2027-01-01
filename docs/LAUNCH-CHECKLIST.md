@@ -72,12 +72,13 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 - [x] **A5 Clearing a student detail doesn't save.** An emptied City came back after saving.
 - [x] **A6 Absent students get a rank and grade E.** Show "Absent" with no rank or grade.
 - [x] **A7 Recovery codes** stored hashed, and check whether `trustProxy: true` lets someone get round the sign-in limits. Both done, and the change history no longer copies login details.
-- [ ] **A8 Renew two-factor.** Everyone who has it makes new recovery codes (possible now). Then add a "Change authenticator app" button, which doesn't exist yet, and everyone uses it once.
+- [ ] **A8 Renew two-factor.** "Change authenticator app" is built (needs migration 0021 and the next deploy). Then everyone with two-factor uses it once, which also gives new recovery codes.
+- [x] **A9 The right day before 5:30 am.** The server used the UTC date, so from midnight to 5:30 am in India it refused today's attendance and put the daybook on yesterday.
 
 **B. Speed**
 
-- [ ] **B1 API and database in the same region.** Signed-in requests take 1.1 to 3.5 s (target under 0.3 s), while `/health`, which skips the database, takes 0.2 s.
-- [ ] **B2 Fewer database trips per request** (sign-in, roles and scope are looked up one after another).
+- [ ] **B1 API and database in the same region.** Render has no Mumbai region and the database is there. Choice: move the API to a small server in Mumbai (AWS Lightsail, about $7 a month, which also settles B3), or stay on Render.
+- [x] **B2 Fewer database trips per request.** From 21 on average to 7; the dashboard from 29 to 6. A test keeps it that way. No Redis needed: it would have to remember who is signed in, so a blocked account would keep working for a while.
 - [ ] **B3 A server that never sleeps** before any school demo.
 
 **C. Everyday polish**

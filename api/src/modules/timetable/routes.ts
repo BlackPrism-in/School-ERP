@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { Tx } from '../../db/client.js'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
-import { schoolToday } from '../../lib/school-day.js'
+import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { assertSectionInScope } from '../../rbac/scope.js'
 import { alertUsers } from '../alerts/alerts.js'
 
@@ -131,8 +131,9 @@ export async function timetableRoutes(app: FastifyInstance) {
   app.get('/timetable/mine', async (request) => {
     const { user } = request.requirePrincipal()
     return request.tx(async (tx) => {
-      const today = await schoolToday(tx)
-      const entries = await tx<Record<string, unknown>[]>`
+      const [today, entries, covers] = await Promise.all([
+        schoolToday(tx),
+        tx<Record<string, unknown>[]>`
         select te.id, te.weekday, p.name as "periodName", to_char(p.start_time, 'HH24:MI') as "startTime",
                to_char(p.end_time, 'HH24:MI') as "endTime", sub.name as "subjectName",
                te.section_id as "sectionId", cl.name as "className", sec.name as "sectionName"
@@ -144,8 +145,8 @@ export async function timetableRoutes(app: FastifyInstance) {
           join section sec on sec.id = te.section_id and sec.deleted_at is null
           join class_level cl on cl.id = sec.class_level_id
          order by te.weekday, p.sort_order, p.start_time
-      `
-      const covers = await tx<Record<string, unknown>[]>`
+      `,
+        tx<Record<string, unknown>[]>`
         select su.id, to_char(su.date, 'YYYY-MM-DD') as date, p.name as "periodName",
                to_char(p.start_time, 'HH24:MI') as "startTime", to_char(p.end_time, 'HH24:MI') as "endTime",
                sub.name as "subjectName", te.section_id as "sectionId", cl.name as "className", sec.name as "sectionName",
@@ -158,9 +159,10 @@ export async function timetableRoutes(app: FastifyInstance) {
           join section sec on sec.id = te.section_id
           join class_level cl on cl.id = sec.class_level_id
           left join staff away on away.id = te.staff_id
-         where su.date >= ${today}::date
+         where su.date >= ${schoolDate(tx)}
          order by su.date, p.sort_order, p.start_time
-      `
+      `,
+      ])
       return { today, entries, covers }
     })
   })

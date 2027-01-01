@@ -13,6 +13,10 @@ function calendar(iso: string): Date {
   return new Date(y!, m! - 1, d!)
 }
 
+/** A day on this device's calendar. toISOString() gives the UTC one, which is yesterday until 5:30 am in India. */
+export const isoDay = (d = new Date()) =>
+  [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+
 export const shortDay = (iso: string) => calendar(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
 export const fullDay = (iso: string) => calendar(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 export const dayRange = (from: string, to: string) => (from === to ? shortDay(from) : `${shortDay(from)} to ${shortDay(to)}`)

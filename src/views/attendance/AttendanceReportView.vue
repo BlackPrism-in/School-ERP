@@ -3,15 +3,16 @@ import { computed, ref, watch } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { BarChart3, Download } from 'lucide-vue-next'
 import { attendance, school } from '../../api/endpoints'
+import { isoDay } from '../../lib/format'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
 const today = new Date()
-const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0, 10)
+const monthStart = isoDay(new Date(today.getFullYear(), today.getMonth(), 1))
 
 const sectionId = ref('')
 const from = ref(monthStart)
-const to = ref(today.toISOString().slice(0, 10))
+const to = ref(isoDay(today))
 
 const { data: sections } = useQuery({
   queryKey: ['school', 'sections'],

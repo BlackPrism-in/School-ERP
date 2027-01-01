@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { env } from '../../env.js'
 import { assertRegisterInScope, assertSectionInScope } from '../../rbac/scope.js'
-import { schoolToday } from '../../lib/school-day.js'
+import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { alertFamilies, withdrawAlerts } from '../alerts/alerts.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
@@ -51,6 +51,7 @@ type SectionContext = {
   session_name: string
   start_date: Date
   end_date: Date
+  today: string
 }
 
 /** Changes whenever any mark in the register is added or edited. */
@@ -83,7 +84,8 @@ async function loadSectionForDate(
   const [section] = await tx<SectionContext[]>`
     select sec.id, sec.session_id, sec.name,
            cl.name as class_name,
-           s.name as session_name, s.start_date, s.end_date
+           s.name as session_name, s.start_date, s.end_date,
+           to_char(${schoolDate(tx)}, 'YYYY-MM-DD') as today
       from section sec
       join class_level cl on cl.id = sec.class_level_id
       join academic_session s on s.id = sec.session_id
@@ -98,7 +100,7 @@ async function loadSectionForDate(
     )
   }
 
-  if (date > new Date().toISOString().slice(0, 10)) {
+  if (date > section.today) {
     throw badRequest('Attendance cannot be recorded for a future date.', 'future_date')
   }
 
@@ -122,8 +124,11 @@ export async function attendanceRoutes(app: FastifyInstance) {
     const query = registerQuery.parse(request.query)
 
     return request.tx(async (tx) => {
+      // Asked together, but whether they may see this class is decided first.
+      const loading = loadSectionForDate(tx, query.sectionId, query.date)
+      loading.catch(() => {})
       assertRegisterInScope(principal.scope, query.sectionId, query.date === (await schoolToday(tx)))
-      const { section, holiday } = await loadSectionForDate(tx, query.sectionId, query.date)
+      const { section, holiday } = await loading
 
       const rows = await tx<
         {

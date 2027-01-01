@@ -6,6 +6,7 @@ import { CalendarOff, Check, CheckCheck, ClipboardCheck, Info, Save, ShieldAlert
 import { attendance, school, type RegisterEntry } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import type { AttendanceStatus } from '../../api/types'
+import { isoDay } from '../../lib/format'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
@@ -13,7 +14,7 @@ const route = useRoute()
 const router = useRouter()
 const queryClient = useQueryClient()
 
-const today = new Date().toISOString().slice(0, 10)
+const today = isoDay()
 
 const sectionId = ref(String(route.query.section ?? ''))
 const date = ref(String(route.query.date ?? today))

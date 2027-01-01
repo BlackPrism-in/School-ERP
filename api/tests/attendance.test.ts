@@ -9,6 +9,7 @@ import {
   login,
   makeApp,
   resetSchool,
+  schoolDay,
   type Fixture,
 } from './helpers.js'
 
@@ -140,7 +141,7 @@ describe('register', () => {
  */
 describe('date rules', () => {
   it('refuses a future date', async () => {
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+    const tomorrow = schoolDay(1)
     const res = await save(teacherCookie, {
       sectionId: fixture.sectionA,
       date: tomorrow,

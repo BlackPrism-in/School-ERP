@@ -2,9 +2,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 import { withContext, withoutContext } from '../db/context.js'
 import type { Tx } from '../db/client.js'
-import { lookupSession, loadSessionUser, type SessionUser } from '../auth/session.js'
+import { loadPrincipal, type SessionUser } from '../auth/session.js'
 import { clearSessionCookie, setSessionCookie } from '../auth/cookie.js'
-import { resolveAccessScope, type AccessScope } from '../rbac/scope.js'
+import type { AccessScope } from '../rbac/scope.js'
 import { MFA_REQUIRED_ROLES, type Permission, type RoleKey } from '../rbac/permissions.js'
 import { env } from '../env.js'
 import { forbidden, unauthorized, AppError } from '../lib/errors.js'
@@ -92,62 +92,19 @@ export const contextPlugin = fp(async (app: FastifyInstance) => {
     const token = request.cookies[env().SESSION_COOKIE_NAME] ?? bearer
     if (!token) throw unauthorized()
 
-    const expired = () => {
+    // Under this school's policies, so a session minted for another school is
+    // not found.
+    const resolved = await withContext({ tenantId: request.tenantId, userId: null }, (tx) => loadPrincipal(tx, token))
+    if (!resolved) {
       clearSessionCookie(reply)
-      return unauthorized('Your session has expired. Please sign in again.')
+      throw unauthorized('Your session has expired. Please sign in again.')
     }
-
-    // Phase 1: no tenant context yet — the session row is what tells us which
-    // tenant this request belongs to.
-    const ref = await withoutContext((tx) => lookupSession(tx, token))
-    if (!ref) throw expired()
-
-    // A session minted for another school must never be honoured here.
-    if (ref.tenantId !== request.tenantId) {
-      clearSessionCookie(reply)
-      throw unauthorized()
-    }
-
-    // Phase 2: everything else runs under that tenant's policies.
-    const resolved = await withContext(
-      { tenantId: ref.tenantId, userId: ref.userId },
-      async (tx) => {
-        const user = await loadSessionUser(tx, ref)
-        if (!user) return null
-
-        const roleRows = await tx<{ key: RoleKey }[]>`
-          select r.key from user_role ur join role r on r.id = ur.role_id
-           where ur.user_id = ${user.userId}
-        `
-        const permRows = await tx<{ permission_key: Permission }[]>`
-          select distinct rp.permission_key
-            from user_role ur
-            join role_permission rp on rp.role_id = ur.role_id
-           where ur.user_id = ${user.userId}
-        `
-        const roleKeys = roleRows.map((r) => r.key)
-        return {
-          user,
-          roles: roleKeys,
-          permissions: new Set(permRows.map((r) => r.permission_key)),
-          scope: await resolveAccessScope(tx, { userId: user.userId, roles: roleKeys }),
-        }
-      },
-    )
-
-    if (!resolved) throw expired()
 
     // The browser drops the cookie at its own expiry, so a session extended in
     // the database must be extended in the browser too.
     if (resolved.user.renewedUntil) setSessionCookie(reply, token, resolved.user.renewedUntil)
 
-    request.principal = {
-      user: resolved.user,
-      sessionId: ref.sessionId,
-      roles: resolved.roles,
-      permissions: resolved.permissions,
-      scope: resolved.scope,
-    }
+    request.principal = { ...resolved, permissions: new Set(resolved.permissions) }
 
     /**
      * A user under a forced password change is authenticated but may do

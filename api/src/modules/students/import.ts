@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { normalizeIndianMobile } from '../../lib/phone.js'
 import { badRequest } from '../../lib/errors.js'
 import type { Tx } from '../../db/client.js'
+import { schoolDate } from '../../lib/school-day.js'
 
 /**
  * Bulk student import.
@@ -199,7 +200,7 @@ export async function studentImportRoutes(app: FastifyInstance) {
           insert into student (tenant_id, admission_no, first_name, last_name,
                                date_of_birth, gender, admission_date)
           values (app_current_tenant(), ${row.admissionNo}, ${row.firstName},
-                  ${row.lastName ?? null}, ${row._dob}, ${row._gender}, current_date)
+                  ${row.lastName ?? null}, ${row._dob}, ${row._gender}, ${schoolDate(tx)})
           returning id
         `
 

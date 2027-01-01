@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { Tx } from '../db/client.js'
 import { env } from '../env.js'
+import type { Permission, RoleKey } from '../rbac/permissions.js'
+import { accessScope, scopeColumns, type AccessScope, type ScopeColumns } from '../rbac/scope.js'
 
 /**
  * Lucia-style opaque sessions.
@@ -11,11 +13,9 @@ import { env } from '../env.js'
  * school admin disabling a compromised account cannot wait for a token to
  * expire on its own.
  *
- * Validation is deliberately two-phase. Phase 1 reads `user_session` alone,
- * with no tenant context — the session row is what *tells* us the tenant.
- * Joining `app_user` here would hit its RLS policy while app.tenant_id is
- * still null and return nothing. Phase 2 loads the user inside that tenant's
- * context, where the normal policies apply.
+ * Every request asks the database again, with no cache, so a disabled account
+ * or a changed role takes effect on the very next request. To keep that cheap
+ * it is a single query: see loadPrincipal.
  */
 
 const HOUR_MS = 3_600_000
@@ -30,14 +30,6 @@ export type SessionUser = {
   mfaEnabled: boolean
   /** Set when this request extended the session; the cookie must follow. */
   renewedUntil?: Date
-}
-
-export type SessionRef = {
-  sessionId: string
-  userId: string
-  tenantId: string
-  expiresAt: Date
-  createdAt: Date
 }
 
 export function generateSessionToken(): string {
@@ -64,66 +56,63 @@ export async function createSession(
   return { token, expiresAt }
 }
 
+export type Loaded = { sessionId: string; user: SessionUser; roles: RoleKey[]; permissions: Permission[]; scope: AccessScope }
+
 /**
- * Phase 1 — resolve a token to its session row. Runs without tenant context,
- * relying on the `session_lookup` policy from migration 0010. Expired
- * sessions are deleted on sight rather than left for a cron job.
+ * Who is asking, and what they may do and see. Null when the session is
+ * unknown, expired, or its account is gone or not active; such sessions are
+ * deleted on sight rather than left for a cron job.
  */
-export async function lookupSession(tx: Tx, token: string): Promise<SessionRef | null> {
+export async function loadPrincipal(tx: Tx, token: string): Promise<Loaded | null> {
   const id = hashToken(token)
 
-  const rows = await tx<
-    { id: string; user_id: string; tenant_id: string; expires_at: Date; created_at: Date }[]
-  >`select id, user_id, tenant_id, expires_at, created_at from user_session where id = ${id}`
+  // Sent together with the query below. At most one write per person every
+  // five minutes, not one per request.
+  void tx`
+    update user_session set last_seen_at = now() where id = ${id} and last_seen_at < now() - interval '5 minutes'
+  `.execute()
 
-  const row = rows[0]
-  if (!row) return null
-
-  if (row.expires_at.getTime() <= Date.now()) {
-    await tx`delete from user_session where id = ${id}`
-    return null
-  }
-
-  return {
-    sessionId: row.id,
-    userId: row.user_id,
-    tenantId: row.tenant_id,
-    expiresAt: row.expires_at,
-    createdAt: row.created_at,
-  }
-}
-
-/**
- * Phase 2 — load the user inside their tenant's context and refresh the
- * session's expiry if it is close enough to warrant a write.
- */
-export async function loadSessionUser(tx: Tx, ref: SessionRef): Promise<SessionUser | null> {
-  const rows = await tx<
-    {
-      id: string
+  const [row] = await tx<
+    ({
+      session_user: string
+      expires_at: Date
+      created_at: Date
+      /** Null when the account was deleted. */
+      id: string | null
       tenant_id: string
       display_name: string
       email: string | null
       status: string
       must_change_password: boolean
       mfa_enabled: boolean
-    }[]
+      roles: RoleKey[]
+      permissions: Permission[]
+    } & ScopeColumns)[]
   >`
-    select id, tenant_id, display_name, email, status, must_change_password, mfa_enabled
-      from app_user
-     where id = ${ref.userId} and deleted_at is null
+    select s.user_id as session_user, s.expires_at, s.created_at,
+           u.id, s.tenant_id, u.display_name, u.email, u.status, u.must_change_password, u.mfa_enabled,
+           held.roles,
+           array(select distinct rp.permission_key
+                   from user_role ur join role_permission rp on rp.role_id = ur.role_id
+                  where ur.user_id = s.user_id) as permissions,
+           ${scopeColumns(tx)}
+      from user_session s
+      left join app_user u on u.id = s.user_id and u.deleted_at is null
+      cross join lateral (
+        select array(select r.key from user_role ur join role r on r.id = ur.role_id where ur.user_id = s.user_id) as roles
+      ) held
+     where s.id = ${id}
   `
+  if (!row) return null
 
-  const row = rows[0]
-  if (!row) {
-    await tx`delete from user_session where id = ${ref.sessionId}`
+  if (row.expires_at.getTime() <= Date.now() || !row.id) {
+    await invalidateSession(tx, id)
     return null
   }
-
   // A disabled or locked account loses every existing session immediately,
   // not at next expiry.
   if (row.status !== 'active') {
-    await tx`delete from user_session where user_id = ${row.id}`
+    await invalidateAllUserSessions(tx, row.session_user)
     return null
   }
 
@@ -133,24 +122,28 @@ export async function loadSessionUser(tx: Tx, ref: SessionRef): Promise<SessionU
   // An optional hard limit from sign-in. Off by default: people stay signed
   // in until they sign out, as long as they keep using it.
   const maxDays = env().SESSION_MAX_DAYS
-  const cap = maxDays ? ref.createdAt.getTime() + maxDays * 24 * HOUR_MS : Number.POSITIVE_INFINITY
+  const cap = maxDays ? row.created_at.getTime() + maxDays * 24 * HOUR_MS : Number.POSITIVE_INFINITY
   let renewedUntil: Date | undefined
-  if (ref.expiresAt.getTime() - Date.now() < renewWithin && ref.expiresAt.getTime() < cap) {
+  if (row.expires_at.getTime() - Date.now() < renewWithin && row.expires_at.getTime() < cap) {
     renewedUntil = new Date(Math.min(Date.now() + env().SESSION_TTL_HOURS * HOUR_MS, cap))
-    await tx`update user_session set expires_at = ${renewedUntil}, last_seen_at = now() where id = ${ref.sessionId}`
-  } else {
-    await tx`update user_session set last_seen_at = now() where id = ${ref.sessionId}`
+    await tx`update user_session set expires_at = ${renewedUntil} where id = ${id}`
   }
 
   return {
-    userId: row.id,
-    tenantId: row.tenant_id,
-    displayName: row.display_name,
-    email: row.email,
-    status: row.status,
-    mustChangePassword: row.must_change_password,
-    mfaEnabled: row.mfa_enabled,
-    renewedUntil,
+    sessionId: id,
+    user: {
+      userId: row.id,
+      tenantId: row.tenant_id,
+      displayName: row.display_name,
+      email: row.email,
+      status: row.status,
+      mustChangePassword: row.must_change_password,
+      mfaEnabled: row.mfa_enabled,
+      renewedUntil,
+    },
+    roles: row.roles,
+    permissions: row.permissions,
+    scope: accessScope(row.roles, row),
   }
 }
 

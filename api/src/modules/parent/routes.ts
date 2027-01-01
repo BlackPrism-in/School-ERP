@@ -6,7 +6,7 @@ import { schoolProfile } from '../school/routes.js'
 import { attachments } from '../files/routes.js'
 import { onlinePaymentOffer } from '../fees/online.js'
 import { timetableOf } from '../timetable/routes.js'
-import { schoolToday } from '../../lib/school-day.js'
+import { schoolDate, schoolToday } from '../../lib/school-day.js'
 
 /**
  * What a parent sees in the app: their own children, and nothing else.
@@ -110,54 +110,59 @@ export async function parentRoutes(app: FastifyInstance) {
     const { user } = request.requirePrincipal()
     const { studentId } = idParam.parse(request.params)
     return request.tx(async (tx) => {
-      const child = await childOf(tx, user.userId, studentId)
-      const [todayRow] = await tx<{ today: string; weekStart: string }[]>`
-        select to_char(d, 'YYYY-MM-DD') as today,
-               to_char(date_trunc('week', d)::date, 'YYYY-MM-DD') as "weekStart"
-          from (select (now() at time zone t.timezone)::date as d from tenant t where t.id = app_current_tenant()) x
-      `
-      const today = todayRow!.today
+      const [child, [day]] = await Promise.all([
+        childOf(tx, user.userId, studentId),
+        tx<{ today: string; weekStart: string }[]>`
+          select to_char(d, 'YYYY-MM-DD') as today,
+                 to_char(date_trunc('week', d)::date, 'YYYY-MM-DD') as "weekStart"
+            from (select ${schoolDate(tx)} as d) x
+        `,
+      ])
+      const { today, weekStart } = day!
 
-      const week = child.enrolmentId
-        ? await tx<{ date: string; status: string }[]>`
-            select to_char(date, 'YYYY-MM-DD') as date, status
-              from attendance_record
-             where enrolment_id = ${child.enrolmentId} and period_id is null
-               and date between ${todayRow!.weekStart}::date and ${today}::date
-             order by date
-          `
-        : []
-      const [mark] = child.enrolmentId
-        ? await tx<{ status: string; markedAt: Date; markedBy: string | null }[]>`
-            select a.status, a.marked_at as "markedAt", u.display_name as "markedBy"
-              from attendance_record a left join app_user u on u.id = a.marked_by
-             where a.enrolment_id = ${child.enrolmentId} and a.period_id is null and a.date = ${today}::date
-          `
-        : []
-      const due = child.enrolmentId
-        ? await tx<{ invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: string }[]>`
-            select b.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
-                   to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.due_date < ${today}::date as late,
-                   b.balance_amount as balance
-              from invoice_balance b
-              join invoice i on i.id = b.invoice_id
-              left join fee_instalment fi on fi.id = i.fee_instalment_id
-              left join fee_structure fs on fs.id = fi.fee_structure_id
-             where b.enrolment_id = ${child.enrolmentId} and b.balance_amount > 0
-             order by b.due_date
-          `
-        : []
+      const [week, [mark], due, homework] = await Promise.all([
+        child.enrolmentId
+          ? tx<{ date: string; status: string }[]>`
+              select to_char(date, 'YYYY-MM-DD') as date, status
+                from attendance_record
+               where enrolment_id = ${child.enrolmentId} and period_id is null
+                 and date between ${weekStart}::date and ${today}::date
+               order by date
+            `
+          : [],
+        child.enrolmentId
+          ? tx<{ status: string; markedAt: Date; markedBy: string | null }[]>`
+              select a.status, a.marked_at as "markedAt", u.display_name as "markedBy"
+                from attendance_record a left join app_user u on u.id = a.marked_by
+               where a.enrolment_id = ${child.enrolmentId} and a.period_id is null and a.date = ${today}::date
+            `
+          : [],
+        child.enrolmentId
+          ? tx<{ invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: string }[]>`
+              select b.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
+                     to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.due_date < ${today}::date as late,
+                     b.balance_amount as balance
+                from invoice_balance b
+                join invoice i on i.id = b.invoice_id
+                left join fee_instalment fi on fi.id = i.fee_instalment_id
+                left join fee_structure fs on fs.id = fi.fee_structure_id
+               where b.enrolment_id = ${child.enrolmentId} and b.balance_amount > 0
+               order by b.due_date
+            `
+          : [],
+        homeworkFor(tx, child, today),
+      ])
 
       return {
         child,
         today,
-        weekStart: todayRow!.weekStart,
+        weekStart,
         attendance: mark ?? null,
         week,
         nextDue: due[0] ? { ...due[0], balance: Number(due[0].balance) } : null,
         totalDue: due.reduce((sum, d) => sum + Number(d.balance), 0),
         // What is still to be handed in.
-        homework: (await homeworkFor(tx, child, today)).filter((h) => h.dueDate >= today),
+        homework: homework.filter((h) => h.dueDate >= today),
       }
     })
   })

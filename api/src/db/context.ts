@@ -18,7 +18,7 @@ export type DbContext = {
  * This is the single most load-bearing function in the API. Three things
  * happen before any application query runs:
  *
- *   1. `SET LOCAL ROLE erp_app` — downgrades from the connection's owner role
+ *   1. `role` set to erp_app — downgrades from the connection's owner role
  *      to one that cannot bypass RLS. Without this, every policy in 0010 is
  *      decorative, because table owners are exempt unless FORCE is set (and
  *      we should not rely on remembering FORCE on every future table).
@@ -28,6 +28,11 @@ export type DbContext = {
  *   3. `set_config('app.user_id', …, true)` — feeds the audit triggers.
  *
  * All three are reverted on COMMIT or ROLLBACK by virtue of being LOCAL.
+ *
+ * They are one statement, sent without waiting for its answer, so it travels
+ * with `fn`'s first query instead of costing a trip to the database of its
+ * own. That is safe: the connection runs them in order, and if this one fails
+ * the transaction is dead and refuses everything after it.
  */
 export async function withContext<T>(
   ctx: DbContext,
@@ -36,23 +41,18 @@ export async function withContext<T>(
 ): Promise<T> {
   return sql.begin(async (tx) => {
     const role = env().DB_APP_ROLE
-    if (role) {
-      // Role names cannot be parameterised, so it is validated as an
-      // identifier at config load and injected via postgres.js's identifier
-      // escaping rather than string concatenation.
-      await tx`set local role ${tx(role)}`
-    }
-    await tx`select set_config('app.tenant_id', ${ctx.tenantId}, true)`
-    await tx`select set_config('app.user_id', ${ctx.userId}, true)`
+    void tx`
+      select set_config('app.tenant_id', ${ctx.tenantId}, true),
+             set_config('app.user_id', ${ctx.userId}, true)
+             ${role ? tx`, set_config('role', ${role}, true)` : tx``}
+    `.execute()
     return fn(tx)
   }) as Promise<T>
 }
 
 /**
- * For the narrow set of queries that must run BEFORE a tenant is known:
- * resolving the tenant itself, and looking up a session by its token hash.
- * Still downgrades to erp_app, so the RLS policies decide what is visible —
- * see the `tenant_self` and `session_lookup` policies.
+ * For resolving the tenant itself, before there is one to set. Still
+ * downgrades to erp_app, so RLS decides what is visible: see `tenant_self`.
  */
 export async function withoutContext<T>(
   fn: (tx: Tx) => Promise<T>,

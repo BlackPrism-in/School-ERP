@@ -1,4 +1,7 @@
 import type { FastifyInstance } from 'fastify'
+import type { Fragment } from 'postgres'
+import { schoolDate } from '../../lib/school-day.js'
+import type { Permission } from '../../rbac/permissions.js'
 import { openPapersFor } from '../teacher/routes.js'
 
 /**
@@ -15,206 +18,125 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const principal = request.requirePrincipal()
 
     return request.tx(async (tx) => {
-      const [school] = await tx<{ name: string }[]>`
-        select name from tenant where id = app_current_tenant()
-      `
-      const [session] = await tx<{ name: string; start_date: Date; end_date: Date }[]>`
-        select name, start_date, end_date from academic_session where is_current limit 1
-      `
-
       const scope = principal.scope
-      const canSeeStudents = principal.permissions.has('student.read')
+      const may = (permission: Permission) => principal.permissions.has(permission)
+      const today = schoolDate(tx)
+      const thisYear = tx`(select id from academic_session where is_current limit 1)`
 
-      let students: { total: number; active: number } | null = null
-      if (canSeeStudents) {
-        const scopeClause =
-          scope.kind === 'all'
-            ? tx`true`
-            : scope.kind === 'sections'
-              ? scope.sectionIds.length
-                ? tx`e.section_id in ${tx(scope.sectionIds)}`
-                : tx`false`
-              : scope.enrolmentIds.length
-                ? tx`e.id in ${tx(scope.enrolmentIds)}`
-                : tx`false`
+      // Only their own classes or children, or everything for the office.
+      const sections = scope.kind === 'sections' ? scope.sectionIds : []
+      const covers = scope.kind === 'sections' ? scope.coverIds : []
+      const seesClasses = scope.kind === 'all' || scope.kind === 'sections'
+      const inScope = (column: Fragment, ids: string[]) =>
+        scope.kind === 'all' ? tx`true` : ids.length ? tx`${column} in ${tx(ids)}` : tx`false`
 
-        const [row] = await tx<{ total: string; active: string }[]>`
-          select count(*) as total,
-                 count(*) filter (where s.status = 'active') as active
-            from student s
-            left join enrolment e
-              on e.student_id = s.id
-             and e.session_id = (select id from academic_session where is_current limit 1)
-           where s.deleted_at is null and ${scopeClause}
-        `
-        students = { total: Number(row!.total), active: Number(row!.active) }
-      }
-
-      let staff: { total: number } | null = null
-      if (principal.permissions.has('staff.read')) {
-        const [row] = await tx<{ total: string }[]>`
-          select count(*) as total from staff where deleted_at is null and status = 'active'
-        `
-        staff = { total: Number(row!.total) }
-      }
-
-      let sections: { total: number } | null = null
-      if (scope.kind === 'all' || scope.kind === 'sections') {
-        const [row] = await tx<{ total: string }[]>`
-          select count(*) as total from section
-           where deleted_at is null
-             and session_id = (select id from academic_session where is_current limit 1)
-             and ${scope.kind === 'sections'
-               ? scope.sectionIds.length
-                 ? tx`id in ${tx(scope.sectionIds)}`
-                 : tx`false`
-               : tx`true`}
-        `
-        sections = { total: Number(row!.total) }
-      }
-
-      // "Today" is the school's calendar day, not the server's (UTC) day.
-      const [todayRow] = await tx<{ today: string }[]>`
-        select to_char((now() at time zone t.timezone)::date, 'YYYY-MM-DD') as today
-          from tenant t where t.id = app_current_tenant()
-      `
-      const today = todayRow!.today
-
-      let attendance: {
-        sectionsTotal: number
-        sectionsMarked: number
-        present: number
-        absent: number
-        other: number
-      } | null = null
-      if (
-        principal.permissions.has('attendance.read') &&
-        (scope.kind === 'all' || scope.kind === 'sections') &&
-        sections
-      ) {
-        const sectionClause =
-          scope.kind === 'all'
-            ? tx`true`
-            : scope.sectionIds.length
-              ? tx`e.section_id in ${tx(scope.sectionIds)}`
-              : tx`false`
-        const [row] = await tx<{ marked: string; present: string; absent: string; other: string }[]>`
-          select count(distinct e.section_id) as marked,
-                 count(*) filter (where ar.status in ('present', 'late')) as present,
-                 count(*) filter (where ar.status = 'absent') as absent,
-                 count(*) filter (where ar.status not in ('present', 'late', 'absent')) as other
-            from attendance_record ar
-            join enrolment e on e.id = ar.enrolment_id
-           where ar.date = ${today}::date
-             and ar.period_id is null
-             and ${sectionClause}
-        `
-        attendance = {
-          sectionsTotal: sections.total,
-          sectionsMarked: Number(row!.marked),
-          present: Number(row!.present),
-          absent: Number(row!.absent),
-          other: Number(row!.other),
-        }
-      }
-
-      // Class by class: what a teacher works through, and what a principal
-      // checks is still missing.
-      let classes: {
-        sectionId: string
-        className: string
-        sectionName: string
-        students: number
-        marked: number
-        present: number
-        absent: number
-        /** Theirs for today only, for an absent colleague. */
-        cover: boolean
-      }[] = []
-      if (attendance && (scope.kind === 'all' || (scope.kind === 'sections' && (scope.sectionIds.length || scope.coverIds.length)))) {
-        const rows = await tx<
-          { sectionId: string; className: string; sectionName: string; students: string; marked: string; present: string; absent: string }[]
-        >`
-          select sec.id as "sectionId", cl.name as "className", sec.name as "sectionName",
-                 count(e.id) as students,
-                 count(ar.id) as marked,
-                 count(ar.id) filter (where ar.status in ('present', 'late')) as present,
-                 count(ar.id) filter (where ar.status = 'absent') as absent
-            from section sec
-            join class_level cl on cl.id = sec.class_level_id
-            join academic_session s on s.id = sec.session_id and s.is_current
-            left join enrolment e on e.section_id = sec.id and e.status = 'enrolled'
-            left join attendance_record ar
-              on ar.enrolment_id = e.id and ar.date = ${today}::date and ar.period_id is null
-           where sec.deleted_at is null
-             and ${scope.kind === 'sections' ? tx`sec.id in ${tx([...scope.sectionIds, ...scope.coverIds])}` : tx`true`}
-           group by sec.id, cl.name, cl.sort_order, sec.name
-           order by cl.sort_order, cl.name, sec.name
-        `
-        classes = rows.map((r) => ({
-          ...r,
-          students: Number(r.students),
-          marked: Number(r.marked),
-          present: Number(r.present),
-          absent: Number(r.absent),
-          cover: scope.kind === 'sections' && scope.coverIds.includes(r.sectionId),
-        }))
-      }
-
-      // The register refuses these days, so the dashboard must not ask for it.
-      const [holiday] = await tx<{ name: string }[]>`
-        select h.name from holiday h
-          join academic_session s on s.id = h.session_id and s.is_current
-         where h.date = ${today}::date and h.applies_to in ('all', 'students')
-         limit 1
-      `
-
-      // Papers this person teaches that are open for marks and not finished.
-      const marksToEnter =
-        principal.permissions.has('exam.mark') && scope.kind === 'sections'
-          ? (await openPapersFor(tx, principal.user.userId)).filter((p) => p.left > 0)
-          : []
-
-      // School-wide money figures only for people who can see all fees.
-      let fees: {
-        collectedToday: string
-        paymentsToday: number
-        outstanding: string
-        overdueStudents: number
-      } | null = null
-      if (principal.permissions.has('fee.read') && scope.kind === 'all') {
-        const [paid] = await tx<{ total: string; count: string }[]>`
-          select coalesce(sum(amount), 0)::numeric(12,2)::text as total, count(*) as count
-            from payment
-           where status = 'completed' and paid_on = ${today}::date
-        `
-        const [due] = await tx<{ outstanding: string; overdue: string }[]>`
-          select coalesce(sum(balance_amount) filter (where balance_amount > 0), 0)::numeric(12,2)::text as outstanding,
-                 count(distinct enrolment_id) filter (where balance_amount > 0 and due_date < ${today}::date) as overdue
-            from invoice_balance
-        `
-        fees = {
-          collectedToday: paid!.total,
-          paymentsToday: Number(paid!.count),
-          outstanding: due!.outstanding,
-          overdueStudents: Number(due!.overdue),
-        }
-      }
+      // None of these needs another's answer, so they are asked all at once:
+      // one trip to the database instead of ten.
+      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due]] =
+        await Promise.all([
+          tx<{ today: string; school: string }[]>`
+            select to_char(${today}, 'YYYY-MM-DD') as today, name as school from tenant where id = app_current_tenant()
+          `,
+          tx<{ name: string; start_date: Date; end_date: Date }[]>`
+            select name, start_date, end_date from academic_session where is_current limit 1
+          `,
+          may('student.read')
+            ? tx<{ total: number; active: number }[]>`
+                select count(*)::int as total,
+                       (count(*) filter (where s.status = 'active'))::int as active
+                  from student s
+                  left join enrolment e on e.student_id = s.id and e.session_id = ${thisYear}
+                 where s.deleted_at is null
+                   and ${scope.kind === 'enrolments' ? inScope(tx`e.id`, scope.enrolmentIds) : inScope(tx`e.section_id`, sections)}
+              `
+            : [],
+          may('staff.read')
+            ? tx<{ total: number }[]>`
+                select count(*)::int as total from staff where deleted_at is null and status = 'active'
+              `
+            : [],
+          seesClasses
+            ? tx<{ total: number }[]>`
+                select count(*)::int as total from section
+                 where deleted_at is null and session_id = ${thisYear} and ${inScope(tx`id`, sections)}
+              `
+            : [],
+          may('attendance.read') && seesClasses
+            ? tx<{ sectionsMarked: number; present: number; absent: number; other: number }[]>`
+                select count(distinct e.section_id)::int as "sectionsMarked",
+                       (count(*) filter (where ar.status in ('present', 'late')))::int as present,
+                       (count(*) filter (where ar.status = 'absent'))::int as absent,
+                       (count(*) filter (where ar.status not in ('present', 'late', 'absent')))::int as other
+                  from attendance_record ar
+                  join enrolment e on e.id = ar.enrolment_id
+                 where ar.date = ${today}
+                   and ar.period_id is null
+                   and ${inScope(tx`e.section_id`, sections)}
+              `
+            : [],
+          // Class by class: what a teacher works through, and what a principal
+          // checks is still missing.
+          may('attendance.read') && seesClasses
+            ? tx<
+                { sectionId: string; className: string; sectionName: string; students: number; marked: number; present: number; absent: number }[]
+              >`
+                select sec.id as "sectionId", cl.name as "className", sec.name as "sectionName",
+                       count(e.id)::int as students,
+                       count(ar.id)::int as marked,
+                       (count(ar.id) filter (where ar.status in ('present', 'late')))::int as present,
+                       (count(ar.id) filter (where ar.status = 'absent'))::int as absent
+                  from section sec
+                  join class_level cl on cl.id = sec.class_level_id
+                  join academic_session s on s.id = sec.session_id and s.is_current
+                  left join enrolment e on e.section_id = sec.id and e.status = 'enrolled'
+                  left join attendance_record ar
+                    on ar.enrolment_id = e.id and ar.date = ${today} and ar.period_id is null
+                 where sec.deleted_at is null and ${inScope(tx`sec.id`, [...sections, ...covers])}
+                 group by sec.id, cl.name, cl.sort_order, sec.name
+                 order by cl.sort_order, cl.name, sec.name
+              `
+            : [],
+          // The register refuses these days, so the dashboard must not ask for it.
+          tx<{ name: string }[]>`
+            select h.name from holiday h
+              join academic_session s on s.id = h.session_id and s.is_current
+             where h.date = ${today} and h.applies_to in ('all', 'students')
+             limit 1
+          `,
+          // Papers this person teaches that are open for marks and not finished.
+          may('exam.mark') && scope.kind === 'sections' ? openPapersFor(tx, principal.user.userId) : [],
+          // School-wide money figures only for people who can see all fees.
+          may('fee.read') && scope.kind === 'all'
+            ? tx<{ collectedToday: string; paymentsToday: number }[]>`
+                select coalesce(sum(amount), 0)::numeric(12,2)::text as "collectedToday", count(*)::int as "paymentsToday"
+                  from payment
+                 where status = 'completed' and paid_on = ${today}
+              `
+            : [],
+          may('fee.read') && scope.kind === 'all'
+            ? tx<{ outstanding: string; overdueStudents: number }[]>`
+                select coalesce(sum(balance_amount) filter (where balance_amount > 0), 0)::numeric(12,2)::text as outstanding,
+                       (count(distinct enrolment_id) filter (where balance_amount > 0 and due_date < ${today}))::int as "overdueStudents"
+                  from invoice_balance
+              `
+            : [],
+        ])
 
       return {
-        today,
-        attendance,
-        holiday: holiday ? { name: holiday.name } : null,
-        classes,
-        marksToEnter,
-        fees,
-        school: school ? { name: school.name } : null,
+        today: day!.today,
+        attendance: attendance ? { sectionsTotal: sectionCount!.total, ...attendance } : null,
+        holiday: holiday ?? null,
+        // `cover`: theirs for today only, for an absent colleague.
+        classes: classes.map((c) => ({ ...c, cover: covers.includes(c.sectionId) })),
+        marksToEnter: papers.filter((p) => p.left > 0),
+        fees: paid && due ? { ...paid, ...due } : null,
+        school: { name: day!.school },
         session: session
           ? { name: session.name, startDate: session.start_date, endDate: session.end_date }
           : null,
-        students,
-        staff,
-        sections,
+        students: students ?? null,
+        staff: staff ?? null,
+        sections: sectionCount ?? null,
         /**
          * What the API can actually serve today. The UI uses this to decide
          * what to show as live rather than hard-coding a list that drifts out

@@ -76,7 +76,7 @@ test.describe('2 · Mark attendance', () => {
 
   test('a teacher cannot mark a future date', async ({ page }) => {
     await signIn(page, 'teacher@e2e.school')
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+    const tomorrow = new Date(Date.now() + (24 + 5.5) * 3_600_000).toISOString().slice(0, 10)
     await page.goto(`/app/attendance?date=${tomorrow}`)
 
     // The date input caps at today, so the register simply refuses the date.
