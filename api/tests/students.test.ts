@@ -112,6 +112,18 @@ describe('Phase 1 exit criterion', () => {
     expect(audit!.before_data.last_name).toBeNull()
     expect(audit!.after_data.last_name).toBe('Kapoor')
   })
+
+  it('empties a detail that was cleared, and only that one', async () => {
+    const send = (method: 'POST' | 'PATCH', url: string, payload: Record<string, unknown>) =>
+      app.inject({ method, url, headers: { cookie: adminCookie }, payload })
+    const { id } = (await send('POST', '/students', {
+      admissionNo: 'ADM-CLEAR', firstName: 'Ira', lastName: '', city: 'Siliguri', state: 'West Bengal', gender: 'female', dateOfBirth: '2018-04-02',
+    })).json()
+    expect((await send('PATCH', `/students/${id}`, { city: '', gender: '', dateOfBirth: null })).statusCode).toBe(200)
+    const [row] = await db()`select last_name, city, state, gender, date_of_birth from student where id = ${id}`
+    expect(row).toEqual({ last_name: null, city: null, state: 'West Bengal', gender: null, date_of_birth: null })
+    expect((await send('PATCH', `/students/${id}`, { firstName: '' })).statusCode).toBe(400)
+  })
 })
 
 describe('validation and conflicts', () => {

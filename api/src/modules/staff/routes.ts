@@ -208,11 +208,13 @@ export async function staffRoutes(app: FastifyInstance) {
    * signed and the marks they entered all reference this row.
    */
   app.delete('/staff/:id', async (request) => {
-    request.require('staff.write')
+    const principal = request.require('staff.write')
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
     const body = z.object({ exitDate: z.string().date().optional() }).parse(request.body ?? {})
 
     return request.tx(async (tx) => {
+      await assertMayLeave(tx, principal, id)
+
       const [assignments] = await tx<{ n: string }[]>`
         select count(*) as n from teaching_assignment ta
           join academic_session s on s.id = ta.session_id and s.is_current
@@ -411,6 +413,37 @@ export async function staffRoutes(app: FastifyInstance) {
       return { id: assignmentId, removed: true }
     })
   })
+}
+
+/**
+ * Marking someone as left also ends their login, so it must never leave the
+ * school with nobody who can run it.
+ */
+async function assertMayLeave(tx: Tx, principal: Principal, staffId: string) {
+  // One at a time, or two principals could remove each other.
+  await tx`select 1 from role where key = 'admin' for update`
+  const [person] = await tx<{ user_id: string | null; is_owner: boolean; is_principal: boolean; others: number }[]>`
+    select st.user_id,
+           exists (select 1 from user_role ur join role r on r.id = ur.role_id
+                    where ur.user_id = st.user_id and r.key = 'superadmin') as is_owner,
+           exists (select 1 from user_role ur join role r on r.id = ur.role_id
+                    where ur.user_id = st.user_id and r.key = 'admin') as is_principal,
+           (select count(distinct u.id) from app_user u
+              join user_role ur on ur.user_id = u.id
+              join role r on r.id = ur.role_id and r.key = 'admin'
+             where u.id <> st.user_id and u.status <> 'disabled' and u.deleted_at is null)::int as others
+      from staff st where st.id = ${staffId} and st.deleted_at is null
+  `
+  if (!person) throw notFound('No such staff member.')
+  if (person.user_id === principal.user.userId) {
+    throw forbidden('You can’t mark yourself as left. Another principal or the owner has to do it.')
+  }
+  if (person.is_owner && !principal.roles.includes('superadmin')) {
+    throw forbidden('Only the owner can mark an owner as left.')
+  }
+  if (person.is_principal && person.others === 0) {
+    throw conflict('They are the only principal. Give someone else a principal login first.', 'last_principal')
+  }
 }
 
 /**

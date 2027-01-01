@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { hashRecoveryCode } from '../src/auth/totp.js'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { closeDb, db } from '../src/db/client.js'
@@ -153,15 +155,18 @@ describe('WhatsApp sign-in', () => {
       update app_user set mfa_enabled = true, mfa_secret = 'JBSWY3DPEHPK3PXP', mfa_recovery_codes = ${['AAAAA-BBBBB', 'CCCCC-DDDDD']}
        where phone = ${TEACHER_PHONE}
     `
+    // Saved as readable text before migration 0020, which must keep them working.
+    const migration = new URL('../../supabase/migrations/0020_hide_login_secrets.sql', import.meta.url)
+    for (let i = 0; i < 2; i++) await db().unsafe(readFileSync(migration, 'utf8'))
     const verify = (code: string, totp: string) =>
       app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone: TEACHER_PHONE, code, totp } })
 
     await requestCode(TEACHER_PHONE)
     expect((await verify(lastCodeFor(TEACHER_PHONE), 'aaaaa-bbbbb')).statusCode).toBe(200)
-    const [user] = await db()<{ mfa_recovery_codes: string[] }[]>`
-      select mfa_recovery_codes from app_user where phone = ${TEACHER_PHONE}
+    const [user] = await db()<{ id: string; mfa_recovery_codes: string[] }[]>`
+      select id, mfa_recovery_codes from app_user where phone = ${TEACHER_PHONE}
     `
-    expect(user!.mfa_recovery_codes).toEqual(['CCCCC-DDDDD'])
+    expect(user!.mfa_recovery_codes).toEqual([hashRecoveryCode(user!.id, 'ccccc ddddd')])
 
     await db()`delete from login_code`
     await requestCode(TEACHER_PHONE)

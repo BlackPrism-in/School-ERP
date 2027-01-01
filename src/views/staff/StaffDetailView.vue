@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, Pencil, Plus } from 'lucide-vue-next'
 import { school, staff } from '../../api/endpoints'
-import { can } from '../../session'
+import { can, currentUser } from '../../session'
 import { isMobile, problemText } from '../../lib/format'
 import AppDialog from '../../components/AppDialog.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
@@ -162,7 +162,7 @@ const markLeft = useMutation({
       </section>
     </div>
 
-    <p v-if="can('staff.write')" class="leave">
+    <p v-if="can('staff.write') && data.userId !== currentUser?.id" class="leave">
       <button type="button" class="ui-btn ui-btn--danger" @click="leaveError = ''; leaving = true">Mark as left</button>
     </p>
 

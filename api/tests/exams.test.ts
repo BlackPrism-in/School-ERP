@@ -181,6 +181,49 @@ describe('state machine', () => {
     expect(res.statusCode).toBe(403)
     expect(res.json().error.message).toContain('exam.moderate')
   })
+
+  it('opens for marks only once there is a paper', async () => {
+    const examId = await makeExam()
+    await setStatus(examId, 'scheduled')
+    const res = await setStatus(examId, 'mark_entry')
+    expect(res.statusCode).toBe(409)
+    expect(res.json().error.code).toBe('no_papers')
+  })
+
+  it('will not publish an exam with no papers, but can reopen it to add one', async () => {
+    const examId = await makeExam()
+    await db()`update exam set status = 'moderation' where id = ${examId}`
+    expect((await setStatus(examId, 'published')).json().error.code).toBe('no_papers')
+    expect((await setStatus(examId, 'mark_entry')).statusCode).toBe(200)
+    await addPaper(examId)
+  })
+})
+
+describe('deleting an exam', () => {
+  const remove = (id: string, cookie = adminCookie) =>
+    app.inject({ method: 'DELETE', url: `/exams/${id}`, headers: { cookie } })
+
+  it('works in any state while it holds no marks', async () => {
+    const examId = await makeExam()
+    await addPaper(examId)
+    await db()`update exam set status = 'locked' where id = ${examId}`
+    expect((await remove(examId, teacherCookie)).statusCode).toBe(403)
+    expect((await remove(examId)).statusCode).toBe(200)
+    expect((await remove(examId)).statusCode).toBe(404)
+    expect(await db()`select 1 from exam_subject where exam_id = ${examId}`).toHaveLength(0)
+  })
+
+  it('is refused once anyone has a mark', async () => {
+    const examId = await makeExam()
+    const paperId = await addPaper(examId)
+    await setStatus(examId, 'scheduled')
+    await setStatus(examId, 'mark_entry')
+    await app.inject({
+      method: 'POST', url: `/exams/subjects/${paperId}/marks`, headers: { cookie: adminCookie },
+      payload: { sectionId: fixture.sectionA, entries: [{ enrolmentId: pupils[0]!.enrolmentId, isAbsent: true }] },
+    })
+    expect((await remove(examId)).json().error.code).toBe('has_marks')
+  })
 })
 
 describe('mark entry', () => {
@@ -300,6 +343,64 @@ describe('publication', () => {
     const res = await setStatus(examId, 'published')
     expect(res.statusCode).toBe(409)
     expect(res.json().error.code).toBe('marks_incomplete')
+  })
+
+  it('counts what is missing, and takes a reopened exam through to the end', async () => {
+    const examId = await makeExam()
+    const paperId = await addPaper(examId)
+    const mark = (enrolmentId: string) => app.inject({
+      method: 'POST', url: `/exams/subjects/${paperId}/marks`, headers: { cookie: adminCookie },
+      payload: { sectionId: fixture.sectionA, entries: [{ enrolmentId, theoryMarks: 50 }] },
+    })
+    const seen = async (cookie = adminCookie) => {
+      const list = await app.inject({ method: 'GET', url: '/exams', headers: { cookie } })
+      return list.json().data.find((e: { id: string }) => e.id === examId)
+    }
+    await setStatus(examId, 'scheduled')
+    await setStatus(examId, 'mark_entry')
+    await mark(pupils[0]!.enrolmentId)
+    expect(await seen()).toMatchObject({ marksMissing: 1, marksEntered: 1 })
+    expect(await seen(teacherCookie)).not.toHaveProperty('marksMissing')
+
+    await setStatus(examId, 'moderation')
+    expect((await setStatus(examId, 'mark_entry', teacherCookie)).statusCode).toBe(403)
+    expect((await setStatus(examId, 'mark_entry')).statusCode).toBe(200)
+    expect((await mark(pupils[1]!.enrolmentId)).statusCode).toBe(200)
+    await setStatus(examId, 'moderation')
+    expect((await setStatus(examId, 'published')).statusCode).toBe(200)
+  })
+
+  it('does not wait for the marks of a student who has left', async () => {
+    const leaver = await createStudentWithEnrolment({ fixture, admissionNo: 'X-9', firstName: 'Left', sectionId: fixture.sectionA })
+    const gone = await app.inject({ method: 'DELETE', url: `/students/${leaver.studentId}`, headers: { cookie: adminCookie } })
+    expect(gone.statusCode).toBe(200)
+    expect((await setStatus(await fullyMarked(), 'published')).statusCode).toBe(200)
+  })
+
+  it('gives an absent student no percentage, grade or rank', async () => {
+    const examId = await makeExam()
+    const paperId = await addPaper(examId)
+    await setStatus(examId, 'scheduled')
+    await setStatus(examId, 'mark_entry')
+    await app.inject({
+      method: 'POST', url: `/exams/subjects/${paperId}/marks`, headers: { cookie: adminCookie },
+      payload: {
+        sectionId: fixture.sectionA,
+        entries: [{ enrolmentId: pupils[0]!.enrolmentId, isAbsent: true }, { enrolmentId: pupils[1]!.enrolmentId, theoryMarks: 40, practicalMarks: 10 }],
+      },
+    })
+    await setStatus(examId, 'moderation')
+    await setStatus(examId, 'published')
+    const [stored] = await db()`select grade, rank_in_class from exam_result where enrolment_id = ${pupils[0]!.enrolmentId}`
+    expect(stored).toEqual({ grade: null, rank_in_class: null })
+
+    // One published before this rule still has them in the table.
+    await db()`update exam_result set grade = 'F', rank_in_class = 2 where enrolment_id = ${pupils[0]!.enrolmentId}`
+    const res = await app.inject({ method: 'GET', url: `/exams/${examId}/results`, headers: { cookie: adminCookie } })
+    expect(res.json().data).toMatchObject([
+      { name: 'Diya', rank: 1, grade: 'C', outcome: 'pass' },
+      { name: 'Aarav', rank: null, grade: null, percentage: null, outcome: 'absent' },
+    ])
   })
 
   it('computes percentage, grade, rank and pass/fail', async () => {

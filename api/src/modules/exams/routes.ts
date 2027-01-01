@@ -20,6 +20,23 @@ import type { Tx } from '../../db/client.js'
 
 const EDITABLE_STATES = ['draft', 'scheduled', 'mark_entry'] as const
 
+/**
+ * Marks still to come for the exam aliased `e`: one for every paper and every
+ * student the mark sheet lists. It must skip withdrawn students as the sheet
+ * does, or the exam waits for a mark nobody can enter.
+ */
+const marksMissing = (tx: Tx) => tx`(
+  select count(*) from exam_subject p
+    join section sec on sec.class_level_id = e.class_level_id and sec.session_id = e.session_id
+    join enrolment n on n.section_id = sec.id and n.status = 'enrolled'
+    join student st on st.id = n.student_id and st.deleted_at is null
+    left join mark m on m.exam_subject_id = p.id and m.enrolment_id = n.id
+   where p.exam_id = e.id and m.id is null
+)::int`
+const marksEntered = (tx: Tx) => tx`(
+  select count(*) from mark m join exam_subject p on p.id = m.exam_subject_id where p.exam_id = e.id
+)::int`
+
 export async function examRoutes(app: FastifyInstance) {
   app.get('/exams', async (request) => {
     const principal = request.require('exam.read')
@@ -31,6 +48,7 @@ export async function examRoutes(app: FastifyInstance) {
                cl.name as "className", et.name as "termName",
                e.published_at as "publishedAt",
                count(distinct es.id) as "subjectCount"
+               ${principal.permissions.has('exam.moderate') ? tx`, ${marksMissing(tx)} as "marksMissing", ${marksEntered(tx)} as "marksEntered"` : tx``}
           from exam e
           join class_level cl on cl.id = e.class_level_id
           left join exam_term et on et.id = e.exam_term_id
@@ -90,6 +108,7 @@ export async function examRoutes(app: FastifyInstance) {
       const [exam] = await tx<Record<string, unknown>[]>`
         select e.id, e.name, e.status, e.class_level_id as "classLevelId",
                cl.name as "className", e.published_at as "publishedAt"
+               ${principal.permissions.has('exam.moderate') ? tx`, ${marksMissing(tx)} as "marksMissing"` : tx``}
           from exam e join class_level cl on cl.id = e.class_level_id
          where e.id = ${id}
       `
@@ -156,6 +175,24 @@ export async function examRoutes(app: FastifyInstance) {
     })
   })
 
+  /** For an exam made by mistake. One that holds marks is a record and stays. */
+  app.delete('/exams/:id', async (request) => {
+    request.require('exam.configure')
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
+
+    return request.tx(async (tx) => {
+      const [exam] = await tx<{ entered: number }[]>`
+        select ${marksEntered(tx)} as entered from exam e where e.id = ${id} for update
+      `
+      if (!exam) throw notFound('No such exam.')
+      if (exam.entered > 0) {
+        throw conflict('Marks have been entered for this exam, so it can’t be deleted.', 'has_marks')
+      }
+      await tx`delete from exam where id = ${id}`
+      return { id, deleted: true }
+    })
+  })
+
   /** Moves the exam through its state machine, checking permission per hop. */
   app.post('/exams/:id/status', async (request) => {
     const principal = request.require('exam.read')
@@ -185,7 +222,10 @@ export async function examRoutes(app: FastifyInstance) {
     }
 
     return request.tx(async (tx) => {
-      const [exam] = await tx<{ status: string }[]>`select status from exam where id = ${id}`
+      const [exam] = await tx<{ status: string; papers: number }[]>`
+        select status, (select count(*) from exam_subject where exam_id = exam.id)::int as papers
+          from exam where id = ${id} for update
+      `
       if (!exam) throw notFound('No such exam.')
 
       if (!allowed[exam.status]?.includes(body.status)) {
@@ -193,6 +233,12 @@ export async function examRoutes(app: FastifyInstance) {
           `An exam cannot go from “${exam.status}” to “${body.status}”.`,
           'invalid_transition',
         )
+      }
+
+      // Reopening an exam that somehow has no papers is how they get added.
+      const opening = exam.status === 'scheduled' || body.status === 'published'
+      if (opening && exam.papers === 0) {
+        throw conflict('This exam has no papers yet. Add at least one first.', 'no_papers')
       }
 
       if (body.status === 'published') {
@@ -379,12 +425,16 @@ export async function examRoutes(app: FastifyInstance) {
                trim(st.first_name || ' ' || coalesce(st.last_name, '')) as name,
                e.roll_no as "rollNo",
                r.obtained_marks as "obtained", r.max_marks as "maxMarks",
-               r.percentage, r.grade, r.rank_in_class as "rank", r.outcome
+               -- Blank for someone who sat nothing, in results stored before
+               -- publishing did the same.
+               case when r.outcome <> 'absent' then r.percentage end as percentage,
+               case when r.outcome <> 'absent' then r.grade end as grade,
+               case when r.outcome <> 'absent' then r.rank_in_class end as "rank", r.outcome
           from exam_result r
           join enrolment e on e.id = r.enrolment_id
           join student st on st.id = e.student_id
          where r.exam_id = ${id} and ${visible}
-         order by r.rank_in_class nulls last
+         order by "rank" nulls last, st.first_name
       `
       return { data: rows }
     })
@@ -400,24 +450,16 @@ export async function examRoutes(app: FastifyInstance) {
  * The exam is moved to `published`, after which only `locked` follows.
  */
 async function publishResults(tx: Tx, examId: string, userId: string) {
-  const [pending] = await tx<{ n: string }[]>`
-    select count(*) as n
-      from exam_subject es
-      join enrolment e on e.section_id in (
-             select sec.id from section sec
-              where sec.class_level_id = (select class_level_id from exam where id = ${examId})
-                and sec.session_id = (select session_id from exam where id = ${examId})
-           )
-       and e.status = 'enrolled'
-      left join mark m on m.exam_subject_id = es.id and m.enrolment_id = e.id
-     where es.exam_id = ${examId} and m.id is null
+  const [exam] = await tx<{ missing: number; entered: number }[]>`
+    select ${marksMissing(tx)} as missing, ${marksEntered(tx)} as entered from exam e where e.id = ${examId}
   `
-  if (Number(pending!.n) > 0) {
+  if (exam!.missing > 0) {
     throw conflict(
-      `${pending!.n} mark(s) are still missing. Every paper must be marked before results are published.`,
+      `${exam!.missing === 1 ? '1 mark is' : `${exam!.missing} marks are`} still missing. Every paper must be marked before results are published.`,
       'marks_incomplete',
     )
   }
+  if (exam!.entered === 0) throw conflict('Nobody has marks for this exam, so there is nothing to publish.', 'no_marks')
 
   await tx`delete from exam_result where exam_id = ${examId}`
 
@@ -446,9 +488,10 @@ async function publishResults(tx: Tx, examId: string, userId: string) {
               join grading_scheme gs on gs.id = gb.grading_scheme_id
              where gs.id = coalesce((select grading_scheme_id from exam where id = ${examId}),
                                     (select id from grading_scheme where is_default limit 1))
+               and not s.all_absent
                and s.percentage between gb.min_percent and gb.max_percent
              limit 1),
-           rank() over (order by s.percentage desc),
+           case when not s.all_absent then rank() over (partition by s.all_absent order by s.percentage desc) end,
            case when s.all_absent then 'absent'
                 when s.any_fail then 'fail'
                 else 'pass' end

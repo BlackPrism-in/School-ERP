@@ -14,6 +14,7 @@ import type {
   DashboardSummary,
   Daybook,
   FeeDue,
+  ExamRow,
   FeeHead,
   FeePlan,
   Enrolment,
@@ -271,9 +272,10 @@ export const notices = {
 // ---------------------------------------------------------------- exams
 
 export const exams = {
-  list: () => api.get<{ data: Record<string, unknown>[] }>('/exams'),
+  list: () => api.get<{ data: ExamRow[] }>('/exams'),
   get: (id: string) => api.get<Record<string, unknown>>(`/exams/${id}`),
   create: (input: { name: string; classLevelId: string }) => api.post<{ id: string }>('/exams', input),
+  remove: (id: string) => api.delete<{ id: string; deleted: boolean }>(`/exams/${id}`),
   addPaper: (examId: string, input: Record<string, unknown>) =>
     api.post<{ id: string }>(`/exams/${examId}/subjects`, input),
   setStatus: (examId: string, status: string) =>

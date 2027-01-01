@@ -270,7 +270,9 @@ export async function parentRoutes(app: FastifyInstance) {
       >`
         select ex.id as "examId", ex.name, ses.name as "sessionName", cl.name as "className",
                ex.published_at as "publishedAt",
-               r.obtained_marks as obtained, r.max_marks as "maxMarks", r.percentage, r.grade, r.outcome,
+               r.obtained_marks as obtained, r.max_marks as "maxMarks", r.outcome,
+               case when r.outcome <> 'absent' then r.percentage end as percentage,
+               case when r.outcome <> 'absent' then r.grade end as grade,
                coalesce((
                  select json_agg(json_build_object(
                           'name', sub.name, 'obtained', m.total_marks, 'maxMarks', es.total_max,

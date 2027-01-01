@@ -23,6 +23,8 @@ const { data, isPending, isError, error, refetch } = useQuery({
 
 const editing = ref(false)
 const form = ref<Partial<StudentInput>>({})
+/** What the form opened with, so only the real changes are sent. */
+let opened: Partial<StudentInput> = {}
 const formErrors = ref<Record<string, string>>({})
 const formError = ref('')
 
@@ -43,6 +45,7 @@ watch(
       postalCode: student.postalCode ?? '',
       medicalNotes: student.medicalNotes ?? '',
     }
+    opened = { ...form.value }
   },
   { immediate: true },
 )
@@ -124,10 +127,12 @@ function openEnrol() {
 function save() {
   formErrors.value = {}
   formError.value = ''
-  const payload = Object.fromEntries(
-    Object.entries(form.value).filter(([, v]) => v !== '' && v !== undefined),
+  // An emptied box is sent too: that is how a detail is cleared.
+  const changes = Object.fromEntries(
+    Object.entries(form.value).filter(([key, v]) => v !== opened[key as keyof StudentInput]),
   )
-  update.mutate(payload)
+  if (Object.keys(changes).length) update.mutate(changes)
+  else editing.value = false
 }
 
 const fullName = computed(() =>

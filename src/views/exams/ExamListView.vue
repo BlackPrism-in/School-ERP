@@ -8,6 +8,7 @@ import { ApiError } from '../../api/client'
 import { can } from '../../session'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
+import ExamActions from './ExamActions.vue'
 
 const queryClient = useQueryClient()
 const canConfigure = computed(() => can('exam.configure'))
@@ -41,24 +42,7 @@ const create = useMutation({
   },
 })
 
-/** Mirrors the server state machine so the UI never offers an illegal hop. */
-const NEXT: Record<string, { to: string; label: string; permission: string } | null> = {
-  draft: { to: 'scheduled', label: 'Schedule', permission: 'exam.configure' },
-  scheduled: { to: 'mark_entry', label: 'Open mark entry', permission: 'exam.configure' },
-  mark_entry: { to: 'moderation', label: 'Close entry', permission: 'exam.moderate' },
-  moderation: { to: 'published', label: 'Publish results', permission: 'exam.publish' },
-  published: { to: 'locked', label: 'Lock', permission: 'exam.publish' },
-  locked: null,
-}
-
-const advance = useMutation({
-  mutationFn: (input: { id: string; status: string }) => exams.setStatus(input.id, input.status),
-  onSuccess: () => queryClient.invalidateQueries({ queryKey: ['exams'] }),
-})
-
-const advanceError = computed(() =>
-  advance.error.value instanceof ApiError ? advance.error.value.message : '',
-)
+const problem = ref('')
 </script>
 
 <template>
@@ -73,7 +57,7 @@ const advanceError = computed(() =>
     </div>
   </div>
 
-  <p v-if="advanceError" class="login-error">{{ advanceError }}</p>
+  <p v-if="problem" class="login-error" role="alert">{{ problem }}</p>
 
   <LoadingPanel v-if="isPending" :rows="4" label="Loading exams…" />
   <ErrorPanel v-else-if="isError" :error="error" context="Could not load exams" @retry="refetch" />
@@ -86,7 +70,7 @@ const advanceError = computed(() =>
     </div>
 
     <ul v-else class="exam-list">
-      <li v-for="e in data.data" :key="String(e.id)">
+      <li v-for="e in data.data" :key="e.id">
         <div class="exam-main">
           <h3><RouterLink :to="`/app/exams/${e.id}`">{{ e.name }}</RouterLink></h3>
           <small>
@@ -96,14 +80,7 @@ const advanceError = computed(() =>
 
         <span :class="['status-pill', String(e.status)]">{{ String(e.status).replace('_', ' ') }}</span>
 
-        <button
-          v-if="NEXT[String(e.status)] && can(NEXT[String(e.status)]!.permission as never)"
-          class="mini"
-          :disabled="advance.isPending.value"
-          @click="advance.mutate({ id: String(e.id), status: NEXT[String(e.status)]!.to })"
-        >
-          {{ NEXT[String(e.status)]!.label }}
-        </button>
+        <ExamActions :exam="e" @problem="problem = $event" />
       </li>
     </ul>
   </template>
@@ -141,11 +118,11 @@ const advanceError = computed(() =>
 <style scoped>
 .exam-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .exam-list li {
-  display: flex; align-items: center; gap: 16px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px;
   padding: 15px 18px; border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.22); background: var(--surface, #fff);
 }
-.exam-main { flex: 1; min-width: 0; }
+.exam-main { flex: 1 1 180px; min-width: 0; }
 .exam-list a { text-decoration: none; color: inherit; }
 .exam-list h3 { margin: 0 0 3px; font-size: 1rem; }
 .exam-list a:hover h3 { color: var(--brand, #5b4df7); text-decoration: underline; }
@@ -160,13 +137,6 @@ const advanceError = computed(() =>
 .status-pill.moderation { background: rgba(234, 88, 12, 0.13); color: #c2410c; }
 .status-pill.published { background: rgba(22, 163, 74, 0.13); color: #15803d; }
 .status-pill.locked { background: rgba(71, 85, 105, 0.16); color: #334155; }
-
-.mini {
-  flex: none; padding: 7px 13px; border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.32); background: none;
-  font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
-}
-.mini:disabled { opacity: 0.5; cursor: default; }
 
 .empty-state {
   display: grid; justify-items: center; gap: 8px;

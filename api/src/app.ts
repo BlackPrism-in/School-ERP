@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import cookie from '@fastify/cookie'
 import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
@@ -29,7 +29,7 @@ import { alertRoutes } from './modules/alerts/routes.js'
 import { fileRoutes } from './modules/files/routes.js'
 import { timetableRoutes } from './modules/timetable/routes.js'
 import { leaveRoutes } from './modules/leave/routes.js'
-import { AppError } from './lib/errors.js'
+import { AppError, tooManyRequests } from './lib/errors.js'
 import { db } from './db/client.js'
 
 export async function buildApp(): Promise<FastifyInstance> {
@@ -121,17 +121,35 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   await app.register(
     async (scoped) => {
+      const timeWindow = `${env().LOGIN_RATE_WINDOW_MINUTES} minutes`
+      // These guess at nothing, and /auth/me runs on every page load. A whole
+      // school shares one address, so counting them here signed people out.
+      // The global ceiling above still applies.
+      const allowList = (request: FastifyRequest) =>
+        ['/auth/me', '/auth/logout', '/auth/logout-all'].includes(request.url.split('?')[0]!)
+
       await scoped.register(rateLimit, {
         max: env().LOGIN_RATE_LIMIT_MAX,
-        timeWindow: `${env().LOGIN_RATE_WINDOW_MINUTES} minutes`,
+        timeWindow,
         keyGenerator: (request) => `${request.ip}:login`,
         enableDraftSpec: true,
-        // These guess at nothing, and /auth/me runs on every page load. A whole
-        // school shares one address, so counting them here signed people out.
-        // The global ceiling above still applies.
-        allowList: (request) =>
-          ['/auth/me', '/auth/logout', '/auth/logout-all'].includes(request.url.split('?')[0]!),
+        allowList,
       })
+
+      // request.ip is whatever X-Forwarded-For claims, and anyone calling the
+      // API directly can write a new one each time. Cloudflare, in front of
+      // Render, sets this header itself and refuses requests that bring one.
+      const callerLimit = scoped.createRateLimit({
+        max: env().LOGIN_RATE_LIMIT_CALLER_MAX,
+        timeWindow,
+        keyGenerator: (request) => `${request.headers['cf-connecting-ip'] ?? request.socket.remoteAddress}:caller`,
+        allowList,
+      })
+      scoped.addHook('onRequest', async (request) => {
+        const limit = await callerLimit(request)
+        if (!limit.isAllowed && limit.isExceeded) throw tooManyRequests('Too many attempts. Try again in a few minutes.')
+      })
+
       await scoped.register(authRoutes)
       await scoped.register(otpRoutes)
     },

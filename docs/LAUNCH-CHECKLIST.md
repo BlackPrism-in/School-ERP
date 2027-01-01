@@ -63,13 +63,16 @@ Tested on the live demo school: the principal on the website, the teacher on an 
 
 **A. Fix first: someone can get stuck or locked out**
 
-- [ ] **A1 Reopen an exam.** After "Close entry" the website has no way back, so one missing mark blocks the exam. The API already allows it; the button is missing.
-- [ ] **A2 No empty exams.** Refuse to open marks or publish when an exam has no papers, warn on "Close entry" when marks are missing, and allow deleting an exam that has no marks.
-- [ ] **A3 Ask before Publish and Lock.** One click does it today, families see the results, and it can't be undone.
-- [ ] **A4 The principal can mark themselves as left** and lose their own login. Refuse it for yourself, for the owner, and for the last principal.
-- [ ] **A5 Clearing a student detail doesn't save.** An emptied City came back after saving.
-- [ ] **A6 Absent students get a rank and grade E.** Show "Absent" with no rank or grade.
-- [ ] **A7 Recovery codes** stored hashed, and check whether `trustProxy: true` lets someone get round the sign-in limits.
+Built and tested on 1 Jan 2027. The website part is live with the push; the server part needs the next Render deploy, then migration 0020.
+
+- [x] **A1 Reopen an exam.** After "Close entry" the website has no way back, so one missing mark blocks the exam. The API already allows it; the button is missing.
+- [x] **A2 No empty exams.** Refuse to open marks or publish when an exam has no papers, warn on "Close entry" when marks are missing, and allow deleting an exam that has no marks.
+- [x] **A3 Ask before Publish and Lock.** One click does it today, families see the results, and it can't be undone.
+- [x] **A4 The principal can mark themselves as left** and lose their own login. Refuse it for yourself, for the owner, and for the last principal.
+- [x] **A5 Clearing a student detail doesn't save.** An emptied City came back after saving.
+- [x] **A6 Absent students get a rank and grade E.** Show "Absent" with no rank or grade.
+- [x] **A7 Recovery codes** stored hashed, and check whether `trustProxy: true` lets someone get round the sign-in limits. Both done, and the change history no longer copies login details.
+- [ ] **A8 After the deploy and 0020:** everyone with two-factor sets up the authenticator again and saves new recovery codes.
 
 **B. Speed**
 

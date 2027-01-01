@@ -6,20 +6,24 @@ import { conflict, notFound } from '../../lib/errors.js'
 
 const genders = ['male', 'female', 'other', 'undisclosed'] as const
 
+/** A detail that may be empty. A cleared box arrives as '' and is stored as nothing. */
+const detail = <T extends z.ZodType>(type: T) =>
+  z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? null : v), type.nullable()).optional()
+
 const studentInput = z.object({
   admissionNo: z.string().trim().min(1).max(40),
   firstName: z.string().trim().min(1).max(80),
-  lastName: z.string().trim().max(80).optional(),
-  dateOfBirth: z.string().date().optional(),
-  gender: z.enum(genders).optional(),
-  bloodGroup: z.string().trim().max(8).optional(),
-  category: z.string().trim().max(40).optional(),
-  addressLine: z.string().trim().max(300).optional(),
-  city: z.string().trim().max(80).optional(),
-  state: z.string().trim().max(80).optional(),
-  postalCode: z.string().trim().max(16).optional(),
-  admissionDate: z.string().date().optional(),
-  medicalNotes: z.string().trim().max(2000).optional(),
+  lastName: detail(z.string().trim().max(80)),
+  dateOfBirth: detail(z.string().date()),
+  gender: detail(z.enum(genders)),
+  bloodGroup: detail(z.string().trim().max(8)),
+  category: detail(z.string().trim().max(40)),
+  addressLine: detail(z.string().trim().max(300)),
+  city: detail(z.string().trim().max(80)),
+  state: detail(z.string().trim().max(80)),
+  postalCode: detail(z.string().trim().max(16)),
+  admissionDate: detail(z.string().date()),
+  medicalNotes: detail(z.string().trim().max(2000)),
 })
 
 const listQuery = z.object({

@@ -6,7 +6,7 @@ import { withContext } from '../db/context.js'
 import type { Tx } from '../db/client.js'
 import { createSession } from './session.js'
 import { setSessionCookie } from './cookie.js'
-import { verifyCode } from './totp.js'
+import { spendRecoveryCode, verifyCode } from './totp.js'
 import { writeAudit } from '../lib/audit.js'
 import { lastTen, normalizeIndianMobile } from '../lib/phone.js'
 import { sendLoginCode, whatsappEnabled } from '../lib/whatsapp.js'
@@ -45,7 +45,7 @@ const requestSchema = z.object({ phone: phoneField })
 const verifySchema = z.object({
   phone: phoneField,
   code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code.'),
-  totp: z.string().max(20).optional(),
+  totp: z.string().max(40).optional(),
   // The mobile app cannot hold an httpOnly cookie; it gets the token in the
   // body and sends it back as a bearer header.
   client: z.enum(['web', 'app']).default('web'),
@@ -213,9 +213,8 @@ export async function otpRoutes(app: FastifyInstance) {
         // Keep the code alive for the second step: the person still holds it.
         if (!totp) return { ok: false as const, mfaRequired: true }
         const secretOk = user.mfa_secret ? verifyCode(user.mfa_secret, totp) : false
-        const recovery = user.mfa_recovery_codes ?? []
-        const recoveryIndex = recovery.indexOf(totp.toUpperCase())
-        if (!secretOk && recoveryIndex === -1) {
+        const remaining = secretOk ? null : spendRecoveryCode(userId, user.mfa_recovery_codes, totp)
+        if (!secretOk && !remaining) {
           // Wrong second factors spend the same five tries as wrong codes, or
           // whoever holds the phone could guess at the authenticator freely.
           const attempts = row.attempts + 1
@@ -227,9 +226,7 @@ export async function otpRoutes(app: FastifyInstance) {
           await writeAudit(tx, { action: 'mfa_failed', entityType: 'app_user', entityId: userId, actorUserId: userId, ip, userAgent, requestId: request.id })
           return { ok: false as const, mfaRequired: true }
         }
-        if (!secretOk) {
-          // Recovery codes are single use.
-          const remaining = recovery.filter((_, i) => i !== recoveryIndex)
+        if (remaining) {
           await tx`update app_user set mfa_recovery_codes = ${remaining} where id = ${userId}`
         }
       }

@@ -84,6 +84,23 @@ test.describe('2 · Mark attendance', () => {
   })
 })
 
+test('a detail removed from a student stays removed', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/students')
+  await page.getByRole('link', { name: /Aarav Mehta/ }).first().click()
+  const change = async (city: string) => {
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.getByLabel('City').fill(city)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
+    await page.reload()
+  }
+  await change('Siliguri')
+  await expect(page.getByText('Siliguri')).toBeVisible()
+  await change('')
+  await expect(page.getByText('No address on record.')).toBeVisible()
+})
+
 test.describe('3 · Collect a fee', () => {
   test('an admin bills a class then takes a payment and gets a receipt', async ({ page, request }) => {
     await signIn(page, 'admin@e2e.school')
@@ -179,12 +196,50 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
     await page.goto('/app/exams')
     await page.getByRole('button', { name: 'Close entry' }).click()
     await page.getByRole('button', { name: 'Publish results' }).click()
+    await expect(dialog(page)).toContainText('can’t be undone')
+    await dialog(page).getByRole('button', { name: 'Publish results' }).click()
 
     await page.getByRole('link', { name: examName }).click()
     await expect(page.getByRole('heading', { name: 'Results' })).toBeVisible()
     await expect(page.getByRole('cell', { name: 'Aarav Mehta' })).toBeVisible()
     // 88/100 for the top pupil.
     await expect(page.getByText('88%')).toBeVisible()
+  })
+
+  test('an exam can be reopened, and an empty one goes nowhere but away', async ({ page }) => {
+    await signIn(page, 'admin@e2e.school')
+    await page.goto('/app/exams')
+    const name = `Reopen ${Date.now().toString().slice(-5)}`
+    await page.getByRole('button', { name: /New exam/ }).click()
+    await dialog(page).getByLabel('Name').fill(name)
+    await dialog(page).getByLabel('Class').selectOption({ index: 1 })
+    await dialog(page).getByRole('button', { name: 'Create exam' }).click()
+
+    const row = page.locator('.exam-list li', { has: page.getByRole('link', { name }) })
+    await row.getByRole('button', { name: 'Schedule' }).click()
+    await row.getByRole('button', { name: 'Open mark entry' }).click()
+    await expect(page.getByRole('alert')).toContainText('no papers yet')
+
+    await row.getByRole('link', { name }).click()
+    await page.locator('.add-paper select').selectOption({ index: 1 })
+    await page.getByRole('button', { name: /Add/ }).click()
+    await expect(page.getByRole('cell', { name: 'Mathematics' })).toBeVisible()
+
+    // From the exam's own page this time.
+    await page.getByRole('button', { name: 'Open mark entry' }).click()
+    await page.getByRole('button', { name: 'Close entry' }).click()
+    await expect(dialog(page)).toContainText('still missing')
+    await dialog(page).getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Close entry' }).click()
+    await dialog(page).getByRole('button', { name: 'Close entry' }).click()
+    await page.getByRole('button', { name: 'Reopen entry' }).click()
+    await expect(page.getByRole('button', { name: 'Close entry' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Delete' }).click()
+    await expect(dialog(page)).toContainText('No marks have been entered')
+    await dialog(page).getByRole('button', { name: 'Delete' }).click()
+    await expect(page).toHaveURL(/\/app\/exams$/)
+    await expect(page.getByRole('link', { name })).toHaveCount(0)
   })
 
   test('marks above the paper maximum are blocked in the form', async ({ page }) => {
@@ -301,7 +356,7 @@ async function downloadCodes(page: Page) {
   await page.getByRole('button', { name: 'Download codes' }).click()
   const file = await download
   expect(file.suggestedFilename()).toBe('edunova-recovery-codes.txt')
-  return readFileSync(await file.path(), 'utf8').match(/^[0-9A-F]{5}-[0-9A-F]{5}(?=\r$)/gm) ?? []
+  return readFileSync(await file.path(), 'utf8').match(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}(?=\r$)/gm) ?? []
 }
 
 test.describe('Account security', () => {

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDb, db } from '../src/db/client.js'
-import { createUser, login, makeApp, resetSchool, type Fixture } from './helpers.js'
+import { createStaff, createUser, login, makeApp, resetSchool, type Fixture } from './helpers.js'
 
 let app: FastifyInstance
 let fixture: Fixture
@@ -215,6 +215,32 @@ describe('teaching assignments', () => {
     await app.inject({ method: 'POST', url: `/staff/${staffId}/assignments`, headers: { cookie: adminCookie }, payload })
     const res = await app.inject({ method: 'POST', url: `/staff/${staffId}/assignments`, headers: { cookie: adminCookie }, payload })
     expect(res.statusCode).toBe(409)
+  })
+})
+
+describe('who may be marked as left', () => {
+  const leave = (id: string, cookie: string) => app.inject({ method: 'DELETE', url: `/staff/${id}`, headers: { cookie } })
+  const person = async (email: string, role: 'admin' | 'superadmin') => {
+    const userId = await createUser({ tenantId: fixture.tenantId, email, role })
+    return createStaff({ tenantId: fixture.tenantId, userId, employeeNo: email, name: email })
+  }
+
+  it('never leaves the school without someone to run it', async () => {
+    const [me] = await db()<{ id: string }[]>`select id from app_user where email = 'admin@test.school'`
+    const myself = await createStaff({ tenantId: fixture.tenantId, userId: me!.id, employeeNo: 'ME', name: 'Me' })
+    // An earlier test made another principal; only the two here should count.
+    await db()`update app_user set status = 'disabled' where email = 'owner@test.school'`
+    const second = await person('other-principal@test.school', 'admin')
+    const owner = await person('the-owner@test.school', 'superadmin')
+
+    expect((await leave(myself, adminCookie)).statusCode).toBe(403)
+    expect((await leave(owner, adminCookie)).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie: adminCookie } })).statusCode).toBe(200)
+
+    expect((await leave(second, adminCookie)).statusCode).toBe(200)
+    const last = await leave(myself, await login(app, 'the-owner@test.school'))
+    expect(last.statusCode).toBe(409)
+    expect(last.json().error.code).toBe('last_principal')
   })
 })
 

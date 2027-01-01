@@ -11,7 +11,7 @@ import {
   invalidateSession,
 } from './session.js'
 import { clearSessionCookie, setSessionCookie } from './cookie.js'
-import { generateRecoveryCodes, generateSecret, provisioningUri, verifyCode } from './totp.js'
+import { generateRecoveryCodes, generateSecret, hashRecoveryCode, provisioningUri, spendRecoveryCode, verifyCode } from './totp.js'
 import { writeAudit } from '../lib/audit.js'
 import { passwordResetMail, sendMail } from '../lib/mailer.js'
 import { AppError, badRequest, unauthorized } from '../lib/errors.js'
@@ -20,10 +20,10 @@ import { MFA_REQUIRED_ROLES, type RoleKey } from '../rbac/permissions.js'
 const loginSchema = z.object({
   email: z.string().email().max(254),
   password: z.string().min(1).max(128),
-  // Wide enough for a 6-digit TOTP code and an 11-character recovery code
-  // (XXXXX-XXXXX). Capping this at 10 silently rejected every recovery code
+  // Wide enough for a 6-digit TOTP code and a 19-character recovery code
+  // (XXXX-XXXX-XXXX-XXXX). Capping this at 10 silently rejected every recovery code
   // as a validation error before it reached the MFA check.
-  totp: z.string().max(20).optional(),
+  totp: z.string().max(40).optional(),
 })
 
 type UserRow = {
@@ -133,9 +133,9 @@ export async function authRoutes(app: FastifyInstance) {
         if (!body.totp) return { ok: false as const, mfaRequired: true }
 
         const secretOk = user.mfa_secret ? verifyCode(user.mfa_secret, body.totp) : false
-        const recoveryIndex = (user.mfa_recovery_codes ?? []).indexOf(body.totp.toUpperCase())
+        const remaining = secretOk ? null : spendRecoveryCode(user.id, user.mfa_recovery_codes, body.totp)
 
-        if (!secretOk && recoveryIndex === -1) {
+        if (!secretOk && !remaining) {
           await writeAudit(tx, {
             action: 'mfa_failed',
             entityType: 'app_user',
@@ -148,9 +148,7 @@ export async function authRoutes(app: FastifyInstance) {
           return { ok: false as const, mfaRequired: true }
         }
 
-        if (recoveryIndex !== -1) {
-          // Recovery codes are single use.
-          const remaining = (user.mfa_recovery_codes ?? []).filter((_, i) => i !== recoveryIndex)
+        if (remaining) {
           await tx`update app_user set mfa_recovery_codes = ${remaining} where id = ${user.id}`
         }
       }
@@ -429,7 +427,7 @@ export async function authRoutes(app: FastifyInstance) {
       if (!verifyCode(secret, body.code)) throw badRequest('That code is not valid. Try the next one.')
 
       await tx`
-        update app_user set mfa_enabled = true, mfa_recovery_codes = ${recoveryCodes}
+        update app_user set mfa_enabled = true, mfa_recovery_codes = ${recoveryCodes.map((c) => hashRecoveryCode(principal.user.userId, c))}
          where id = ${principal.user.userId}
       `
       await writeAudit(tx, {

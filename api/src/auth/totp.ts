@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /**
  * RFC 6238 TOTP with RFC 4648 base32 secrets — the scheme every authenticator
@@ -98,9 +98,24 @@ export function provisioningUri(secret: string, account: string, issuer: string)
   return `otpauth://totp/${label}?${params.toString()}`
 }
 
+/** No 0, O, 1 or I: these get copied from paper. */
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+/** 80 random bits each, so a stored hash can't be turned back by trying them all. */
 export function generateRecoveryCodes(count = 10): string[] {
-  return Array.from({ length: count }, () => {
-    const raw = randomBytes(5).toString('hex').toUpperCase()
-    return `${raw.slice(0, 5)}-${raw.slice(5, 10)}`
-  })
+  return Array.from({ length: count }, () =>
+    Array.from(randomBytes(16), (b) => RECOVERY_ALPHABET[b % 32]).join('').replace(/(.{4})(?=.)/g, '$1-'),
+  )
+}
+
+/** What the database keeps. Migration 0020 does the same in SQL to the codes from before. */
+export function hashRecoveryCode(userId: string, code: string): string {
+  const plain = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return createHash('sha256').update(`${userId}:${plain}`).digest('hex')
+}
+
+/** Each code works once: the ones left after this one, or null when it isn't among them. */
+export function spendRecoveryCode(userId: string, stored: string[] | null, typed: string): string[] | null {
+  const hash = hashRecoveryCode(userId, typed)
+  return stored?.includes(hash) ? stored.filter((h) => h !== hash) : null
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, Plus, Save } from 'lucide-vue-next'
 import { exams, school } from '../../api/endpoints'
@@ -8,8 +8,10 @@ import { ApiError } from '../../api/client'
 import { can } from '../../session'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
+import ExamActions from './ExamActions.vue'
 
 const route = useRoute()
+const router = useRouter()
 const queryClient = useQueryClient()
 const examId = computed(() => String(route.params.id))
 
@@ -25,9 +27,18 @@ type Exam = {
   className: string
   classLevelId: string
   publishedAt: string | null
+  marksMissing?: number
   subjects: Record<string, string | number>[]
 }
 const exam = computed(() => data.value as unknown as Exam | undefined)
+const actions = computed(() => exam.value && {
+  ...exam.value,
+  // Unknown, not zero, until the server says what is missing.
+  marksEntered: exam.value.marksMissing === undefined
+    ? undefined
+    : exam.value.subjects.reduce((n, p) => n + Number(p.marksEntered), 0),
+})
+const problem = ref('')
 
 const sections = useQuery({
   queryKey: ['school', 'sections'],
@@ -171,7 +182,9 @@ const results = useQuery({
         <h1>{{ exam.name }}</h1>
         <p><span :class="['status-pill', exam.status]">{{ exam.status.replace('_', ' ') }}</span></p>
       </div>
+      <ExamActions v-if="actions" :exam="actions" @problem="problem = $event" @deleted="router.push('/app/exams')" />
     </div>
+    <p v-if="problem" class="login-error" role="alert">{{ problem }}</p>
 
     <article class="panel">
       <div class="panel-head"><div><h3>Papers</h3><p>Each paper's maximum bounds what can be entered.</p></div></div>
@@ -297,11 +310,11 @@ const results = useQuery({
         </thead>
         <tbody>
           <tr v-for="r in results.data.value.data" :key="String(r.enrolmentId)">
-            <td class="num">{{ r.rank }}</td>
+            <td class="num">{{ r.outcome === 'absent' ? '—' : r.rank }}</td>
             <td><strong>{{ r.name }}</strong></td>
             <td class="num">{{ Number(r.obtained) }} / {{ Number(r.maxMarks) }}</td>
-            <td class="num">{{ Number(r.percentage) }}%</td>
-            <td>{{ r.grade ?? '—' }}</td>
+            <td class="num">{{ r.outcome === 'absent' ? '—' : `${Number(r.percentage)}%` }}</td>
+            <td>{{ r.outcome === 'absent' ? '—' : r.grade ?? '—' }}</td>
             <td><span :class="['badge', String(r.outcome)]">{{ r.outcome }}</span></td>
           </tr>
         </tbody>

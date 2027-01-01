@@ -318,6 +318,17 @@ describe('MFA', () => {
     const recoveryCodes: string[] = confirm.json().recoveryCodes
     expect(recoveryCodes).toHaveLength(10)
 
+    // Neither the account nor the history may hold anything usable.
+    const [kept] = await db()<{ codes: string[]; history: string }[]>`
+      select mfa_recovery_codes as codes,
+             (select string_agg(coalesce(before_data::text, '') || coalesce(after_data::text, ''), ' ') from audit_log
+               where entity_type = 'app_user' and entity_id = u.id::text) as history
+        from app_user u where email = 'mfa@test.school'
+    `
+    expect(kept!.codes.every((c) => /^[0-9a-f]{64}$/.test(c))).toBe(true)
+    expect(kept!.history).toContain('mfa@test.school')
+    for (const hidden of [secret, recoveryCodes[0]!, kept!.codes[0]!, 'argon2id']) expect(kept!.history).not.toContain(hidden)
+
     // Password alone is no longer enough.
     const noCode = await app.inject({
       method: 'POST',

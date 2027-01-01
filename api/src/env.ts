@@ -47,6 +47,11 @@ const schema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
   /** Per-IP login attempts allowed in LOGIN_RATE_WINDOW_MINUTES, before the throttle. */
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  /**
+   * The same, per machine that really opened the connection. Much higher: the
+   * website's visitors all arrive through a few of Vercel's machines.
+   */
+  LOGIN_RATE_LIMIT_CALLER_MAX: z.coerce.number().int().positive().default(200),
   LOGIN_RATE_WINDOW_MINUTES: z.coerce.number().int().positive().default(5),
 
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),

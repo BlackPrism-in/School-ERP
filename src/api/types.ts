@@ -460,3 +460,14 @@ export type PromotionPlan = {
   students: { enrolmentId: string; studentId: string; name: string; rollNo: string | null }[]
   blockers: string[]
 }
+
+export type ExamRow = {
+  id: string
+  name: string
+  status: string
+  className: string
+  subjectCount: number
+  /** Only for those who can close or publish an exam. */
+  marksMissing?: number
+  marksEntered?: number
+}

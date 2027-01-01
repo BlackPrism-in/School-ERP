@@ -247,7 +247,7 @@ function switchMethod(to: 'phone' | 'password') {
             <label v-if="useRecoveryCode">
               Recovery code
               <div class="field">
-                <input v-model="totp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB12C-34DE5" required @input="error = ''" />
+                <input v-model="totp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345-EFGH-6789" required @input="error = ''" />
                 <KeyRound :size="17" />
               </div>
             </label>
