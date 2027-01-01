@@ -49,6 +49,8 @@ export type StudentDetail = Student & {
   city: string | null
   state: string | null
   postalCode: string | null
+  /** Missing from an older server. */
+  photoId?: string | null
   /** Only present for callers permitted to see it. */
   medicalNotes?: string | null
 }
@@ -593,7 +595,59 @@ export type PromotionPlan = {
   blockers: string[]
 }
 
-export type SchoolProfile = { name: string; phone: string | null; address?: string | null }
+export type SchoolProfile = {
+  name: string
+  phone: string | null
+  address?: string | null
+  board?: string | null
+  affiliationNo?: string | null
+  udiseCode?: string | null
+}
+
+export type CertificateKind = 'transfer' | 'bonafide'
+type FamilyNames = { fatherName: string; motherName: string; guardianName: string }
+type TransferDetails = {
+  nationality: string; category: string; penNo: string; admissionClass: string; subjects: string; lastResult: string
+  promotion: 'during' | 'yes' | 'no'
+  attendance: string; appliedOn: string; leavingOn: string; reason: string; conduct: string; remarks: string
+  extra: { label: string; value: string }[]
+}
+export type CertificateInput = ({ kind: 'transfer' } & FamilyNames & TransferDetails) | ({ kind: 'bonafide'; purpose: string } & FamilyNames)
+
+export type Certificate = {
+  id: string
+  kind: CertificateKind
+  number: string
+  issuedOn: string
+  issuedBy: string
+  studentId: string
+  studentName: string
+  admissionNo: string
+  cancelled: boolean
+  cancelReason: string | null
+}
+/** As it was printed, whatever the records say now. */
+export type CertificatePaper = Certificate & {
+  details: FamilyNames & Partial<TransferDetails> & {
+    school: SchoolProfile
+    studentName: string; admissionNo: string; dateOfBirth: string; admissionDate: string | null
+    className: string; sectionName: string; sessionName: string
+    purpose?: string
+  }
+}
+export type CertificateStart = FamilyNames & {
+  today: string
+  student: { id: string; name: string; admissionNo: string; dateOfBirth: string | null; admissionDate: string | null; status: string; category: string | null; nationality: string | null }
+  place: { className: string; sectionName: string; sessionName: string; isCurrent: boolean } | null
+  subjects: string[]
+  lastExam: { name: string; outcome: string } | null
+  attendance: { attended: number; days: number } | null
+  due: string
+}
+export type StudentCard = {
+  id: string; name: string; admissionNo: string; rollNo: string | null; className: string; sectionName: string; sessionName: string
+  dateOfBirth: string | null; bloodGroup: string | null; address: string; parentName: string | null; parentPhone: string | null; photoId: string | null
+}
 
 export type ExamPaper = {
   id: string

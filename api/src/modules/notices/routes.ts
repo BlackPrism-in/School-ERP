@@ -358,18 +358,18 @@ export async function noticeRoutes(app: FastifyInstance) {
   })
 }
 
-/** Everyone a notice is addressed to: the reverse of audienceKeysFor. */
+/** Everyone a notice is addressed to: the reverse of audienceKeysFor, without families who have left. */
 async function readersOf(tx: Tx, noticeId: string): Promise<string[]> {
   const rows = await tx<{ id: string }[]>`
     with belongs as (
       select st.user_id, e.section_id, e.class_level_id, st.id as student_id
         from enrolment e
-        join academic_session s on s.id = e.session_id and s.is_current
+        join academic_session s on s.id = e.session_id and s.is_current and e.status not in ('transferred', 'withdrawn')
         join student st on st.id = e.student_id and st.deleted_at is null
       union all
       select g.user_id, e.section_id, e.class_level_id, e.student_id
         from enrolment e
-        join academic_session s on s.id = e.session_id and s.is_current
+        join academic_session s on s.id = e.session_id and s.is_current and e.status not in ('transferred', 'withdrawn')
         join student_guardian sg on sg.student_id = e.student_id
         join guardian g on g.id = sg.guardian_id and g.deleted_at is null
       union all

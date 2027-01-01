@@ -57,7 +57,7 @@ and MVP plan* (Dec 2026). ✅ = has it · — = not seen. EduNova columns: **Tod
 | 9 | Exams, grading, report cards (CBSE/ICSE/WBBSE) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Exams, bounded marks, moderation, publish, result snapshots; no PDFs | P2: report-card PDFs, admit cards |
 | 10 | Homework & diary | ✅ | — | ✅ | — | — | ✅ Built (files, seen by families) | P2 |
 | 11 | Timetable & substitutions | ✅ | ✅ | — | — | ✅ | ✅ Built (clash checks, cover from approved leave) | P2 |
-| 12 | Certificates (TC, bonafide, ID) | ✅ | — | — | ✅ | — | ⚪ | P2 |
+| 12 | Certificates (TC, bonafide, ID) | ✅ | — | — | ✅ | — | ✅ Transfer, bonafide and student ID cards, with a register | P2: staff cards, requests from parents |
 | 13 | Compliance exports (UDISE+, APAAR, CBSE LOC, Banglar Shiksha) | — | — | — | ✅ (no Banglar Shiksha) | — | ⚪ | P2, **incl. Banglar Shiksha (nobody advertises it)** |
 | 14 | Principal / owner analytics | — | ✅ | — | — | — | ⚪ | P2 |
 | 15 | Admissions CRM & online forms | ✅ | ✅ | — | — | — | ⚪ | P3 |
@@ -341,7 +341,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 - [ ] R2-1 Grading/weighted terms, report-card PDFs, admit cards (CBSE/ICSE/WBBSE layouts approved by the school)
 - [x] R2-2 Homework/diary with attachments and parent acknowledgement
 - [x] R2-3 Timetable + substitutions with conflict checks
-- [ ] R2-4 TC, bonafide, ID cards with approval and audit
+- [x] R2-4 TC, bonafide, ID cards with approval and audit
 - [ ] R2-5 UDISE+, APAAR, CBSE LOC, **Banglar Shiksha** exports (from current official specs + school samples)
 - [ ] R2-6 Principal analytics
 

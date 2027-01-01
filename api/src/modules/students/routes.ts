@@ -111,7 +111,8 @@ export async function studentRoutes(app: FastifyInstance) {
                s.last_name as "lastName", s.date_of_birth as "dateOfBirth", s.gender,
                s.blood_group as "bloodGroup", s.category, s.address_line as "addressLine",
                s.city, s.state, s.postal_code as "postalCode",
-               s.admission_date as "admissionDate", s.status, s.medical_notes
+               s.admission_date as "admissionDate", s.status, s.medical_notes,
+               (select d.id from document d where d.owner_type = 'student' and d.category = 'photo' and d.owner_id = s.id and d.deleted_at is null) as "photoId"
           from student s
          where s.id = ${id} and s.deleted_at is null
       `

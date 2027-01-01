@@ -1,4 +1,5 @@
 import {
+  Award,
   BarChart3,
   BellRing,
   BookOpen,
@@ -107,6 +108,7 @@ const items: NavItem[] = [
     to: '/app/students/import',
     permission: 'student.import',
   },
+  { id: 'certificates', label: 'Certificates & ID cards', icon: Award, to: '/app/certificates', permission: 'student.write' },
   { id: 'setup', label: 'School setup', icon: Settings, to: '/app/setup', permission: 'settings.manage' },
 ]
 

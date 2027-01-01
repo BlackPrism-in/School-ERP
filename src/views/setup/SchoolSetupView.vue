@@ -61,12 +61,12 @@ const setClassTeacher = useMutation({
 })
 
 const profile = useQuery({ queryKey: ['school', 'profile'], queryFn: school.profile })
-const office = ref({ phone: '', address: '' })
-watch(() => profile.data.value, (p) => { if (p) office.value = { phone: p.phone ?? '', address: p.address ?? '' } }, { immediate: true })
+const office = ref({ phone: '', address: '', board: '', affiliationNo: '', udiseCode: '' })
+watch(() => profile.data.value, (p) => { if (p) office.value = { phone: p.phone ?? '', address: p.address ?? '', board: p.board ?? '', affiliationNo: p.affiliationNo ?? '', udiseCode: p.udiseCode ?? '' } }, { immediate: true })
 const officeChanged = computed(() =>
-  office.value.phone.trim() !== (profile.data.value?.phone ?? '') || office.value.address.trim() !== (profile.data.value?.address ?? ''))
+  (Object.keys(office.value) as (keyof typeof office.value)[]).some((k) => office.value[k].trim() !== (profile.data.value?.[k] ?? '')))
 const saveOffice = useMutation({
-  mutationFn: () => school.updateProfile({ phone: office.value.phone.trim(), address: office.value.address.trim() }),
+  mutationFn: () => school.updateProfile(office.value),
   onSuccess: () => invalidate(['school', 'profile']),
   onError,
 })
@@ -236,11 +236,14 @@ function formatDate(value: string) {
     <!-- School office -->
     <article class="panel">
       <div class="panel-head">
-        <div><h3><Phone :size="16" /> School office</h3><p>Parents call this number from their app. Both are printed on report cards.</p></div>
+        <div><h3><Phone :size="16" /> School office</h3><p>Parents call this number from their app. It is printed on report cards with the address, and everything here on certificates.</p></div>
       </div>
       <form class="ui-form" @submit.prevent="saveOffice.mutate()">
         <label class="ui-field">Office phone number<input v-model="office.phone" type="tel" inputmode="tel" maxlength="20" placeholder="0353 123 4567" /></label>
         <label class="ui-field wide">Address<input v-model="office.address" maxlength="200" placeholder="Hill Cart Road, Siliguri 734001" /></label>
+        <label class="ui-field">Board<input v-model="office.board" maxlength="80" placeholder="WBBSE, CBSE or CISCE" /></label>
+        <label class="ui-field">Affiliation or index number<input v-model="office.affiliationNo" maxlength="40" /></label>
+        <label class="ui-field">UDISE code<input v-model="office.udiseCode" inputmode="numeric" maxlength="11" pattern="[0-9]{11}" title="11 digits" /></label>
         <div class="ui-actions"><button class="ui-btn ui-btn--small" :disabled="!officeChanged || saveOffice.isPending.value">Save</button></div>
       </form>
     </article>

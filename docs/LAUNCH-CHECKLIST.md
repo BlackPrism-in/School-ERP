@@ -141,14 +141,20 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Brothers and sisters share one parent. A mobile number that belongs to someone with another name is pointed out before anything is saved.
   - The file is read on the person's own computer and is not stored.
   - Not yet: fee plans and old dues from Excel (the rest of R1-IMP-1).
-- [x] **D7 Lesson plans** the teacher writes and the principal reviews (new). Built 2 Jan 2027. Needs migration 0024 before the server is deployed.
+- [x] **D7 Lesson plans** the teacher writes and the principal reviews (new). Live since 2 Jan 2027, with migration 0024.
   - One plan for each subject in each class, week by week: what they will learn, and how. The same plan can go to several classes at once.
   - The principal approves it or asks for a change in writing. The teacher gets an alert, changes it and sends it again.
   - A plan that was changed after the principal opened it can't be approved unread.
   - The principal also sees which classes have no plan for the week. Drafts stay private to the teachers of that subject.
   - On the website and in the app. Parents and students don't see plans.
   - Not yet: files on a plan, and marking what was really taught.
-- [ ] **D8 Certificates and ID cards** (R2-4), then government exports (R2-5).
+- [x] **D8 Certificates and ID cards** (R2-4). Transfer and bonafide certificates with their own numbers, a register, and student ID cards with a photo. Built 2 Jan 2027. Needs migration 0025 before the server is deployed.
+  - Only the principal's office can issue one. It can't be edited afterwards, only cancelled with a reason, and the number is not used again.
+  - Unpaid fees are shown before issuing but never stop a transfer certificate and are not printed on it (RTE Act 2009, section 5).
+  - The school should compare the printout with its own form: the CBSE and West Bengal layouts could not be confirmed from official pages. Extra lines can be added for anything missing.
+  - The school fills in its board, affiliation number and UDISE code once, in School setup.
+  - Later: staff ID cards, parents asking for a certificate from the app.
+- [ ] **Government exports** (R2-5).
 - [ ] **D9 A screen showing who changed what.** The records exist; the principal can't see them.
 
 ## Phase 2: Pilot school

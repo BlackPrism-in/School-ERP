@@ -68,6 +68,8 @@ test.describe('signed-in pages', () => {
     ['staff attendance', '/app/staff/attendance'],
     ['staff month sheet', '/app/staff/attendance?tab=month'],
     ['student import', '/app/students/import'],
+    ['certificates', '/app/certificates'],
+    ['ID cards', '/app/id-cards'],
     ['account security', '/app/security'],
   ]
 

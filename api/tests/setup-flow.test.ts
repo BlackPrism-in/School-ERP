@@ -130,7 +130,9 @@ describe('class teacher and school details', () => {
   it('keeps the office phone number', async () => {
     expect((await call('PATCH', '/school/profile', admin, { phone: 'call me' })).statusCode).toBe(400)
     expect((await call('PATCH', '/school/profile', admin, { phone: '0353 243 1234' })).statusCode).toBe(200)
-    expect((await call('GET', '/school/profile', teacher)).json()).toEqual({ name: 'Test School', phone: '0353 243 1234', address: null })
+    expect((await call('GET', '/school/profile', teacher)).json()).toEqual({
+      name: 'Test School', phone: '0353 243 1234', address: null, board: null, affiliationNo: null, udiseCode: null,
+    })
     expect((await call('PATCH', '/school/profile', bursar, { phone: '' })).statusCode).toBe(403)
   })
 })

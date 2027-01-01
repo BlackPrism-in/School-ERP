@@ -1,8 +1,8 @@
 import type { Tx } from '../../db/client.js'
 import { badRequest } from '../../lib/errors.js'
 
-type Series = 'receipt' | 'invoice' | 'reversal'
-const PREFIX: Record<Series, string> = { receipt: 'RCT', invoice: 'INV', reversal: 'REV' }
+type Series = 'receipt' | 'invoice' | 'reversal' | 'transfer' | 'bonafide'
+const PREFIX: Record<Series, string> = { receipt: 'RCT', invoice: 'INV', reversal: 'REV', transfer: 'TC', bonafide: 'BC' }
 
 /**
  * Creates the year's counter on first use. The year is part of the number

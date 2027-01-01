@@ -5,12 +5,15 @@ import type { Tx } from '../../db/client.js'
 import type { Principal } from '../../plugins/context.js'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
 import { withoutHiddenData } from '../../lib/photo.js'
+import { assertStudentInScope } from '../../rbac/scope.js'
 import { loadEditable } from '../homework/routes.js'
 
-/** Photos and PDFs on homework. Kept in the database: see migration 0018. */
+/** Photos and PDFs on homework, and students' photos. Kept in the database: see migration 0018. */
 
 const MAX_BYTES = 4 * 1024 * 1024
 const MAX_FILES = 3
+/** The browser makes a student's photo small before sending it. */
+const MAX_PHOTO = 300 * 1024
 const LINK_MINUTES = 5
 
 /** What the bytes really are; the sender's word for it is not enough. */
@@ -31,9 +34,16 @@ export function attachments(tx: Tx, ownerType: string, ownerId: ReturnType<Tx>) 
 
 type FileRow = { id: string; file_name: string; mime_type: string; content: Buffer }
 
-/** The file, if this person may see the homework it is on; otherwise 404. */
+/** The file, if this person may see the homework or the child it is of; otherwise 404. */
 async function assertReadable(tx: Tx, principal: Principal, id: string): Promise<void> {
   const userId = principal.user.userId
+  const [photo] = await tx<{ owner_id: string }[]>`
+    select owner_id from document where id = ${id} and owner_type = 'student' and category = 'photo' and deleted_at is null
+  `
+  if (photo) {
+    if (!principal.permissions.has('student.read')) throw notFound('No such file.')
+    return assertStudentInScope(tx, principal.scope, photo.owner_id)
+  }
   const [row] = await tx`
     select 1
       from document d
@@ -71,7 +81,19 @@ function send(reply: FastifyReply, file: FileRow) {
     .header('cache-control', 'private, max-age=3600')
     .header('content-security-policy', "default-src 'none'; sandbox")
     .header('x-content-type-options', 'nosniff')
+    // The website shows photos in its own pages, from a sister address.
+    .header('cross-origin-resource-policy', 'same-site')
     .send(file.content)
+}
+
+/** The picture itself goes; the line saying there was one stays. */
+async function removePhoto(tx: Tx, studentId: string): Promise<boolean> {
+  const old = await tx<{ id: string }[]>`
+    update document set deleted_at = now()
+     where owner_type = 'student' and category = 'photo' and owner_id = ${studentId} and deleted_at is null returning id
+  `
+  for (const d of old) await tx`delete from document_blob where document_id = ${d.id}`
+  return old.length > 0
 }
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
@@ -107,6 +129,40 @@ export async function fileRoutes(app: FastifyInstance) {
       await tx`insert into document_blob (document_id, tenant_id, content) values (${doc!.id}, app_current_tenant(), ${content})`
       reply.code(201)
       return { id: doc!.id, name, type, size: content.length }
+    })
+  })
+
+  /** One photo for each student. A new one takes the old one's place. */
+  app.post('/students/:id/photo', { bodyLimit: MAX_BYTES }, async (request, reply) => {
+    const principal = request.require('student.write')
+    const { id } = idParam.parse(request.params)
+    const type = Buffer.isBuffer(request.body) ? sniff(request.body) : null
+    if (type !== 'image/jpeg' && type !== 'image/png') throw badRequest('Choose a JPG or PNG photo.')
+    const content = withoutHiddenData(request.body as Buffer, type)
+    if (!content) throw badRequest('That photo could not be read. Try another one.')
+    if (content.length > MAX_PHOTO) throw badRequest('That photo is too large. It can be up to 300 KB.')
+
+    return request.tx(async (tx) => {
+      const [student] = await tx`select 1 from student where id = ${id} and deleted_at is null for update`
+      if (!student) throw notFound('No such student.')
+      await removePhoto(tx, id)
+      const [doc] = await tx<{ id: string }[]>`
+        insert into document (tenant_id, owner_type, owner_id, category, file_name, storage_path, mime_type, size_bytes, is_sensitive, uploaded_by)
+        values (app_current_tenant(), 'student', ${id}, 'photo', 'photo', 'database', ${type}, ${content.length}, true, ${principal.user.userId})
+        returning id
+      `
+      await tx`insert into document_blob (document_id, tenant_id, content) values (${doc!.id}, app_current_tenant(), ${content})`
+      reply.code(201)
+      return { photoId: doc!.id }
+    })
+  })
+
+  app.delete('/students/:id/photo', async (request) => {
+    request.require('student.write')
+    const { id } = idParam.parse(request.params)
+    return request.tx(async (tx) => {
+      if (!(await removePhoto(tx, id))) throw notFound('This student has no photo.')
+      return { id, removed: true }
     })
   })
 

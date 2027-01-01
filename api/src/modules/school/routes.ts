@@ -109,13 +109,19 @@ export async function schoolRoutes(app: FastifyInstance) {
           .refine((v) => v === '' || (/^\+?[\d\s-]+$/.test(v) && v.replace(/\D/g, '').length >= 6), 'Enter a phone number.')
           .optional(),
         address: z.string().trim().max(200).optional(),
+        board: z.string().trim().max(80).optional(),
+        affiliationNo: z.string().trim().max(40).optional(),
+        udiseCode: z.string().trim().refine((v) => v === '' || /^\d{11}$/.test(v), 'A UDISE code has 11 digits.').optional(),
       })
       .parse(request.body)
     return request.tx(async (tx) => {
       const rows = await tx`
         update branch
            set phone = ${body.phone === undefined ? tx`phone` : body.phone || null},
-               address = ${body.address === undefined ? tx`address` : body.address || null}
+               address = ${body.address === undefined ? tx`address` : body.address || null},
+               board = ${body.board === undefined ? tx`board` : body.board || null},
+               affiliation_no = ${body.affiliationNo === undefined ? tx`affiliation_no` : body.affiliationNo || null},
+               udise_code = ${body.udiseCode === undefined ? tx`udise_code` : body.udiseCode || null}
          where is_primary and deleted_at is null returning id
       `
       if (!rows.length) throw badRequest('This school has no main branch to save the number on.')
@@ -405,16 +411,16 @@ async function closeCurrentSession(tx: Tx) {
 }
 
 /** The school's name and the number families ring, which is the main branch's. */
-export type SchoolProfile = { name: string; phone: string | null; address: string | null }
+export type SchoolProfile = { name: string; phone: string | null; address: string | null; board: string | null; affiliationNo: string | null; udiseCode: string | null }
 
 export async function schoolProfile(tx: Tx): Promise<SchoolProfile> {
   const [row] = await tx<SchoolProfile[]>`
-    select t.name, b.phone, b.address
+    select t.name, b.phone, b.address, b.board, b.affiliation_no as "affiliationNo", b.udise_code as "udiseCode"
       from tenant t
       left join branch b on b.tenant_id = t.id and b.is_primary and b.deleted_at is null
      where t.id = app_current_tenant()
   `
-  return { name: row!.name, phone: row!.phone, address: row!.address }
+  return row!
 }
 
 async function gradeScale(tx: Tx): Promise<{ data: { grade: string; from: number }[] }> {

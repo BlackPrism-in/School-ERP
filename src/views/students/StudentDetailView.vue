@@ -6,7 +6,9 @@ import { ArrowLeft, GraduationCap, HeartPulse, Pencil, UserMinus } from 'lucide-
 import { enrolment as enrolmentApi, school, students, type StudentInput } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
+import CertificatesPanel from '../../components/CertificatesPanel.vue'
 import ParentsPanel from '../../components/ParentsPanel.vue'
+import StudentPhoto from '../../components/StudentPhoto.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
@@ -176,6 +178,7 @@ function formatDate(value: string | null | undefined) {
 
     <!-- View -->
     <template v-if="!editing">
+      <StudentPhoto :student-id="id" :student-name="fullName" :photo-id="data.photoId" />
       <article class="panel">
         <div class="panel-head"><div><h3>Personal details</h3></div></div>
         <dl class="detail-grid">
@@ -194,7 +197,7 @@ function formatDate(value: string | null | undefined) {
             <h3><GraduationCap :size="16" /> Enrolment</h3>
             <p>Which class this student sits in for the current session.</p>
           </div>
-          <button v-if="can('enrolment.manage') && enrolments.isSuccess.value" class="text-action" @click="openEnrol">
+          <button v-if="can('enrolment.manage') && enrolments.isSuccess.value && data.status === 'active'" class="text-action" @click="openEnrol">
             {{ currentEnrolment ? 'Change class' : 'Enrol' }}
           </button>
         </div>
@@ -222,6 +225,7 @@ function formatDate(value: string | null | undefined) {
       </article>
 
       <ParentsPanel class="parents" :student-id="id" :student-name="fullName" />
+      <CertificatesPanel v-if="can('student.write')" class="parents" :student-id="id" :active="data.status === 'active'" />
 
       <article class="panel">
         <div class="panel-head"><div><h3>Address</h3></div></div>
@@ -341,6 +345,10 @@ function formatDate(value: string | null | undefined) {
           Their record stays in the system — fee history, attendance and marks are preserved and remain
           auditable. They will no longer appear in the active roster.
         </p>
+        <p class="confirm-body">
+          Going to another school? <RouterLink :to="`/app/students/${id}/certificates/transfer`">Make a transfer certificate</RouterLink>
+          instead. That also takes them off the roll.
+        </p>
         <p v-if="withdraw.isError.value" class="login-error">Could not withdraw. Please try again.</p>
         <div class="modal-actions">
           <button class="secondary" @click="confirmingWithdraw = false">Cancel</button>
@@ -354,7 +362,7 @@ function formatDate(value: string | null | undefined) {
 </template>
 
 <style scoped>
-.panel + .panel, .panel + .parents, .parents + .panel { margin-top: 16px; }
+.panel + .panel, .panel + .parents, .parents + .panel, .parents + .parents { margin-top: 16px; }
 .panel-head h3 { display: flex; align-items: center; gap: 8px; }
 .text-action {
   border: 1px solid rgba(148, 163, 184, 0.34);

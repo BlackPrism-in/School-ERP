@@ -41,6 +41,12 @@ import type {
   Register,
   ReminderPreview,
   SchoolProfile,
+  Certificate,
+  CertificateInput,
+  CertificateKind,
+  CertificatePaper,
+  CertificateStart,
+  StudentCard,
   Section,
   StaffDay,
   StaffDetail,
@@ -122,6 +128,18 @@ export const students = {
   update: (id: string, input: Partial<StudentInput>) =>
     api.patch<{ id: string; updated: boolean }>(`/students/${id}`, input),
   withdraw: (id: string) => api.delete<{ id: string; status: string }>(`/students/${id}`),
+  setPhoto: (id: string, photo: Blob) => api.post<{ photoId: string }>(`/students/${id}/photo`, photo),
+  removePhoto: (id: string) => api.delete<{ id: string }>(`/students/${id}/photo`),
+}
+
+export const certificates = {
+  list: (query: { kind?: CertificateKind; q?: string; page?: number }) => api.get<Paginated<Certificate>>('/certificates', query),
+  get: (id: string) => api.get<CertificatePaper>(`/certificates/${id}`),
+  forStudent: (studentId: string) => api.get<{ data: Certificate[] }>(`/students/${studentId}/certificates`),
+  start: (studentId: string) => api.get<CertificateStart>(`/students/${studentId}/certificates/new`),
+  issue: (studentId: string, input: CertificateInput) => api.post<{ id: string; number: string }>(`/students/${studentId}/certificates`, input),
+  cancel: (id: string, reason: string) => api.post<{ id: string }>(`/certificates/${id}/cancel`, { reason }),
+  idCards: (query: { sectionId?: string; studentId?: string }) => api.get<{ school: SchoolProfile; data: StudentCard[] }>('/id-cards', query),
 }
 
 export const dashboard = {
@@ -135,7 +153,7 @@ export const school = {
   switchSession: (id: string) => api.post<{ id: string }>(`/school/sessions/${id}/current`),
 
   profile: () => api.get<SchoolProfile>('/school/profile'),
-  updateProfile: (input: { phone: string; address: string }) => api.patch<SchoolProfile>('/school/profile', input),
+  updateProfile: (input: Record<'phone' | 'address' | 'board' | 'affiliationNo' | 'udiseCode', string>) => api.patch<SchoolProfile>('/school/profile', input),
   grades: () => api.get<{ data: { grade: string; from: number }[] }>('/school/grades'),
   saveGrades: (grades: { grade: string; from: number }[]) => api.put<{ data: { grade: string; from: number }[] }>('/school/grades', { grades }),
 

@@ -77,6 +77,18 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'exam.read', title: 'Print · EduNova' },
   },
   {
+    path: '/app/certificates/:id',
+    name: 'certificate',
+    component: () => import('../views/certificates/PrintCertificateView.vue'),
+    meta: { requiresAuth: true, permission: 'student.write', title: 'Certificate · EduNova' },
+  },
+  {
+    path: '/app/id-cards',
+    name: 'id-cards',
+    component: () => import('../views/certificates/IdCardsView.vue'),
+    meta: { requiresAuth: true, permission: 'student.write', title: 'ID cards · EduNova' },
+  },
+  {
     path: '/app/family/:studentId/report-card/:examId',
     name: 'family-report-card',
     component: () => import('../views/exams/PrintCardsView.vue'),
@@ -104,6 +116,18 @@ const routes: RouteRecordRaw[] = [
         name: 'student-detail',
         component: () => import('../views/students/StudentDetailView.vue'),
         meta: { permission: 'student.read', title: 'Student · EduNova' },
+      },
+      {
+        path: 'students/:id/certificates/:kind(transfer|bonafide)',
+        name: 'issue-certificate',
+        component: () => import('../views/certificates/IssueCertificateView.vue'),
+        meta: { permission: 'student.write', title: 'New certificate · EduNova' },
+      },
+      {
+        path: 'certificates',
+        name: 'certificates',
+        component: () => import('../views/certificates/CertificatesView.vue'),
+        meta: { permission: 'student.write', title: 'Certificates and ID cards · EduNova' },
       },
       {
         path: 'attendance',
