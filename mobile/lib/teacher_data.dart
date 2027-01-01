@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
 import 'data.dart';
+import 'staff_data.dart';
 
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -249,6 +250,9 @@ abstract class TeacherRepository implements NoticeWriter {
   Future<LeaveList> leave();
   Future<void> askLeave({required DateTime from, required DateTime to, required String reason});
   Future<void> cancelLeave(String id);
+
+  /// Their own attendance in a month, or in this one.
+  Future<MyMonth> myAttendance([DateTime? month]);
 }
 
 class ApiTeacherRepository with ApiNoticeWriter implements TeacherRepository {
@@ -593,4 +597,8 @@ class ApiTeacherRepository with ApiNoticeWriter implements TeacherRepository {
       api.post('/leave', {'fromDate': isoDate(from), 'toDate': isoDate(to), 'reason': reason});
   @override
   Future<void> cancelLeave(String id) => api.post('/leave/$id/cancel');
+
+  @override
+  Future<MyMonth> myAttendance([DateTime? month]) async =>
+      MyMonth.fromJson(await api.get('/staff-attendance/mine${month == null ? '' : '?month=${isoDate(month).substring(0, 7)}'}'));
 }

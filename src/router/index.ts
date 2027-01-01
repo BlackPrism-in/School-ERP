@@ -142,6 +142,18 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'staff.read', title: 'Staff · EduNova' },
       },
       {
+        path: 'staff/attendance',
+        name: 'staff-attendance',
+        component: () => import('../views/staff/StaffAttendanceView.vue'),
+        meta: { permission: 'staff.write', title: 'Staff attendance · EduNova' },
+      },
+      {
+        path: 'my-attendance',
+        name: 'my-attendance',
+        component: () => import('../views/staff/MyAttendanceView.vue'),
+        meta: { roles: STAFF_ROLES, title: 'My attendance · EduNova' },
+      },
+      {
         path: 'staff/:id',
         name: 'staff-detail',
         component: () => import('../views/staff/StaffDetailView.vue'),

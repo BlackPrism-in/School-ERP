@@ -1,6 +1,8 @@
 import { api } from './client'
 import type {
   AcademicSession,
+  AlertLog,
+  AlertSettings,
   Attachment,
   AttendanceReport,
   Child,
@@ -26,12 +28,11 @@ import type {
   HomeworkOption,
   Leave,
   LoginResponse,
+  MyStaffMonth,
   MyTimetable,
   OnlineFee,
   OnlineFeeSettings,
   OpenCover,
-  AlertLog,
-  AlertSettings,
   Paginated,
   PaymentOrder,
   PaymentState,
@@ -41,8 +42,11 @@ import type {
   ReminderPreview,
   SchoolProfile,
   Section,
+  StaffDay,
   StaffDetail,
   StaffLeave,
+  StaffMonth,
+  StaffStatus,
   StaffSummary,
   Student,
   StudentDetail,
@@ -232,6 +236,15 @@ export const attendance = {
 }
 
 // ---------------------------------------------------------------- staff
+
+export type StaffEntry = { staffId: string; status: StaffStatus | null; checkIn: string | null; checkOut: string | null; note: string | null }
+
+export const staffAttendance = {
+  day: (date?: string) => api.get<StaffDay>('/staff-attendance', { date }),
+  save: (input: { date: string; entries: StaffEntry[] }) => api.put<{ saved: number; coverPeriods: number }>('/staff-attendance', input),
+  month: (month?: string) => api.get<StaffMonth>('/staff-attendance/month', { month }),
+  mine: (month?: string) => api.get<MyStaffMonth>('/staff-attendance/mine', { month }),
+}
 
 export const staff = {
   list: (query: { q?: string; status?: string; page?: number } = {}) => api.get<Paginated<StaffSummary>>('/staff', query),

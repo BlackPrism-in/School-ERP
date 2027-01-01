@@ -475,9 +475,12 @@ export async function attendanceRoutes(app: FastifyInstance) {
       `
       if (!session) throw badRequest('No current academic session.')
 
+      // Only the registers this holiday closes.
       const [clash] = await tx<{ n: string }[]>`
-        select count(*) as n from attendance_record
-         where date = ${body.date} and session_id = ${session.id}
+        select (select count(*) from attendance_record
+                 where date = ${body.date} and session_id = ${session.id} and ${body.appliesTo !== 'staff'})
+             + (select count(*) from staff_attendance
+                 where date = ${body.date} and session_id = ${session.id} and ${body.appliesTo !== 'students'}) as n
       `
       if (Number(clash!.n) > 0) {
         throw conflict(

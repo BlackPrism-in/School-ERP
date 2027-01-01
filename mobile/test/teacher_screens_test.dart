@@ -319,6 +319,21 @@ void main() {
     });
   });
 
+  testWidgets('sees their own attendance, month by month', (t) async {
+    await start(t);
+    await tap(t, find.text('More'));
+    await tap(t, find.text('My attendance'));
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('2.5 days worked'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Arrived 9:40\sAM$')), findsOneWidget);
+    expect(find.text('Office: Doctor'), findsOneWidget);
+    await tap(t, find.byTooltip('Month before'));
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.text('Nothing marked for you in this month.'), findsOneWidget);
+    await tap(t, find.byTooltip('Month after'));
+    expect(t.widget<IconButton>(find.ancestor(of: find.byIcon(Icons.chevron_right), matching: find.byType(IconButton))).onPressed, isNull);
+  });
+
   testWidgets('asks for leave, and cancels only what can still be cancelled', (t) async {
     await start(t);
     await tap(t, find.text('More'));
@@ -337,6 +352,17 @@ void main() {
   });
 
   for (final code in ['en', 'bn', 'hi', 'ne']) {
+    testWidgets('their own attendance fits large text in $code, with one kind of digit', (t) async {
+      final s = S(code);
+      await start(t, locale: Locale(code), textScale: 2);
+      await tap(t, find.text(s.more));
+      await tap(t, find.text(s.myAttendance));
+      expect(t.takeException(), isNull);
+      for (final w in t.widgetList<RichText>(find.byType(RichText))) {
+        expect(w.text.toPlainText(), isNot(matches(RegExp('[০-৯०-९]'))));
+      }
+    });
+
     testWidgets('fits a phone with large text in $code', (t) async {
       final s = S(code);
       await start(t, locale: Locale(code), textScale: 1.5);

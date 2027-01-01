@@ -11,6 +11,7 @@ import {
   Megaphone,
   Settings,
   Upload,
+  UserCheck,
   UserCog,
   Users,
   WalletCards,
@@ -74,6 +75,7 @@ const items: NavItem[] = [
     roles: NOT_PARENTS,
     section: 'Daily work',
   },
+  { id: 'staff-attendance', label: 'Staff attendance', icon: UserCheck, to: '/app/staff/attendance', permission: 'staff.write' },
   { id: 'homework', label: 'Homework', icon: BookOpen, to: '/app/homework', permission: 'homework.write' },
   { id: 'timetable', label: 'Timetable', icon: CalendarDays, to: '/app/timetable', roles: TEACHING_ROLES },
   { id: 'notices', label: 'Notices', icon: Megaphone, to: '/app/notices', permission: 'notice.read' },
@@ -81,6 +83,8 @@ const items: NavItem[] = [
   { id: 'exams', label: 'Exams & Marks', icon: FileText, to: '/app/exams', permission: 'exam.read', roles: NOT_PARENTS },
   { id: 'fees', label: 'Fees', icon: WalletCards, to: '/app/fees', permission: 'fee.read', roles: NOT_PARENTS },
   { id: 'leave', label: 'Leave', icon: CalendarClock, to: '/app/leave', roles: STAFF_ROLES },
+  // The office has everyone's, its own included, on the month sheet.
+  { id: 'my-attendance', label: 'My attendance', icon: UserCheck, to: '/app/my-attendance', roles: ['teacher', 'accountant'] },
 
   {
     id: 'attendance-report',

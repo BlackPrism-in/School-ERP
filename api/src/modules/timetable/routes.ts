@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import type { Fragment } from 'postgres'
 import { z } from 'zod'
 import type { Tx } from '../../db/client.js'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
@@ -41,7 +42,27 @@ export async function timetableOf(tx: Tx, sectionId: string): Promise<TimetableR
   `
 }
 
-/** Teaching staff with no class, no cover and no leave in that period on that date. */
+/**
+ * Not at school that day: marked absent or on leave, or on approved leave.
+ * Someone who came in after all is not away, whatever their leave says.
+ */
+const isAway = (tx: Tx, staffId: Fragment, date: string) => tx`(
+  exists (select 1 from staff_attendance sa where sa.staff_id = ${staffId} and sa.date = ${date} and sa.status in ('absent', 'leave'))
+  or (exists (select 1 from leave_request lr where lr.staff_id = ${staffId} and lr.status = 'approved'
+                 and ${date}::date between lr.from_date and lr.to_date)
+      and not exists (select 1 from staff_attendance sa where sa.staff_id = ${staffId} and sa.date = ${date} and sa.status in ('present', 'late'))))`
+
+/** Their classes need nobody on these days any more. What has already happened stays. */
+export async function dropCoverFor(tx: Tx, staffIds: string[], from: string, to: string) {
+  if (!staffIds.length) return
+  await tx`
+    delete from substitution su using timetable_entry te
+     where te.id = su.timetable_entry_id and te.staff_id in ${tx(staffIds)}
+       and su.date between ${from}::date and ${to}::date and su.date >= ${schoolDate(tx)}
+  `
+}
+
+/** Teaching staff with no class and no cover in that period, and not away that day. */
 async function freeTeachers(tx: Tx, date: string, periodId: string) {
   return tx<{ id: string; name: string }[]>`
     select st.id, ${staffName(tx)} as name
@@ -54,9 +75,7 @@ async function freeTeachers(tx: Tx, date: string, periodId: string) {
        and not exists (
          select 1 from substitution su join timetable_entry te on te.id = su.timetable_entry_id
           where su.staff_id = st.id and su.date = ${date} and te.period_id = ${periodId})
-       and not exists (
-         select 1 from leave_request lr
-          where lr.staff_id = st.id and lr.status = 'approved' and ${date}::date between lr.from_date and lr.to_date)
+       and not ${isAway(tx, tx`st.id`, date)}
      order by st.first_name, st.last_name
   `
 }
@@ -64,8 +83,8 @@ async function freeTeachers(tx: Tx, date: string, periodId: string) {
 export type OpenCover = { date: string; periods: number; away: string }
 
 /**
- * Days from today on with classes whose teacher is on approved leave and
- * nobody to take them yet. Today's periods drop off once they are over.
+ * Days from today on with classes whose teacher is away and nobody to take
+ * them yet. Today's periods drop off once they are over.
  */
 export async function openCover(tx: Tx, only: { leaveId?: string; days?: number } = {}): Promise<OpenCover[]> {
   return tx<OpenCover[]>`
@@ -73,19 +92,24 @@ export async function openCover(tx: Tx, only: { leaveId?: string; days?: number 
            string_agg(distinct ${staffName(tx)}, ', ') as away
       from tenant t
       join academic_session s on s.tenant_id = t.id and s.is_current
-      join leave_request lr on lr.status = 'approved' and lr.subject_type = 'staff'
-      join staff st on st.id = lr.staff_id
       cross join lateral (select (now() at time zone t.timezone)::date as today, (now() at time zone t.timezone)::time as clock) n
       cross join lateral (
-        select g::date as day
-          from generate_series(greatest(lr.from_date, n.today, s.start_date)::timestamp,
-                               least(lr.to_date, s.end_date)::timestamp, interval '1 day') g) d
+        select lr.staff_id, g::date as day
+          from leave_request lr
+          cross join generate_series(greatest(lr.from_date, n.today, s.start_date)::timestamp,
+                                     least(lr.to_date, s.end_date)::timestamp, interval '1 day') g
+         where lr.status = 'approved' and lr.subject_type = 'staff'
+           and ${only.leaveId ? tx`lr.id = ${only.leaveId}` : tx`true`}
+           and not exists (select 1 from staff_attendance sa where sa.staff_id = lr.staff_id and sa.date = g::date and sa.status in ('present', 'late'))
+        union
+        select sa.staff_id, sa.date from staff_attendance sa
+         where sa.date = n.today and sa.status in ('absent', 'leave') and ${only.leaveId ? tx`false` : tx`true`}) d
+      join staff st on st.id = d.staff_id
       join timetable_entry te on te.session_id = s.id and te.staff_id = st.id and te.weekday = extract(isodow from d.day)
       join section sec on sec.id = te.section_id and sec.deleted_at is null
       join period p on p.id = te.period_id
      where t.id = app_current_tenant()
-       and ${only.leaveId ? tx`lr.id = ${only.leaveId}` : tx`true`}
-       and ${only.days ? tx`d.day <= n.today + ${only.days}::int` : tx`true`}
+       and ${only.days !== undefined ? tx`d.day <= n.today + ${only.days}::int` : tx`true`}
        and (d.day > n.today or p.end_time > n.clock)
        and not exists (select 1 from substitution su where su.timetable_entry_id = te.id and su.date = d.day)
        and not exists (select 1 from holiday h where h.session_id = s.id and h.date = d.day and h.applies_to in ('all', 'students'))
@@ -270,7 +294,7 @@ export async function timetableRoutes(app: FastifyInstance) {
 
   // -------------------------------------------------------------- cover
 
-  /** Periods whose teacher is on approved leave that day, and who could take them. */
+  /** Periods whose teacher is away that day, and who could take them. */
   app.get('/cover', async (request) => {
     request.require('settings.manage')
     const query = z.object({ date: z.string().date().optional() }).parse(request.query)
@@ -296,8 +320,7 @@ export async function timetableRoutes(app: FastifyInstance) {
           left join substitution su on su.timetable_entry_id = te.id and su.date = ${date}
           left join staff c on c.id = su.staff_id
          where te.weekday = extract(isodow from ${date}::date)
-           and exists (select 1 from leave_request lr where lr.staff_id = te.staff_id and lr.status = 'approved'
-                          and ${date}::date between lr.from_date and lr.to_date)
+           and ${isAway(tx, tx`te.staff_id`, date)}
          order by p.sort_order, p.start_time, cl.sort_order, sec.name
       `
       const free = new Map<string, { id: string; name: string }[]>()

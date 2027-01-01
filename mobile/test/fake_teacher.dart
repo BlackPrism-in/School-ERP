@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:edunova/api.dart';
 import 'package:edunova/data.dart';
+import 'package:edunova/staff_data.dart';
 import 'package:edunova/teacher_data.dart';
 
 /// Fixed answers for widget tests and screenshots. Lives only under test/.
@@ -142,4 +143,24 @@ class FakeTeacher implements TeacherRepository {
   Future<void> askLeave({required DateTime from, required DateTime to, required String reason}) async => notes.add('leave ${isoDate(from)} ${isoDate(to)}: $reason');
   @override
   Future<void> cancelLeave(String id) async => notes.add('cancelled $id');
+
+  bool onStaff = true;
+  @override
+  Future<MyMonth> myAttendance([DateTime? month]) async {
+    final m = month ?? DateTime(2026, 12);
+    return MyMonth(
+      onStaff: onStaff,
+      month: m,
+      thisMonth: DateTime(2026, 12),
+      worked: m.month == 12 ? 2.5 : 0,
+      days: [
+        if (m.month == 12) ...[
+          MyDay(date: DateTime(2026, 12, 11), status: Attend.halfDay, leftAt: '12:30', note: 'Doctor'),
+          MyDay(date: DateTime(2026, 12, 10), status: Attend.late, arrived: '09:40'),
+          MyDay(date: DateTime(2026, 12, 9), status: Attend.absent),
+          MyDay(date: DateTime(2026, 12, 8), status: Attend.present),
+        ],
+      ],
+    );
+  }
 }

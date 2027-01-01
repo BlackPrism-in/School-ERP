@@ -52,10 +52,13 @@ const matches = computed(() => {
   return navigation.value.filter((item) => item.label.toLowerCase().includes(term)).slice(0, 6)
 })
 
-function isActive(item: NavItem) {
-  if (item.to === '/app') return route.path === '/app'
-  return route.path.startsWith(item.to)
-}
+/** The closest match only: "Staff attendance" is not also "Staff". */
+const current = computed(() =>
+  navigation.value
+    .filter((i) => route.path === i.to || (i.to !== '/app' && route.path.startsWith(`${i.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0]?.id,
+)
+const isActive = (item: NavItem) => item.id === current.value
 
 function go(item: NavItem) {
   mobileOpen.value = false

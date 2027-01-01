@@ -59,7 +59,7 @@ The gateway, school bank account, guardian identity rules and sample Tally file 
 - [ ] Add a real restoration exercise for automated, off-site backups; record recovery time and data-loss targets.
 - [ ] Verify deployment settings, tenant role/RLS, email delivery, monitoring, alert routing, incident runbook, and staged rollback in a production-like environment.
 - [ ] Run a load test for fee deadlines, attendance marking and result publication; tune database pool and API limits from measurements.
-- [ ] Reconcile README, architecture, deployment and production-plan claims with the current code. In particular, CI now exists, email is wired, and staff attendance/leave are not complete UI workflows.
+- [ ] Reconcile README, architecture, deployment and production-plan claims with the current code. In particular, CI now exists, email is wired, and staff attendance and leave work on the website and in the app.
 
 ## Release 1 — school-year launch: web, Android and iOS
 
@@ -117,7 +117,7 @@ The gateway, school bank account, guardian identity rules and sample Tally file 
 ## Release 3 — admissions and operations
 
 - [ ] Add admissions enquiry CRM, follow-ups, online application, document review, application payment and conversion into a student record.
-- [ ] Complete staff attendance, leave request/approval and staff self-service on web/mobile.
+- [x] Complete staff attendance, leave request/approval and staff self-service on web/mobile.
 - [ ] Add payroll only after school-specific statutory and accounting requirements are signed off; reconcile payslips and exports with the accountant.
 - [ ] Add transport routes/stops/riders/fees, then GPS and boarding alerts after choosing a hardware/provider contract.
 - [ ] Add school website/CMS connected to approved notices and admissions; keep public content separate from private student data.

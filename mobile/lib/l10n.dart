@@ -309,7 +309,31 @@ class S {
   String classesMarked(int done, int all) => _t({'en': '$done of $all classes marked', 'bn': '$allটি ক্লাসের মধ্যে $doneটির হাজিরা নেওয়া হয়েছে', 'hi': '$all में से $done कक्षाओं की हाज़िरी लगी', 'ne': '$all मध्ये $done कक्षाको हाजिरी लिइयो'});
   String partMarked(int done, int all) => _t({'en': '$done of $all students marked', 'bn': '$all জনের মধ্যে $done জনের নেওয়া হয়েছে', 'hi': '$all में से $done छात्रों की लगी', 'ne': '$all मध्ये $done विद्यार्थीको लिइयो'});
   String periodCount(int n) => _t({'en': n == 1 ? '1 period' : '$n periods', 'bn': '$nটি পিরিয়ড', 'hi': '$n पीरियड', 'ne': '$n पिरियड'});
-  String awayNames(String names) => _t({'en': 'On leave: $names', 'bn': 'ছুটিতে: $names', 'hi': 'छुट्टी पर: $names', 'ne': 'बिदामा: $names'});
+  String awayNames(String names) => _t({'en': 'Away: $names', 'bn': 'আসবেন না: $names', 'hi': 'नहीं आएँगे: $names', 'ne': 'आउनुहुन्न: $names'});
+
+  // ---- Staff attendance
+  String get staff => _t({'en': 'Staff', 'bn': 'কর্মী', 'hi': 'स्टाफ़', 'ne': 'कर्मचारी'});
+  String get staffAttendance => _t({'en': 'Staff attendance', 'bn': 'কর্মীদের হাজিরা', 'hi': 'स्टाफ़ की हाज़िरी', 'ne': 'कर्मचारीको हाजिरी'});
+  String get staffIn => _t({'en': 'At school', 'bn': 'স্কুলে আছেন', 'hi': 'स्कूल में हैं', 'ne': 'विद्यालयमा'});
+  String get staffAway => _t({'en': 'Away', 'bn': 'আসেননি', 'hi': 'नहीं आए', 'ne': 'आउनुभएन'});
+  String get markStaff => _t({'en': 'Mark staff attendance', 'bn': 'কর্মীদের হাজিরা নিন', 'hi': 'स्टाफ़ की हाज़िरी लगाएँ', 'ne': 'कर्मचारीको हाजिरी लिनुहोस्'});
+  String get seeOrChange => _t({'en': 'See or change', 'bn': 'দেখুন বা বদলান', 'hi': 'देखें या बदलें', 'ne': 'हेर्नुहोस् वा बदल्नुहोस्'});
+  String get tapAway => _t({'en': 'Everyone starts as present. Tap whoever is not here.', 'bn': 'সবাই উপস্থিত ধরা আছে। যিনি আসেননি তাঁর নামে চাপ দিন।', 'hi': 'सभी उपस्थित माने गए हैं। जो नहीं आए उन पर टैप करें।', 'ne': 'सबै उपस्थित मानिएका छन्। जो आउनुभएन उहाँमा थिच्नुहोस्।'});
+  String get saveStaffQuestion => _t({'en': 'Save staff attendance?', 'bn': 'কর্মীদের হাজিরা সেভ করবেন?', 'hi': 'स्टाफ़ की हाज़िरी सहेजें?', 'ne': 'कर्मचारीको हाजिरी सेभ गर्ने?'});
+  String get staffSeeTheirs => _t({'en': 'Each person can see their own attendance.', 'bn': 'প্রত্যেকে নিজের হাজিরা দেখতে পাবেন।', 'hi': 'हर व्यक्ति अपनी हाज़िरी देख सकता है।', 'ne': 'हरेकले आफ्नो हाजिरी हेर्न सक्नुहुन्छ।'});
+  String get save => _t({'en': 'Save', 'bn': 'সেভ করুন', 'hi': 'सहेजें', 'ne': 'सेभ गर्नुहोस्'});
+  String get saved => _t({'en': 'Saved', 'bn': 'সেভ হয়েছে', 'hi': 'सहेजा गया', 'ne': 'सेभ भयो'});
+  String get nobodyOnStaff => _t({'en': 'No staff yet. Add them on the EduNova website.', 'bn': 'এখনও কোনো কর্মী নেই। EduNova ওয়েবসাইটে যোগ করুন।', 'hi': 'अभी कोई स्टाफ़ नहीं है। EduNova वेबसाइट पर जोड़ें।', 'ne': 'अझै कर्मचारी छैनन्। EduNova वेबसाइटमा थप्नुहोस्।'});
+  String get myAttendance => _t({'en': 'My attendance', 'bn': 'আমার হাজিরা', 'hi': 'मेरी हाज़िरी', 'ne': 'मेरो हाजिरी'});
+  String get officeMarks => _t({'en': 'The school office marks this. Speak to them if a day is wrong.', 'bn': 'স্কুল অফিস এটি লেখে। কোনো দিন ভুল থাকলে অফিসকে বলুন।', 'hi': 'यह स्कूल ऑफ़िस लगाता है। कोई दिन गलत हो तो ऑफ़िस से कहें।', 'ne': 'यो विद्यालय कार्यालयले राख्छ। कुनै दिन गलत भए कार्यालयलाई भन्नुहोस्।'});
+  String get nothingMarked => _t({'en': 'Nothing marked for you in this month.', 'bn': 'এই মাসে আপনার কোনো হাজিরা লেখা নেই।', 'hi': 'इस महीने आपकी कोई हाज़िरी नहीं लगी है।', 'ne': 'यो महिना तपाईंको हाजिरी राखिएको छैन।'});
+  String get monthBefore => _t({'en': 'Month before', 'bn': 'আগের মাস', 'hi': 'पिछला महीना', 'ne': 'अघिल्लो महिना'});
+  String get monthAfter => _t({'en': 'Month after', 'bn': 'পরের মাস', 'hi': 'अगला महीना', 'ne': 'अर्को महिना'});
+  String daysWorked(String n) => _t({'en': n == '1' ? '1 day worked' : '$n days worked', 'bn': '$n দিন কাজ করেছেন', 'hi': '$n दिन काम किया', 'ne': '$n दिन काम गर्नुभयो'});
+  String staffLeft(int n) => _t({'en': '$n still to mark', 'bn': '$n জনের হাজিরা বাকি', 'hi': '$n लोगों की हाज़िरी बाकी', 'ne': '$n जनाको हाजिरी बाँकी'});
+  String savedNeedsCover(int n) => _t({'en': n == 1 ? 'Saved. 1 period today has no teacher.' : 'Saved. $n periods today have no teacher.', 'bn': 'সেভ হয়েছে। আজ $nটি পিরিয়ডে শিক্ষক নেই।', 'hi': 'सहेजा गया। आज $n पीरियड में शिक्षक नहीं हैं।', 'ne': 'सेभ भयो। आज $n पिरियडमा शिक्षक हुनुहुन्न।'});
+  String arrivedAt(String time) => _t({'en': 'Arrived $time', 'bn': 'এসেছেন $time', 'hi': 'आए $time', 'ne': 'आउनुभएको $time'});
+  String leftAt(String time) => _t({'en': 'Left $time', 'bn': 'গেছেন $time', 'hi': 'गए $time', 'ne': 'जानुभएको $time'});
   String collectedToday(int n) => _t({'en': n == 1 ? 'collected today from 1 payment' : 'collected today from $n payments', 'bn': 'আজ জমা হয়েছে, $nটি পেমেন্ট', 'hi': 'आज जमा हुए, $n भुगतान', 'ne': 'आज जम्मा भयो, $n भुक्तानी'});
   String requestsWaiting(int n) => _t({'en': n == 1 ? '1 leave request is waiting' : '$n leave requests are waiting', 'bn': '$nটি ছুটির আবেদন অপেক্ষায়', 'hi': 'छुट्टी के $n अनुरोध इंतज़ार में', 'ne': 'बिदाका $n अनुरोध प्रतीक्षामा'});
   String approveFor(String name) => _t({'en': 'Approve leave for $name?', 'bn': '$name-এর ছুটি অনুমোদন করবেন?', 'hi': '$name की छुट्टी मंज़ूर करें?', 'ne': '$name को बिदा स्वीकृत गर्ने?'});

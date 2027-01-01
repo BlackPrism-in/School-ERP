@@ -221,6 +221,8 @@ export type DashboardSummary = {
   availableModules: string[]
   /** Missing from a server that has not been updated yet. */
   coverNeeded?: OpenCover[]
+  /** For whoever keeps the staff register. Missing from an older server. */
+  staffToday?: { total: number; marked: number; present: number; away: { name: string; leave: boolean }[]; holiday: boolean } | null
 }
 
 // ---------------------------------------------------------------- school
@@ -611,4 +613,34 @@ export type ExamRow = {
   /** Only for those who can close or publish an exam. */
   marksMissing?: number
   marksEntered?: number
+}
+
+// ------------------------------------------------------ staff attendance
+
+export type StaffStatus = 'present' | 'late' | 'half_day' | 'absent' | 'leave'
+export type StaffMark = {
+  staffId: string
+  name: string
+  employeeNo: string
+  designation: string | null
+  status: StaffStatus | null
+  checkIn: string | null
+  checkOut: string | null
+  note: string | null
+  markedBy: string | null
+  /** Leave was approved for this day. */
+  onLeave: boolean
+  /** Marked so long ago that changing it needs a reason. */
+  needsReason: boolean
+}
+export type StaffDay = { date: string; today: string; holiday: string | null; editWindowHours: number; data: StaffMark[] }
+export type StaffCount = { present: number; late: number; halfDay: number; absent: number; leave: number; /** Half days count as half. */ worked: number }
+type MonthHead = { month: string; today: string; holidays: { date: string; name: string }[] }
+export type StaffMonth = MonthHead & {
+  daysMarked: number
+  data: (StaffCount & { staffId: string; name: string; employeeNo: string; designation: string | null; missed: number; days: Record<string, StaffStatus> })[]
+}
+export type MyStaffMonth = MonthHead & StaffCount & {
+  onStaff: boolean
+  data: { date: string; status: StaffStatus; checkIn: string | null; checkOut: string | null; note: string | null }[]
 }

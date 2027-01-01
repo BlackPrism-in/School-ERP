@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'api.dart';
 import 'data.dart';
+import 'staff_data.dart';
 import 'teacher_data.dart';
 
 /// A day with classes nobody is taking, because someone is on leave.
@@ -26,8 +27,17 @@ class MoneyToday {
   final int payments, overdueStudents;
 }
 
+/// Who on the staff is in today.
+class StaffToday {
+  const StaffToday({required this.total, required this.marked, required this.present, this.absent = const [], this.onLeave = const []});
+  final int total, marked, present;
+
+  /// Names. Approved leave counts before anyone is marked.
+  final List<String> absent, onLeave;
+}
+
 class SchoolDay {
-  const SchoolDay({required this.date, required this.school, this.holiday, this.classes = const [], this.cover = const [], this.money, this.leaveWaiting = 0});
+  const SchoolDay({required this.date, required this.school, this.holiday, this.classes = const [], this.cover = const [], this.money, this.leaveWaiting = 0, this.staff});
   final DateTime date;
   final String school;
   final String? holiday;
@@ -39,6 +49,9 @@ class SchoolDay {
   /// Null for someone who may not see the school's fees.
   final MoneyToday? money;
   final int leaveWaiting;
+
+  /// Null on a staff holiday.
+  final StaffToday? staff;
 
   List<TeacherClass> get unmarked => [for (final c in classes) if (!c.done) c];
   List<TeacherClass> get marked => [for (final c in classes) if (c.done) c];
@@ -55,6 +68,12 @@ class StaffLeave {
 
 abstract class PrincipalRepository implements NoticeWriter {
   Future<SchoolDay> day();
+
+  /// Today's staff register.
+  Future<StaffRegister> staffRegister();
+
+  /// Answers with how many of today's periods have no teacher now.
+  Future<int> saveStaff(StaffRegister register, Map<String, Attend> changed);
 
   /// Those waiting first, then the latest answered.
   Future<List<StaffLeave>> requests();
@@ -77,6 +96,11 @@ class ApiPrincipalRepository with ApiNoticeWriter implements PrincipalRepository
         // Both go to the same server, so the first failure speaks for both.
         .onError<ParallelWaitError<Object?, (AsyncError?, AsyncError?)>>((e, _) => throw (e.errors.$1 ?? e.errors.$2)!.error);
     final fees = j['fees'] as Map<String, dynamic>?;
+    final staff = j['staffToday'] as Map<String, dynamic>?;
+    List<String> away({required bool leave}) => [
+          for (final a in (staff?['away'] as List? ?? const []).cast<Map<String, dynamic>>())
+            if (a['leave'] == leave) a['name'] as String,
+        ];
     return SchoolDay(
       date: dateOf(j['today'] as String),
       school: (j['school'] as Map<String, dynamic>?)?['name'] as String? ?? '',
@@ -98,7 +122,28 @@ class ApiPrincipalRepository with ApiNoticeWriter implements PrincipalRepository
               overdueStudents: fees['overdueStudents'] as int,
             ),
       leaveWaiting: (leave['data'] as List).length,
+      staff: staff == null || staff['holiday'] == true || staff['total'] == 0
+          ? null
+          : StaffToday(
+              total: staff['total'] as int,
+              marked: staff['marked'] as int,
+              present: staff['present'] as int,
+              absent: away(leave: false),
+              onLeave: away(leave: true),
+            ),
     );
+  }
+
+  @override
+  Future<StaffRegister> staffRegister() async => StaffRegister.fromJson(await api.get('/staff-attendance'));
+
+  @override
+  Future<int> saveStaff(StaffRegister register, Map<String, Attend> changed) async {
+    final j = await api.put('/staff-attendance', {
+      'date': register.date,
+      'entries': [for (final MapEntry(:key, :value) in changed.entries) {'staffId': key, 'status': value.wire}],
+    });
+    return j['coverPeriods'] as int;
   }
 
   @override

@@ -401,6 +401,55 @@ test('the principal sees who a notice reached and sets when alerts go out', asyn
   await expect(page.getByText('Saved.')).toBeVisible()
 })
 
+test('the office marks the staff register, a teacher is away, and the teacher sees their own month', async ({ page, browser }) => {
+  await signIn(page, 'admin@e2e.school')
+  await nav(page, 'staff-attendance').click()
+  await waitForLoaded(page)
+  const maya = page.getByRole('group', { name: 'Attendance for Maya Thomas' })
+  const save = page.getByRole('button', { name: 'Save', exact: true })
+  await expect(save).toBeDisabled()
+
+  // The rest are in; Maya is late, and says when.
+  await maya.getByRole('button', { name: 'Late' }).click()
+  await page.getByLabel('Time Maya Thomas arrived').fill('09:40')
+  await page.getByLabel('Note (they can see it), Maya Thomas').fill('Bus broke down')
+  await page.getByRole('button', { name: 'Mark the rest present' }).click()
+  // Looking at the month and back loses nothing.
+  await page.getByRole('button', { name: 'Month sheet' }).click()
+  await page.getByRole('button', { name: 'Mark a day' }).click()
+  await expect(page.getByLabel('Time Maya Thomas arrived')).toHaveValue('09:40')
+  await save.click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+  await page.reload()
+  await waitForLoaded(page)
+  await expect(maya.getByRole('button', { name: 'Late' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await scan(page)).toEqual([])
+
+  const theirs = await (await browser.newContext()).newPage()
+  await signIn(theirs, 'teacher@e2e.school')
+  await nav(theirs, 'my-attendance').click()
+  await expect(theirs.getByRole('heading', { name: '1 day worked' })).toBeVisible()
+  await expect(theirs.getByText('Arrived 9:40 am. Bus broke down')).toBeVisible()
+  expect(await scan(theirs)).toEqual([])
+  await theirs.goto('/app/staff/attendance')
+  await expect(theirs).toHaveURL(/\/app$/)
+  await theirs.context().close()
+
+  // Changed to absent: the month sheet and the dashboard agree.
+  await maya.getByRole('button', { name: 'Absent' }).click()
+  await save.click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+  await page.getByRole('button', { name: 'Month sheet' }).click()
+  await page.getByRole('button', { name: 'Maya Thomas' }).click()
+  await expect(dialog(page).getByText('Absent')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Close' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Open in Excel' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^staff-attendance-\d{4}-\d{2}\.csv$/)
+  await nav(page, 'dashboard').click()
+  await expect(page.getByText('Absent: Maya Thomas')).toBeVisible()
+})
+
 // Last: everything above lives in the year this one leaves behind.
 test('the office adds next year, moves a class up and switches over', async ({ page }) => {
   await signIn(page, 'admin@e2e.school')

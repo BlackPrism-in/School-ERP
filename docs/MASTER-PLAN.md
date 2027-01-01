@@ -347,7 +347,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 
 ### Release 3: operations (Jul → Sep 2027)
 - [ ] R3-1 Admissions enquiry CRM + online application with payment
-- [ ] R3-2 Staff attendance, leave, self-service
+- [x] R3-2 Staff attendance, leave, self-service
 - [ ] R3-3 Payroll (after statutory sign-off with an accountant)
 - [ ] R3-4 Transport routes/fees, then GPS tracking (after a provider contract)
 - [ ] R3-5 School website tied to notices and admissions

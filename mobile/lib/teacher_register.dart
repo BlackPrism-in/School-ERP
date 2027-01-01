@@ -168,8 +168,9 @@ class _SheetState extends State<_Sheet> {
             else if (r.version == null)
               Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(s.tapAbsent, style: t.bodyLarge!.copyWith(color: Brand.slate))),
             for (final st in r.students)
-              _StudentRow(
-                student: st,
+              AttendRow(
+                name: st.rollNo == null ? st.name : '${st.rollNo}. ${st.name}',
+                note: st.locked ? s.lockedNote : null,
                 status: _marks[st.enrolmentId]!,
                 onChanged: closed || st.locked || _busy ? null : (a) => _set(st.enrolmentId, a),
               ),
@@ -198,10 +199,15 @@ class _SheetState extends State<_Sheet> {
   }
 }
 
-class _StudentRow extends StatelessWidget {
-  const _StudentRow({required this.student, required this.status, required this.onChanged});
-  final RegisterStudent student;
+/// One person on a register: tap for present or absent, the menu for the rest.
+class AttendRow extends StatelessWidget {
+  const AttendRow({super.key, required this.name, required this.status, required this.onChanged, this.note, this.choices = Attend.values});
+  final String name;
   final Attend status;
+
+  /// Said instead of the status, such as why it cannot be changed.
+  final String? note;
+  final List<Attend> choices;
   final ValueChanged<Attend>? onChanged;
 
   @override
@@ -235,8 +241,8 @@ class _StudentRow extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(student.rollNo == null ? student.name : '${student.rollNo}. ${student.name}', style: t.titleMedium),
-                          Text(student.locked ? s.lockedNote : attendLabel(s, status), style: t.bodyMedium!.copyWith(color: student.locked ? Brand.slate : fg, fontWeight: FontWeight.w600)),
+                          Text(name, style: t.titleMedium),
+                          Text(note ?? attendLabel(s, status), style: t.bodyMedium!.copyWith(color: note != null ? Brand.slate : fg, fontWeight: FontWeight.w600)),
                         ]),
                       ),
                     ]),
@@ -250,7 +256,7 @@ class _StudentRow extends StatelessWidget {
               tooltip: s.otherStatus,
               icon: const Icon(Icons.more_vert, color: Brand.slate),
               onSelected: onChanged,
-              itemBuilder: (_) => [for (final a in Attend.values) PopupMenuItem(value: a, child: Text(attendLabel(s, a)))],
+              itemBuilder: (_) => [for (final a in choices) PopupMenuItem(value: a, child: Text(attendLabel(s, a)))],
             ),
         ]),
       ),

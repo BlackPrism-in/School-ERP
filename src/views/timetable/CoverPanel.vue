@@ -33,7 +33,7 @@ const set = useMutation({
       <h2>{{ date ? `Classes without their teacher, ${shortDay(date)}` : 'Classes without their teacher' }}</h2>
       <label class="pick">Day <input :value="date" type="date" class="ui-select" @change="picked = ($event.target as HTMLInputElement).value" /></label>
     </div>
-    <p class="ui-note">Teachers on approved leave. <RouterLink to="/app/leave">See leave requests</RouterLink></p>
+    <p class="ui-note">Teachers on approved leave, or marked absent on the staff register. <RouterLink to="/app/leave">See leave requests</RouterLink></p>
     <div v-if="open.data.value?.data.length" class="ui-tabs" role="group" aria-label="Days that still need cover">
       <button v-for="d in open.data.value.data" :key="d.date" type="button" :aria-pressed="d.date === date" @click="picked = d.date">{{ shortDay(d.date) }}: {{ d.periods }} {{ d.periods === 1 ? 'period' : 'periods' }}</button>
     </div>

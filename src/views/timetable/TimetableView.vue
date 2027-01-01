@@ -23,7 +23,7 @@ const open = (id: string) => router.replace({ query: { tab: id } })
   <div class="ui-head">
     <div>
       <h1>Timetable</h1>
-      <p v-if="office">Fill in each class’s week, and arrange cover when a teacher is on leave.</p>
+      <p v-if="office">Fill in each class’s week, and arrange cover when a teacher is away.</p>
       <p v-else>Your classes through the week, and any cover you have been given.</p>
     </div>
   </div>

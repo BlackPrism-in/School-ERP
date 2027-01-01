@@ -33,7 +33,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
       // None of these needs another's answer, so they are asked all at once:
       // one trip to the database instead of ten.
-      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due], cover] =
+      const [[day], [session], [students], [staff], [sectionCount], [attendance], classes, [holiday], papers, [paid], [due], cover, [staffToday]] =
         await Promise.all([
           tx<{ today: string; school: string }[]>`
             select to_char(${today}, 'YYYY-MM-DD') as today, name as school from tenant where id = app_current_tenant()
@@ -123,6 +123,24 @@ export async function dashboardRoutes(app: FastifyInstance) {
             : [],
           // A week ahead, for whoever arranges it.
           may('settings.manage') ? openCover(tx, { days: 7 }) : [],
+          // Who on the staff is in. Approved leave counts before anyone is marked.
+          may('staff.write')
+            ? tx<{ total: number; marked: number; present: number; away: { name: string; leave: boolean }[]; holiday: boolean }[]>`
+                select count(*)::int as total, count(d.status)::int as marked,
+                       (count(*) filter (where d.status in ('present', 'late', 'half_day')))::int as present,
+                       coalesce(jsonb_agg(jsonb_build_object('name', d.name, 'leave', d.status is distinct from 'absent') order by d.name)
+                                filter (where d.status in ('absent', 'leave') or (d.status is null and d.on_leave)), '[]'::jsonb) as away,
+                       exists (select 1 from holiday h where h.session_id = ${thisYear} and h.date = ${today} and h.applies_to in ('all', 'staff')) as holiday
+                  from (
+                    select trim(st.first_name || ' ' || coalesce(st.last_name, '')) as name, sa.status,
+                           (st.status = 'on_leave' or exists (
+                              select 1 from leave_request lr where lr.staff_id = st.id and lr.status = 'approved'
+                                 and ${today} between lr.from_date and lr.to_date)) as on_leave
+                      from staff st left join staff_attendance sa on sa.staff_id = st.id and sa.date = ${today}
+                     where st.deleted_at is null and st.status in ('active', 'on_leave')
+                       and (st.join_date is null or st.join_date <= ${today}) and (st.exit_date is null or st.exit_date >= ${today})) d
+              `
+            : [],
         ])
 
       return {
@@ -132,6 +150,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
         // `cover`: theirs for today only, for an absent colleague.
         classes: classes.map((c) => ({ ...c, cover: covers.includes(c.sectionId) })),
         coverNeeded: cover,
+        staffToday: staffToday ?? null,
         marksToEnter: papers.filter((p) => p.left > 0),
         fees: paid && due ? { ...paid, ...due } : null,
         school: { name: day!.school },

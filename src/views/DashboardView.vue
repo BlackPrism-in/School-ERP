@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import {
-  ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, UserCog, Users,
+  ArrowRight, CalendarCheck2, IndianRupee, LayoutGrid, Megaphone, UserCheck, UserCog, Users,
 } from 'lucide-vue-next'
 import { dashboard, notices } from '../api/endpoints'
 import { shortDay } from '../lib/format'
@@ -89,6 +89,15 @@ const people = computed(() => {
   return rows
 })
 
+const staffToday = computed(() => data.value?.staffToday ?? null)
+const names = (leave: boolean) => {
+  const all = (staffToday.value?.away ?? []).filter((a) => a.leave === leave).map((a) => a.name)
+  return all.length > 4 ? `${all.slice(0, 4).join(', ')} and ${all.length - 4} more` : all.join(', ')
+}
+const staffAbsent = computed(() => names(false))
+const staffOnLeave = computed(() => names(true))
+const staffLeft = computed(() => (staffToday.value ? staffToday.value.total - staffToday.value.marked : 0))
+
 const coverNeeded = computed(() => data.value?.coverNeeded ?? [])
 
 const isEmpty = computed(() => view.value !== 'teacher' && data.value?.students?.total === 0)
@@ -137,7 +146,7 @@ function ago(iso: string) {
           <li v-for="c in coverNeeded" :key="c.date">
             <div>
               <strong>{{ c.date === data.today ? 'Today' : shortDay(c.date) }}: {{ c.periods }} {{ c.periods === 1 ? 'period' : 'periods' }}</strong>
-              <small>On leave: {{ c.away }}</small>
+              <small>Away: {{ c.away }}</small>
             </div>
             <RouterLink class="dash-btn" :to="{ path: '/app/timetable', query: { tab: 'cover', date: c.date } }" :aria-label="`Arrange cover for ${c.date === data.today ? 'today' : shortDay(c.date)}`">Arrange cover</RouterLink>
           </li>
@@ -175,6 +184,19 @@ function ago(iso: string) {
             Waiting for {{ notMarked.slice(0, 4).map((c) => `${c.className} ${c.sectionName}`).join(', ') }}{{ notMarked.length > 4 ? ` and ${notMarked.length - 4} more` : '' }}.
           </p>
           <RouterLink class="tile-action" to="/app/attendance/report">See the report <ArrowRight :size="16" /></RouterLink>
+        </article>
+
+        <!-- Staff -->
+        <article v-if="staffToday && !staffToday.holiday && view === 'office'" class="tile tile--indigo">
+          <div class="tile-head">
+            <span class="tile-icon"><UserCheck :size="20" /></span>
+            <h2>Staff</h2>
+          </div>
+          <p class="big">{{ staffToday.marked ? `${staffToday.present} of ${staffToday.total} in` : 'Not marked yet' }}</p>
+          <p v-if="staffAbsent" class="sub">Absent: {{ staffAbsent }}</p>
+          <p v-if="staffOnLeave" class="sub">On leave: {{ staffOnLeave }}</p>
+          <p v-if="staffLeft" class="sub">{{ staffLeft }} still to mark.</p>
+          <RouterLink class="tile-action" to="/app/staff/attendance">{{ staffLeft ? 'Mark staff' : 'See the register' }} <ArrowRight :size="16" /></RouterLink>
         </article>
 
         <!-- Fees -->
@@ -253,7 +275,7 @@ function ago(iso: string) {
 
 
 /* ------------------------------------------------------------- today tiles */
-.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; }
+.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 18px; }
 .tile {
   background: #fff; border-radius: 24px; padding: 22px; display: flex; flex-direction: column;
   border: 1px solid var(--line); min-height: 250px;

@@ -9,6 +9,7 @@ import 'data.dart';
 import 'l10n.dart';
 import 'more.dart';
 import 'notices.dart';
+import 'staff.dart';
 import 'teacher_data.dart';
 import 'teacher_homework.dart';
 import 'teacher_leave.dart';
@@ -99,6 +100,8 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
 
   void _leave() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LeavePage(repo: widget.repo)));
 
+  void _mine() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyAttendancePage(load: widget.repo.myAttendance)));
+
   Future<(TeacherDay, Week?)> _day() async {
     final (day, week) = await (
       widget.repo.day(),
@@ -142,7 +145,7 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
       1 => TeacherHomeworkPage(repo: widget.repo),
       2 => PapersPage(repo: widget.repo),
       3 => NoticesPage(repo: widget.repo, onWrite: _write),
-      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.beach_access_outlined, s.myLeave, _leave)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switches: widget.switches),
+      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.beach_access_outlined, s.myLeave, _leave), (Icons.how_to_reg_outlined, s.myAttendance, _mine)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switches: widget.switches),
     };
     return Scaffold(
       body: SafeArea(bottom: false, child: Padding(padding: EdgeInsets.only(top: _tab == 0 ? 0 : 12), child: page)),

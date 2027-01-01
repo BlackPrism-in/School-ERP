@@ -68,10 +68,56 @@ void main() {
     expect(find.text('28 present, 2 absent'), findsOneWidget);
 
     await t.scrollUntilVisible(find.text('₹5,46,000'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('On leave: Anil Roy'), findsOneWidget);
+    expect(find.text('Away: Anil Roy'), findsOneWidget);
     expect(find.text('₹12,500.50'), findsOneWidget);
     expect(find.text('collected today from 3 payments'), findsOneWidget);
     expect(find.text('14'), findsOneWidget);
+  });
+
+  testWidgets('marks who on the staff is in, with approved leave filled in', (t) async {
+    repo.coverPeriods = 2;
+    await start(t);
+    expect(find.text('On leave: Maya Thomas'), findsOneWidget);
+    await tap(t, find.text('Mark staff attendance'));
+    expect(find.text('At school: 2, Away: 1'), findsOneWidget);
+    await tap(t, find.text('Anil Roy'));
+    await tap(t, find.byTooltip('Other status').last);
+    expect(find.text('Excused'), findsNothing);
+    await tap(t, find.text('Late').last);
+    await tap(t, find.text('Save'));
+    expect(find.textContaining('Anil Roy: Absent\nMaya Thomas: On leave\nRatan Das: Late'), findsOneWidget);
+    await tap(t, find.text('Save').last);
+    expect(repo.notes, ['staff 2026-12-28: p1 absent, p2 leave, p3 late']);
+    expect(find.text('Saved. 2 periods today have no teacher.'), findsOneWidget);
+  });
+
+  testWidgets('a staff register that cannot be saved stays as it was marked', (t) async {
+    repo.refuse = const ApiException('network', 'No connection. Try again.');
+    await start(t);
+    await tap(t, find.text('Mark staff attendance'));
+    await tap(t, find.text('Anil Roy'));
+    await tap(t, find.text('Save'));
+    await tap(t, find.text('Save').last);
+    expect(find.text('No connection. Try again.'), findsOneWidget);
+    expect(find.text('At school: 1, Away: 2'), findsOneWidget);
+    // And it is not lost by a slip of the thumb.
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+  });
+
+  testWidgets('once everyone is marked it shows who is in, and sends only what changes', (t) async {
+    repo
+      ..staff = const StaffToday(total: 3, marked: 3, present: 2, absent: ['Anil Roy'])
+      ..staffMarks = {'p1': Attend.absent, 'p2': Attend.present, 'p3': Attend.present};
+    await start(t);
+    expect(find.text('Absent: Anil Roy'), findsOneWidget);
+    await tap(t, find.text('See or change'));
+    expect(find.text('Saved'), findsOneWidget);
+    await tap(t, find.text('Anil Roy'));
+    await tap(t, find.text('Save'));
+    await tap(t, find.text('Save').last);
+    expect(repo.notes, ['staff 2026-12-28: p1 present']);
   });
 
   testWidgets('a holiday asks nobody for attendance', (t) async {
@@ -85,6 +131,7 @@ void main() {
   testWidgets('with every class marked it says so, and no fees for who may not see them', (t) async {
     repo
       ..allMarked = true
+      ..staff = const StaffToday(total: 3, marked: 3, present: 3)
       ..seesMoney = false;
     await start(t);
     expect(find.text('Every class is marked.'), findsOneWidget);
@@ -214,6 +261,14 @@ void main() {
           expect(w.text.toPlainText(), isNot(matches(RegExp('[০-৯०-९]'))));
         }
       }
+      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(s.today)));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text(s.markStaff), 200, scrollable: find.byType(Scrollable).first);
+      await tap(t, find.text(s.markStaff));
+      await tap(t, find.text('Anil Roy'));
+      expect(t.takeException(), isNull, reason: s.staffAttendance);
+      await tap(t, find.text(s.save));
+      expect(t.takeException(), isNull, reason: s.saveStaffQuestion);
     });
   }
 
@@ -298,12 +353,24 @@ void main() {
               '{"today":"2026-12-28","school":{"name":"S"},"holiday":null,"classes":[{"sectionId":"a","className":"Class 5","sectionName":"A","students":3,"marked":2,"present":1,"absent":1},{"sectionId":"b","className":"Class 6","sectionName":"A","students":0,"marked":0,"present":0,"absent":0}],"coverNeeded":[{"date":"2026-12-29","periods":1,"away":"A Roy"}],"fees":{"collectedToday":"1250.50","paymentsToday":2,"outstanding":"0.00","overdueStudents":0}}', 200),
           '/api/leave' => http.Response(
               '{"today":"2026-12-28","data":[{"id":"l1","fromDate":"2027-01-04","toDate":"2027-01-05","reason":"Wedding","status":"pending","decisionNote":null,"staffName":"Maya Thomas","designation":null}]}', 200),
+          '/api/staff-attendance' when req.method == 'PUT' => http.Response('{"saved":1,"coverPeriods":2}', 200),
+          '/api/staff-attendance' => http.Response(
+              '{"date":"2026-12-28","today":"2026-12-28","holiday":null,"data":[{"staffId":"p1","name":"Maya Thomas","employeeNo":"1","designation":null,"status":null,"onLeave":true}]}', 200),
           '/api/leave/l1/decide' => http.Response('{"id":"l1","status":"approved","coverFrom":"2027-01-04"}', 200),
           '/api/notices' when req.method == 'POST' => http.Response('{"id":"n1"}', 201),
           '/api/notices' => http.Response('{"data":[]}', 200),
           _ => http.Response('{}', 200),
         };
       })));
+    });
+
+    test('reads and saves the staff register', () async {
+      expect((await live.day()).staff, isNull, reason: 'an older server does not send it');
+      calls.clear();
+      final r = await live.staffRegister();
+      expect(r.people.single.starts, Attend.leave);
+      expect(await live.saveStaff(r, {'p1': Attend.halfDay}), 2);
+      expect(calls, ['GET /api/staff-attendance', 'PUT /api/staff-attendance {"date":"2026-12-28","entries":[{"staffId":"p1","status":"half_day"}]}']);
     });
 
     test('reads the day, leaving out classes with no students', () async {

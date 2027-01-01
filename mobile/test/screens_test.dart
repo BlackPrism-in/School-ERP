@@ -127,6 +127,7 @@ void main() {
     ('15-teacher-more-en', ['More']),
     ('15-teacher-timetable-en', ['More', 'Timetable']),
     ('15-teacher-leave-en', ['More', 'My leave']),
+    ('15-teacher-attendance-en', ['More', 'My attendance']),
   ]) {
     testWidgets(name, (t) => shoot(t, name, const Locale('en'), teacher(), act: () async {
           for (final step in steps) {
@@ -139,6 +140,7 @@ void main() {
   for (final (name, steps) in [
     ('16-principal-today-en', <String>[]),
     ('16-principal-today-bn', <String>[]),
+    ('16-principal-staff-en', ['Mark staff attendance']),
     ('17-principal-leave-en', ['Leave']),
     ('17-principal-turn-down-en', ['Leave', 'Turn down']),
     ('18-principal-notice-en', ['Notices', 'Write a notice', 'One class']),

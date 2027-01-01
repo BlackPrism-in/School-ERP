@@ -1,6 +1,7 @@
 import 'package:edunova/api.dart';
 import 'package:edunova/data.dart';
 import 'package:edunova/principal_data.dart';
+import 'package:edunova/staff_data.dart';
 import 'package:edunova/teacher_data.dart';
 
 /// Fixed answers for widget tests and screenshots. Lives only under test/.
@@ -40,7 +41,30 @@ class FakePrincipal implements PrincipalRepository {
         cover: [CoverGap(date: DateTime(2026, 12, 29), periods: 2, away: 'Anil Roy')],
         money: seesMoney ? const MoneyToday(collected: 1250050, payments: 3, due: 54600000, overdueStudents: 14) : null,
         leaveWaiting: _leave.where((l) => l.leave.status == LeaveStatus.pending).length,
+        // A holiday for everyone is one for the staff too.
+        staff: holiday == null ? staff : null,
       );
+
+  StaffToday? staff = const StaffToday(total: 3, marked: 0, present: 0, onLeave: ['Maya Thomas']);
+  Map<String, Attend> staffMarks = {};
+  int coverPeriods = 0;
+
+  @override
+  Future<StaffRegister> staffRegister() async => StaffRegister(date: '2026-12-28', people: [
+        StaffPerson(id: 'p1', name: 'Anil Roy', job: 'Teacher', status: staffMarks['p1']),
+        StaffPerson(id: 'p2', name: 'Maya Thomas', job: 'Teacher', status: staffMarks['p2'], onLeave: true),
+        StaffPerson(id: 'p3', name: 'Ratan Das', job: 'Clerk', status: staffMarks['p3']),
+      ]);
+
+  @override
+  Future<int> saveStaff(StaffRegister register, Map<String, Attend> changed) async {
+    final r = refuse;
+    refuse = null;
+    if (r != null) throw r;
+    staffMarks.addAll(changed);
+    notes.add('staff ${register.date}: ${changed.entries.map((e) => '${e.key} ${e.value.wire}').join(', ')}');
+    return coverPeriods;
+  }
 
   @override
   Future<List<StaffLeave>> requests() async => _leave;

@@ -43,6 +43,8 @@ describe('navigation by role', () => {
     expect(ids).not.toContain('fees')
     expect(ids).not.toContain('setup')
     expect(ids).not.toContain('staff')
+    expect(ids).not.toContain('staff-attendance')
+    expect(ids).toContain('my-attendance')
     expect(ids).not.toContain('student-import')
   })
 
@@ -78,7 +80,7 @@ describe('navigation by role', () => {
 
   it('gives an admin everything that is built', () => {
     const ids = idsFor(ADMIN, ['admin'])
-    for (const id of ['students', 'staff', 'attendance', 'notices', 'exams', 'fees', 'setup', 'student-import']) {
+    for (const id of ['students', 'staff', 'staff-attendance', 'attendance', 'notices', 'exams', 'fees', 'setup', 'student-import']) {
       expect(ids).toContain(id)
     }
   })

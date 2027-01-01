@@ -4,7 +4,7 @@ import type { Tx } from '../../db/client.js'
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { schoolToday } from '../../lib/school-day.js'
 import { alertUsers } from '../alerts/alerts.js'
-import { openCover } from '../timetable/routes.js'
+import { dropCoverFor, openCover } from '../timetable/routes.js'
 
 /** Staff leave: anyone on the staff asks, the office decides. */
 
@@ -21,15 +21,6 @@ const columns = (tx: Tx) => tx`
 async function myStaffId(tx: Tx, userId: string): Promise<string | null> {
   const [row] = await tx<{ id: string }[]>`select id from staff where user_id = ${userId} and deleted_at is null and status = 'active'`
   return row?.id ?? null
-}
-
-/** A day back at work needs no cover. */
-async function dropCover(tx: Tx, staffId: string, from: string, to: string) {
-  await tx`
-    delete from substitution su using timetable_entry te
-     where te.id = su.timetable_entry_id and te.staff_id = ${staffId}
-       and su.date between ${from}::date and ${to}::date and su.date >= ${await schoolToday(tx)}::date
-  `
 }
 
 export async function leaveRoutes(app: FastifyInstance) {
@@ -104,7 +95,7 @@ export async function leaveRoutes(app: FastifyInstance) {
         throw conflict('This leave can no longer be cancelled here. Please speak to the office.', 'leave_settled')
       }
       await tx`update leave_request set status = 'cancelled' where id = ${id}`
-      await dropCover(tx, staffId!, row.from, row.to)
+      await dropCoverFor(tx, [staffId!], row.from, row.to)
       return { id, status: 'cancelled' }
     })
   })
@@ -150,6 +141,12 @@ export async function leaveRoutes(app: FastifyInstance) {
                decision_note = ${body.note || null}
          where id = ${id}
       `
+      // Reported afterwards: the days already marked absent were leave.
+      if (body.approve) {
+        await tx`
+          update staff_attendance set status = 'leave', marked_by = ${principal.user.userId}, marked_at = clock_timestamp()
+           where staff_id = ${row.staff_id} and status = 'absent' and date between ${row.from}::date and ${row.to}::date`
+      }
       // They cannot cover for others on those days either.
       if (body.approve) await tx`delete from substitution where staff_id = ${row.staff_id} and date between ${row.from}::date and ${row.to}::date`
       if (row.user_id) {

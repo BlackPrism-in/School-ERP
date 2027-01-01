@@ -8,6 +8,7 @@ import 'l10n.dart';
 import 'more.dart';
 import 'notices.dart';
 import 'principal_data.dart';
+import 'staff.dart';
 import 'teacher.dart' show NoteBanner;
 import 'teacher_data.dart';
 import 'teacher_leave.dart' show leaveDays, leaveTag;
@@ -90,6 +91,11 @@ class _PrincipalShellState extends State<PrincipalShell> with WidgetsBindingObse
     return all;
   }
 
+  Future<void> _staff() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StaffRegisterPage(repo: widget.repo)));
+    if (mounted) setState(() => _version++);
+  }
+
   Future<bool> _write() async {
     SchoolDay? day = _last;
     try {
@@ -107,7 +113,7 @@ class _PrincipalShellState extends State<PrincipalShell> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final s = S.of(context);
     final page = switch (_tab) {
-      0 => _SchoolToday(key: ValueKey('day$_version'), name: widget.name, load: _day, onLeave: () => setState(() => _tab = 1)),
+      0 => _SchoolToday(key: ValueKey('day$_version'), name: widget.name, load: _day, onLeave: () => setState(() => _tab = 1), onStaff: _staff),
       1 => _Requests(key: ValueKey('leave$_version'), repo: widget.repo, load: _requests, onAnswered: () => setState(() => _version++)),
       2 => NoticesPage(repo: widget.repo, onWrite: _write),
       _ => MorePage(school: _last?.school ?? '', onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switches: widget.switches),
@@ -133,10 +139,10 @@ class _PrincipalShellState extends State<PrincipalShell> with WidgetsBindingObse
 }
 
 class _SchoolToday extends StatelessWidget {
-  const _SchoolToday({super.key, required this.name, required this.load, required this.onLeave});
+  const _SchoolToday({super.key, required this.name, required this.load, required this.onLeave, required this.onStaff});
   final String name;
   final Future<SchoolDay> Function() load;
-  final VoidCallback onLeave;
+  final VoidCallback onLeave, onStaff;
 
   @override
   Widget build(BuildContext context) {
@@ -198,6 +204,26 @@ class _SchoolToday extends StatelessWidget {
                     children: [for (final c in marked) _Line(c.name, s.presentAbsent(c.present, c.absent))],
                   ),
                 ),
+            ]),
+            const SizedBox(height: 12),
+          ],
+          if (day.staff case final staff?) ...[
+            Panel(title: s.staff, children: [
+              const SizedBox(height: 6),
+              if (staff.marked == 0)
+                Text(s.notMarked, style: t.titleMedium!.copyWith(color: Brand.saffronInk))
+              else
+                Row(children: [
+                  Expanded(child: _Figure(value: '${staff.present}', label: s.staffIn, color: Brand.leaf)),
+                  Expanded(child: _Figure(value: '${staff.absent.length + staff.onLeave.length}', label: s.staffAway, color: staff.absent.isEmpty ? Brand.ink : Brand.rose)),
+                ]),
+              if (staff.absent.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${s.absent}: ${staff.absent.join(', ')}', style: t.bodyLarge)),
+              if (staff.onLeave.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${s.onLeave}: ${staff.onLeave.join(', ')}', style: t.bodyLarge)),
+              if (staff.marked > 0 && staff.marked < staff.total) Padding(padding: const EdgeInsets.only(top: 10), child: Text(s.staffLeft(staff.total - staff.marked), style: quiet)),
+              const SizedBox(height: 14),
+              staff.marked < staff.total
+                  ? FilledButton(onPressed: onStaff, child: Text(s.markStaff))
+                  : OutlinedButton(onPressed: onStaff, child: Text(s.seeOrChange)),
             ]),
             const SizedBox(height: 12),
           ],

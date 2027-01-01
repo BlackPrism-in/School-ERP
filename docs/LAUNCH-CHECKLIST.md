@@ -110,7 +110,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Last year's dues can now be collected, and parents see them, after a student moves up.
   - Fixed: the first bill and the first receipt of a school's second year would have failed, because numbering started again from 00001. New numbers carry the year, like `RCT/2027-28/00001`. A school that already has receipts keeps its old style until its next year.
   - Still on the to-do list: no screen yet to give a student a concession, or to correct a plan after it is saved.
-- [x] **D4 Alerts that arrive** (R1-MSG-1 to 3, R1-NOT-1). Needs migration 0023.
+- [x] **D4 Alerts that arrive** (R1-MSG-1 to 3, R1-NOT-1). Live since 2 Jan 2027, with migration 0023.
   - "Alerts sent" in the menu: for any day, who was not reached and their phone number, absences first. It also names absent children whose parents have no sign-in. Each notice has its own "Who got it", for teachers too.
   - Quiet hours, 9 pm to 7 am unless the school changes them. Absences, payments, leave, cover and urgent notices still go at once.
   - WhatsApp for parents without the app. Only BlackPrism can switch it on, because BlackPrism pays, and there is a daily limit. The principal chooses which alerts and the language (English, Bengali or Hindi; Meta has no Nepali).
@@ -122,7 +122,18 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` in Render, then the webhook `https://edunova-api-5sio.onrender.com/webhooks/whatsapp` in the EduNova app at Meta, subscribed to `messages`.
   - [ ] Meta finishes BlackPrism's business verification (in review on 2 Jan 2027). Until then: 250 different people a day, sign-in codes included.
   - [ ] Parents agree to WhatsApp messages on the admission form.
-- [ ] **D5 Staff attendance**, then payroll (R3-2, R3-3).
+- [x] **D5 Staff attendance** (R3-2). Built 2 Jan 2027, no migration needed.
+  - The office marks each day on the website, or today from the principal's app. Approved leave is filled in.
+  - A teacher marked absent shows up under "Classes with nobody to take them", and is not offered as cover. One who comes in after all gets their classes back.
+  - Leave approved afterwards turns the days already marked absent into leave.
+  - A month sheet with days worked, for Excel. A half day counts as half. A mark older than 48 hours changes only with a reason.
+  - Everyone sees their own month, on the website and in the app.
+  - Nobody checks themselves in: without a place or a fingerprint it proves nothing. That comes with biometric devices (R4-6).
+- [ ] **D5b Payroll** (R3-3). Waiting for an accountant to sign off:
+  - [ ] Which staff are under PF, ESI, professional tax and TDS, and at what rates.
+  - [ ] The salary parts the school pays (basic, DA, HRA, others) and how a day's pay is worked out for absence.
+  - [ ] Which leave is paid, and how many days a year.
+  - [ ] A payslip and a salary sheet the school uses today, to match.
 - [ ] **D6 Marks from Excel**, and Excel student import (R1-IMP-1).
 - [ ] **D7 Lesson plans** the teacher writes and the principal reviews (new).
 - [ ] **D8 Certificates and ID cards** (R2-4), then government exports (R2-5).
