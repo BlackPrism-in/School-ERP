@@ -4,7 +4,7 @@ const meMock = vi.fn()
 vi.mock('./api/endpoints', () => ({ auth: { me: () => meMock() } }))
 
 import { ApiError } from './api/client'
-import { can, clearSession, currentUser, hasRole, initials, isAuthenticated, refreshSession } from './session'
+import { can, clearSession, currentUser, hasRole, initials, isAuthenticated, refreshSession, restoreSession } from './session'
 
 const USER = {
   id: 'u1',
@@ -56,6 +56,27 @@ describe('session', () => {
     meMock.mockRejectedValue(new ApiError(500, 'internal_error', 'boom'))
     await expect(refreshSession()).rejects.toThrow()
     expect(isAuthenticated.value).toBe(false)
+  })
+
+  /** A waking server must not cost anyone a new sign-in code. */
+  it('keeps trying on opening the site until the server answers', async () => {
+    vi.useFakeTimers()
+    meMock
+      .mockRejectedValueOnce(new ApiError(502, 'unknown_error', 'waking'))
+      .mockRejectedValueOnce(new ApiError(0, 'network_error', 'offline'))
+      .mockResolvedValue(USER)
+    const restored = restoreSession()
+    await vi.advanceTimersByTimeAsync(3000)
+    await restored
+    vi.useRealTimers()
+    expect(meMock).toHaveBeenCalledTimes(3)
+    expect(isAuthenticated.value).toBe(true)
+  })
+
+  it('does not retry when the server says signed out', async () => {
+    meMock.mockRejectedValue(new ApiError(401, 'unauthorized', 'nope'))
+    await expect(restoreSession()).resolves.toBeNull()
+    expect(meMock).toHaveBeenCalledTimes(1)
   })
 
   it('reports no permissions at all when signed out', () => {

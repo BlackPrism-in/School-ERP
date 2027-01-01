@@ -81,6 +81,30 @@ export async function refreshSession(): Promise<CurrentUser | null> {
   return user.value
 }
 
+/** Waits between tries; together they outlast the server waking from sleep. */
+const RETRY_WAITS_MS = [1000, 2000, 4000, 8000, 15000, 30000]
+
+/**
+ * The first question on opening the site. Only a clear "no" from the server
+ * means signed out. A server still waking up answers with an error instead,
+ * and sending people to sign in then would cost them a new WhatsApp code.
+ */
+export async function restoreSession(): Promise<CurrentUser | null> {
+  try {
+    for (const wait of RETRY_WAITS_MS) {
+      try {
+        return (user.value = await auth.me())
+      } catch (error) {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429) return null
+        await new Promise((done) => window.setTimeout(done, wait))
+      }
+    }
+    return await refreshSession()
+  } finally {
+    loading.value = false
+  }
+}
+
 export function clearSession() {
   user.value = null
 }

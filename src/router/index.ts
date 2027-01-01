@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { currentUser, isParentOnly, refreshSession } from '../session'
+import { currentUser, isParentOnly, refreshSession, restoreSession } from '../session'
 import { STAFF_ROLES, TEACHING_ROLES } from '../navigation'
 import type { Permission, RoleKey } from '../api/types'
 
@@ -226,8 +226,14 @@ let bootstrapped = false
 
 router.beforeEach(async (to) => {
   if (!bootstrapped) {
-    bootstrapped = true
-    await refreshSession().catch(() => undefined)
+    // Public pages must open even while the server is down, so they ask once
+    // and leave the question open. Pages that need the answer wait for it.
+    const mustKnow = Boolean(to.meta.requiresAuth) || to.name === 'login'
+    bootstrapped = mustKnow
+    await (mustKnow ? restoreSession() : refreshSession()).then(
+      () => (bootstrapped = true),
+      () => undefined,
+    )
   }
 
   const user = currentUser.value

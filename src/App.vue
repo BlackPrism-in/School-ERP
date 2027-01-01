@@ -12,6 +12,7 @@ import { sessionLoading } from './session'
   <div v-if="sessionLoading" class="boot">
     <div class="boot-mark">E</div>
     <span class="boot-bar"><i></i></span>
+    <p class="boot-note">Starting up. This can take up to a minute.</p>
   </div>
   <RouterView v-else />
 </template>
@@ -34,6 +35,9 @@ import { sessionLoading } from './session'
   color: #fff;
   background: linear-gradient(135deg, #6d5cf7, #4c3ce8);
 }
+/* Only appears if the server is slow to wake. */
+.boot-note { margin: 0; font-size: 15px; color: #5f6275; opacity: 0; animation: boot-note 0.3s 4s forwards; }
+@keyframes boot-note { to { opacity: 1; } }
 .boot-bar {
   display: block;
   width: 120px;

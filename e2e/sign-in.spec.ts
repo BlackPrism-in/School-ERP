@@ -94,3 +94,23 @@ test('an administrator gives the WhatsApp code, then the app code', async ({ pag
   await enterAdminCode(page)
   await expect(page).toHaveURL(/\/app/)
 })
+
+test('a server still waking up does not send a signed-in person to sign in', async ({ page }) => {
+  await askForCode(page, PARENT)
+  setCode(PARENT, '048213')
+  await page.keyboard.type('048213')
+  await expect(page).toHaveURL(/\/app\/family/)
+
+  let failures = 2
+  await page.route('**/auth/me', (route) => (failures-- > 0 ? route.fulfill({ status: 502, body: 'waking' }) : route.fallback()))
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Sign out/ })).toBeVisible()
+  await expect(page).toHaveURL(/\/app\/family/)
+  expect(failures).toBeLessThan(0)
+})
+
+test('public pages open even when the server is down', async ({ page }) => {
+  await page.route('**/auth/me', (route) => route.fulfill({ status: 502, body: 'down' }))
+  await page.goto('/privacy')
+  await expect(page.getByRole('link', { name: 'contact@blackprism.in' })).toBeVisible({ timeout: 3000 })
+})
