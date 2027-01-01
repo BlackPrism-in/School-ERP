@@ -46,6 +46,7 @@ class S {
   String get thisWeek => _t({'en': 'This week', 'bn': 'এই সপ্তাহ', 'hi': 'इस हफ़्ते', 'ne': 'यो हप्ता'});
   String get newNotice => _t({'en': 'New notice', 'bn': 'নতুন নোটিস', 'hi': 'नई सूचना', 'ne': 'नयाँ सूचना'});
   String dueOn(String amount, String date) => _t({'en': '$amount due on $date', 'bn': '$date-এর মধ্যে $amount বাকি', 'hi': '$date तक $amount बाकी', 'ne': '$date सम्म $amount बाँकी'});
+  String wasDueOn(String amount, String date) => _t({'en': '$amount was due on $date', 'bn': '$amount, $date-এর মধ্যে দেওয়ার কথা ছিল', 'hi': '$amount, $date तक देना था', 'ne': '$amount, $date सम्म तिर्नुपर्ने थियो'});
   String get allPaid => _t({'en': 'All fees paid', 'bn': 'সব ফি জমা হয়েছে', 'hi': 'सारी फ़ीस जमा है', 'ne': 'सबै शुल्क तिरिसकियो'});
 
   String get searchNotices => _t({'en': 'Search notices', 'bn': 'নোটিস খুঁজুন', 'hi': 'सूचनाएँ खोजें', 'ne': 'सूचना खोज्नुहोस्'});

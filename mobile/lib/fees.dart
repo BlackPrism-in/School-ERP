@@ -286,7 +286,7 @@ class _Bill extends StatelessWidget {
     final tick = ticked;
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(bill.label, style: t.titleMedium),
-      Text(s.dueBy(shortDate(context, bill.due)), style: t.bodySmall!.copyWith(color: due ? Brand.saffronInk : Brand.slate, fontWeight: due ? FontWeight.w600 : null)),
+      Text((bill.late ? s.wasDue : s.dueBy)(shortDate(context, bill.due)), style: t.bodySmall!.copyWith(color: due ? Brand.saffronInk : Brand.slate, fontWeight: due ? FontWeight.w600 : null)),
     ]);
     final amount = Text(rupees(bill.paise), style: due ? t.headlineSmall : t.titleMedium!.copyWith(fontWeight: FontWeight.w700));
     return Padding(

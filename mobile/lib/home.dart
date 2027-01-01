@@ -253,7 +253,7 @@ class TodayPage extends StatelessWidget {
                     icon: Icons.currency_rupee,
                     bg: Brand.saffron50,
                     fg: Brand.saffronInk,
-                    title: next == null ? s.allPaid : s.dueOn(rupees(next.paise), shortDate(context, next.due)),
+                    title: next == null ? s.allPaid : (next.late ? s.wasDueOn : s.dueOn)(rupees(next.paise), shortDate(context, next.due)),
                     subtitle: next?.label,
                     trailing: next == null
                         ? null

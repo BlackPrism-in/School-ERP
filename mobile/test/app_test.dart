@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:edunova/data.dart';
+import 'package:edunova/teacher_data.dart';
 import 'package:edunova/api.dart';
 import 'package:edunova/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -32,9 +35,14 @@ void main() {
           '/api/parent/children' => http.Response(
               '{"school":"S","children":[{"studentId":"s1","firstName":"Asha","lastName":"Roy","className":"Class 5","sectionName":"A"}]}', 200),
           '/api/parent/children/s1/fees' => http.Response(
-              '{"dueNow":[{"invoiceNo":"INV-1","title":"Term 3","dueDate":"2026-12-31","balance":6500.5}],"upcoming":[],"receipts":[],"onlinePayment":false}', 200),
+              '{"dueNow":[{"invoiceNo":"INV-1","title":"Term 3","dueDate":"2026-12-31","late":true,"balance":6500.5}],"upcoming":[],"receipts":[],"onlinePayment":false}', 200),
           '/api/parent/children/s1/today' => http.Response(
               '{"weekStart":"2026-12-14","attendance":null,"week":[{"date":"2026-12-14","status":"half_day"}],"nextDue":null}', 200),
+          '/api/parent/children/s1/pay' => http.Response('{"id":"p1","orderId":"order_1","keyId":"rzp_test_1","totalPaise":652050}', 200),
+          '/api/parent/payments/p1/confirm' => http.Response('{"id":"p1","status":"paid","amount":6500.5,"receiptNo":"RCT/1","message":null}', 200),
+          '/api/parent/payments/p1' => http.Response('{"id":"p1","status":"created","amount":6500.5,"receiptNo":null,"message":null}', 200),
+          '/api/homework/h1/files' => http.Response('{"id":"f1","name":"page 1.png"}', 201),
+          '/api/files/f1/link' => http.Response('{"path":"/files/f1?key=abc"}', 200),
           _ => http.Response('{"error":{"code":"unauthorized","message":"Sign in again"}}', 401),
         };
       }));
@@ -55,11 +63,32 @@ void main() {
     test('maps fees to paise and the week to six days', () async {
       final fees = await repo.fees('s1');
       expect(fees.dueNow.single.paise, 650050);
+      expect(fees.dueNow.single.late, isTrue);
       expect(fees.onlinePayment, isFalse);
       final today = await repo.today('s1');
       expect(today.week.length, 6);
       expect(today.week[DateTime(2026, 12, 14)], Mark.halfDay);
       expect(today.attendance.mark, Mark.none);
+    });
+
+    test('pays the chosen bills and believes only the server', () async {
+      final order = await repo.pay('s1', ['i1', 'i2']);
+      expect(sent.last.body, '{"invoiceIds":["i1","i2"]}');
+      expect((order.orderId, order.totalPaise), ('order_1', 652050));
+      // Anything that is not clearly paid or failed is still being checked.
+      expect((await repo.payment('p1')).status, PayStatus.pending);
+      final paid = await repo.confirmPayment('p1', const PayAnswer(paymentId: 'pay_1', signature: 'sig'));
+      expect(sent.last.body, '{"paymentId":"pay_1","signature":"sig"}');
+      expect((paid.status, paid.paise, paid.receipt), (PayStatus.paid, 650050, 'RCT/1'));
+    });
+
+    test('sends a homework photo as it is and opens it by link', () async {
+      final teacher = ApiTeacherRepository(api);
+      final file = await teacher.addFile('h1', 'page 1.png', Uint8List.fromList([1, 2, 3]), 'image/png');
+      expect(sent.last.headers['content-type'], 'image/png');
+      expect(sent.last.bodyBytes, [1, 2, 3]);
+      expect(sent.last.url.queryParameters['name'], 'page 1.png');
+      expect((await teacher.fileLink(file.id)).path, '/api/files/f1');
     });
 
     test('a 401 drops the saved session and signs out', () async {

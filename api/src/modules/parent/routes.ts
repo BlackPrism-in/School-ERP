@@ -135,9 +135,10 @@ export async function parentRoutes(app: FastifyInstance) {
           `
         : []
       const due = child.enrolmentId
-        ? await tx<{ invoiceNo: string; title: string | null; dueDate: string; balance: string }[]>`
+        ? await tx<{ invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: string }[]>`
             select b.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
-                   to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.balance_amount as balance
+                   to_char(b.due_date, 'YYYY-MM-DD') as "dueDate", b.due_date < ${today}::date as late,
+                   b.balance_amount as balance
               from invoice_balance b
               join invoice i on i.id = b.invoice_id
               left join fee_instalment fi on fi.id = i.fee_instalment_id
@@ -169,11 +170,12 @@ export async function parentRoutes(app: FastifyInstance) {
       const child = await childOf(tx, user.userId, studentId)
       if (!child.enrolmentId) return { child, dueNow: [], upcoming: [], receipts: [] }
 
-      const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; overdue: boolean; balance: string }[]>`
+      const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; payNow: boolean; balance: string }[]>`
         select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo",
                ${billTitle(tx)} as title,
                to_char(b.due_date, 'YYYY-MM-DD') as "dueDate",
-               b.due_date <= (now() at time zone t.timezone)::date + 30 as overdue,
+               b.due_date < (now() at time zone t.timezone)::date as late,
+               b.due_date <= (now() at time zone t.timezone)::date + 30 as "payNow",
                b.balance_amount as balance
           from invoice_balance b
           join invoice i on i.id = b.invoice_id
@@ -195,13 +197,14 @@ export async function parentRoutes(app: FastifyInstance) {
         invoiceNo: r.invoiceNo,
         title: r.title,
         dueDate: r.dueDate,
+        late: r.late,
         balance: Number(r.balance),
       })
       return {
         child,
         // Due within 30 days (or already late) is "pay now"; the rest is ahead.
-        dueNow: open.filter((r) => r.overdue).map(shape),
-        upcoming: open.filter((r) => !r.overdue).map(shape),
+        dueNow: open.filter((r) => r.payNow).map(shape),
+        upcoming: open.filter((r) => !r.payNow).map(shape),
         receipts: receipts.map((r) => ({ ...r, amount: Number(r.amount) })),
         // Off until the school is set up with Razorpay: the app then says to
         // pay at the school office rather than showing a button that fails.

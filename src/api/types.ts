@@ -415,7 +415,7 @@ export type ChildToday = {
   totalDue: number
   homework: ChildHomework[]
 }
-export type ChildBill = { invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; balance: number }
+export type ChildBill = { invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; balance: number }
 export type ChildFees = {
   dueNow: ChildBill[]
   upcoming: ChildBill[]

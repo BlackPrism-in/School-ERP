@@ -126,7 +126,7 @@ Postgres, each school separated by row-level security, every change audited
 
 **Homework.** The teacher picks class and subject, writes it, sets a due date, and can add up to three photos or PDFs
 of 4 MB each. Parents see it under Today and tap "We have seen this". There is no online submission or grading: most
-work here is on paper. If a photo fails to send, the homework is already with families and only the photo is retried.
+work here is on paper. The place, time and owner a phone hides inside a photo are removed when it arrives. If a photo fails to send, the homework is already with families and only the photo is retried.
 
 **Timetable and cover.** The office fills in each class's week on the website. When leave is approved, the office sees
 which periods have no teacher and picks someone who is free. That teacher can take that class's register for that day.
@@ -150,4 +150,4 @@ school asks for it.
 - The app adds photos only. PDFs are added on the website.
 - Attachments are kept in the database, which counts towards its size limit.
 - The Bengali, Hindi and Nepali wording is a first draft and needs a native speaker's check.
-- Teacher screens were tested in the iPhone simulator against a local server, not yet on a real Android phone.
+- Teacher and parent screens were tested in the iPhone simulator against a local server, not yet on a real Android phone.

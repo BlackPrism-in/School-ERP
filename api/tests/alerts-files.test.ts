@@ -162,7 +162,7 @@ describe('alerts', () => {
 })
 
 describe('homework files', () => {
-  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(50, 1)])
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from([0, 0, 0, 2]), Buffer.from('IDAT'), Buffer.alloc(6, 1), Buffer.alloc(4), Buffer.from('IEND'), Buffer.alloc(4)])
   const upload = (id: string, cookie: string, body: Buffer, type = 'image/png', name = 'page.png') =>
     app.inject({ method: 'POST', url: `/homework/${id}/files?name=${encodeURIComponent(name)}`, headers: { cookie, 'content-type': type }, payload: body })
   let hw: string

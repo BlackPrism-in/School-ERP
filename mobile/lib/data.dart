@@ -126,11 +126,14 @@ class TodayAttendance {
 }
 
 class FeeItem {
-  const FeeItem({required this.id, required this.label, required this.paise, required this.due});
+  const FeeItem({required this.id, required this.label, required this.paise, required this.due, this.late = false});
   final String id;
   final String label;
   final int paise;
   final DateTime due;
+
+  /// Past its due date, by the school's own calendar.
+  final bool late;
 }
 
 class TodaySummary {
@@ -279,6 +282,7 @@ class ApiRepository implements ParentRepository {
         label: (f['title'] as String?) ?? f['invoiceNo'] as String,
         paise: _paise(f['balance']),
         due: dateOf(f['dueDate'] as String),
+        late: f['late'] as bool? ?? false,
       );
 
   Notice _notice(Map<String, dynamic> n) => Notice(

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Tx } from '../../db/client.js'
 import type { Principal } from '../../plugins/context.js'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
+import { withoutHiddenData } from '../../lib/photo.js'
 import { loadEditable } from '../homework/routes.js'
 
 /** Photos and PDFs on homework. Kept in the database: see migration 0018. */
@@ -87,7 +88,9 @@ export async function fileRoutes(app: FastifyInstance) {
     const { name } = z.object({ name: z.string().trim().min(1).max(120) }).parse(request.query)
     const type = Buffer.isBuffer(request.body) ? sniff(request.body) : null
     if (!type) throw badRequest('Attach a JPG or PNG photo, or a PDF.')
-    const content = request.body as Buffer
+    const sent = request.body as Buffer
+    const content = type === 'application/pdf' ? sent : withoutHiddenData(sent, type)
+    if (!content) throw badRequest('That photo could not be read. Try another one.')
 
     return request.tx(async (tx) => {
       await loadEditable(tx, principal, id)

@@ -48,7 +48,8 @@ beforeAll(async () => {
     insert into invoice (tenant_id, session_id, enrolment_id, invoice_no, due_date, gross_amount, created_by)
     values (${fixture.tenantId}, ${fixture.sessionId}, ${mine.enrolmentId}, 'INV-P-1', current_date + 10, 6500, ${adminId}),
            (${fixture.tenantId}, ${fixture.sessionId}, ${mine.enrolmentId}, 'INV-P-2', current_date + 90, 6500, ${adminId}),
-           (${fixture.tenantId}, ${fixture.sessionId}, ${other.enrolmentId}, 'INV-P-3', current_date + 10, 9999, ${adminId})
+           (${fixture.tenantId}, ${fixture.sessionId}, ${other.enrolmentId}, 'INV-P-3', current_date + 10, 9999, ${adminId}),
+           (${fixture.tenantId}, ${fixture.sessionId}, ${sibling.enrolmentId}, 'INV-P-4', current_date - 40, 500, ${adminId})
   `
   // The first bill comes from a fee plan, so it carries the plan's name.
   await sql`
@@ -92,7 +93,7 @@ describe('parent API', () => {
     const body = res.json()
     expect(body.attendance.status).toBe('present')
     expect(body.week).toHaveLength(1)
-    expect(body.nextDue).toMatchObject({ invoiceNo: 'INV-P-1', title: 'Term 3 fees', balance: 6500 })
+    expect(body.nextDue).toMatchObject({ invoiceNo: 'INV-P-1', title: 'Term 3 fees', late: false, balance: 6500 })
     expect(body.totalDue).toBe(13000)
   })
 
@@ -120,6 +121,14 @@ describe('parent API', () => {
   it('shows a child with nothing recorded yet without failing', async () => {
     const res = await get(`/parent/children/${sibling.studentId}/today`)
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toMatchObject({ attendance: null, week: [], nextDue: null, totalDue: 0 })
+    expect(res.json()).toMatchObject({ attendance: null, week: [], totalDue: 500 })
+  })
+
+  it('marks a bill late only once its due date has passed', async () => {
+    expect((await get(`/parent/children/${sibling.studentId}/today`)).json().nextDue.late).toBe(true)
+    const late = (await get(`/parent/children/${sibling.studentId}/fees`)).json()
+    expect(late.dueNow).toEqual([expect.objectContaining({ invoiceNo: 'INV-P-4', late: true })])
+    const soon = (await get(`/parent/children/${mine.studentId}/fees`)).json()
+    expect(soon.dueNow[0]).toMatchObject({ invoiceNo: 'INV-P-1', late: false })
   })
 })
