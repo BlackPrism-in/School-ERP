@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:edunova/api.dart';
+import 'package:edunova/data.dart';
 import 'package:edunova/teacher_data.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -238,7 +239,7 @@ void main() {
       return http.Response('{"id":"n1"}', 200);
     }));
     final t = ApiTeacherRepository(a);
-    Future<void> send() => t.sendNotice(sectionId: 's1', title: 'T', body: 'B');
+    Future<void> send() => t.sendNotice(to: const NoticeTarget.section('s1', 'Class 5 A'), title: 'T', body: 'B');
     await expectLater(send(), throwsA(isA<ApiException>()));
     fail = false;
     await send();

@@ -6,14 +6,15 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class MorePage extends StatelessWidget {
-  const MorePage({super.key, required this.school, required this.onLanguage, required this.onSignOut, this.switchLabel, this.onSwitch, this.officePhone, this.links = const []});
+  const MorePage({super.key, required this.school, required this.onLanguage, required this.onSignOut, this.switches = const [], this.officePhone, this.links = const []});
   /// Other pages reached from here.
   final List<(IconData, String, VoidCallback)> links;
 
   /// Null when the school has not given one.
   final String? officePhone;
-  final String? switchLabel;
-  final VoidCallback? onSwitch;
+
+  /// The other sides of the app this person has, such as their own children.
+  final List<(String, VoidCallback)> switches;
   final String school;
   final VoidCallback onLanguage;
   final VoidCallback onSignOut;
@@ -39,7 +40,7 @@ class MorePage extends StatelessWidget {
         );
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-      if (onSwitch != null) tile(Icons.swap_horiz, switchLabel!, onTap: onSwitch, bg: Brand.saffron50, fg: Brand.saffronInk),
+      for (final (label, go) in switches) tile(Icons.swap_horiz, label, onTap: go, bg: Brand.saffron50, fg: Brand.saffronInk),
       for (final (icon, title, open) in links) tile(icon, title, onTap: open),
       tile(Icons.translate, s.language, sub: S.nativeNames[code], onTap: onLanguage),
       if (officePhone != null) tile(Icons.call_outlined, s.callOffice, sub: [if (school.isNotEmpty) school, officePhone].join(', '), onTap: () => callPhone(context, officePhone!), bg: Brand.leaf50, fg: Brand.leaf),

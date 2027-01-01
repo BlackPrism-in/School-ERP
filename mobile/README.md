@@ -1,6 +1,6 @@
 # edunova
 
-EduNova school app for parents and teachers
+EduNova school app for parents, teachers and the principal
 
 ## Getting Started
 

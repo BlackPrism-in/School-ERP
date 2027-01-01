@@ -8,6 +8,16 @@ import 'teacher_homework.dart' show DateField;
 import 'theme.dart';
 import 'widgets.dart';
 
+String leaveDays(BuildContext context, Leave l) =>
+    DateUtils.isSameDay(l.from, l.to) ? shortDate(context, l.from) : '${shortDate(context, l.from)} – ${shortDate(context, l.to)}';
+
+Tag leaveTag(S s, LeaveStatus status) => switch (status) {
+      LeaveStatus.pending => Tag(text: s.leaveWaiting, fg: Brand.saffronInk, bg: Brand.saffron50),
+      LeaveStatus.approved => Tag(text: s.leaveApproved, fg: Brand.leaf, bg: Brand.leaf50),
+      LeaveStatus.rejected => Tag(text: s.leaveRejected, fg: Brand.rose, bg: Brand.rose50),
+      LeaveStatus.cancelled => Tag(text: s.leaveCancelled, fg: Brand.slate, bg: Brand.snow),
+    };
+
 /// Leave this teacher has asked for, and the office's answer.
 class LeavePage extends StatefulWidget {
   const LeavePage({super.key, required this.repo});
@@ -27,7 +37,7 @@ class _LeavePageState extends State<LeavePage> {
 
   Future<void> _cancel(Leave l) async {
     final s = S.of(context);
-    if (!await confirm(context, title: s.cancelLeave, body: _range(context, l), yes: s.cancelLeave, no: s.keepLeave)) return;
+    if (!await confirm(context, title: s.cancelLeave, body: leaveDays(context, l), yes: s.cancelLeave, no: s.keepLeave)) return;
     try {
       await widget.repo.cancelLeave(l.id);
     } on ApiException catch (e) {
@@ -35,9 +45,6 @@ class _LeavePageState extends State<LeavePage> {
     }
     if (mounted) setState(() => _version++);
   }
-
-  static String _range(BuildContext context, Leave l) =>
-      DateUtils.isSameDay(l.from, l.to) ? shortDate(context, l.from) : '${shortDate(context, l.from)} – ${shortDate(context, l.to)}';
 
   @override
   Widget build(BuildContext context) {
@@ -60,13 +67,8 @@ class _LeavePageState extends State<LeavePage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Panel(
-                    title: _range(context, l),
-                    trailing: switch (l.status) {
-                      LeaveStatus.pending => Tag(text: s.leaveWaiting, fg: Brand.saffronInk, bg: Brand.saffron50),
-                      LeaveStatus.approved => Tag(text: s.leaveApproved, fg: Brand.leaf, bg: Brand.leaf50),
-                      LeaveStatus.rejected => Tag(text: s.leaveRejected, fg: Brand.rose, bg: Brand.rose50),
-                      LeaveStatus.cancelled => Tag(text: s.leaveCancelled, fg: Brand.slate, bg: Brand.snow),
-                    },
+                    title: leaveDays(context, l),
+                    trailing: leaveTag(s, l.status),
                     children: [
                       const SizedBox(height: 4),
                       Text(l.reason, style: t.bodyLarge!.copyWith(color: Brand.slate)),

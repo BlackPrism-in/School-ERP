@@ -211,6 +211,63 @@ abstract class NoticeSource {
   Future<Notice> notice(String id);
 }
 
+/// Who a notice goes to.
+enum NoticeTo { everyone, parents, teachers, section }
+
+class NoticeTarget {
+  const NoticeTarget(this.to) : id = null, name = '';
+  const NoticeTarget.section(String this.id, this.name) : to = NoticeTo.section;
+  final NoticeTo to;
+  final String? id;
+
+  /// The class, as people say it. Empty for the groups.
+  final String name;
+
+  Map<String, String> get audience => switch (to) {
+        NoticeTo.everyone => {'type': 'everyone'},
+        NoticeTo.parents => {'type': 'role', 'roleKey': 'guardian'},
+        NoticeTo.teachers => {'type': 'role', 'roleKey': 'teacher'},
+        NoticeTo.section => {'type': 'section', 'sectionId': id!},
+      };
+}
+
+/// Someone who can also write them: teachers and the principal.
+abstract class NoticeWriter implements NoticeSource {
+  Future<void> sendNotice({required NoticeTarget to, required String title, required String body});
+  Future<void> removeNotice(String id);
+}
+
+/// Writing over the school's API, the same for everyone who may.
+mixin ApiNoticeWriter implements NoticeWriter {
+  Api get api;
+
+  /// Saved but not yet published, when the signal dropped between the two.
+  String? _unpublished;
+
+  @override
+  Future<Notice> notice(String id) => ApiRepository(api).notice(id);
+
+  @override
+  Future<void> sendNotice({required NoticeTarget to, required String title, required String body}) async {
+    final input = {
+      'title': title,
+      'body': body,
+      'audiences': [to.audience],
+    };
+    final saved = _unpublished;
+    if (saved == null) {
+      _unpublished = (await api.post('/notices', input))['id'] as String;
+    } else {
+      await api.patch('/notices/$saved', input);
+    }
+    await api.post('/notices/$_unpublished/publish');
+    _unpublished = null;
+  }
+
+  @override
+  Future<void> removeNotice(String id) => api.delete('/notices/$id');
+}
+
 abstract class ParentRepository implements NoticeSource {
   Future<Family> family();
   Future<TodaySummary> today(String childId);
@@ -296,9 +353,10 @@ class ApiRepository implements ParentRepository {
         urgent: n['priority'] == 'urgent' || n['priority'] == 'high',
       );
 
+  /// [sentOnly] leaves out drafts, which the office is also shown.
   @override
-  Future<List<Notice>> notices() async {
-    final j = await api.get('/notices?pageSize=50');
+  Future<List<Notice>> notices({bool sentOnly = false}) async {
+    final j = await api.get('/notices?pageSize=50${sentOnly ? '&status=published' : ''}');
     return [for (final n in (j['data'] as List).cast<Map<String, dynamic>>()) _notice(n)];
   }
 

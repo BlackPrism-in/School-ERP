@@ -29,7 +29,7 @@ Future<bool> mayDropUnsent(BuildContext context, TeacherRepository repo) async {
 
 /// The teacher's side: today's classes, homework, marks, notices, more.
 class TeacherShell extends StatefulWidget {
-  const TeacherShell({super.key, required this.repo, required this.name, required this.onLanguage, required this.onSignOut, this.onParentView, this.tapped});
+  const TeacherShell({super.key, required this.repo, required this.name, required this.onLanguage, required this.onSignOut, this.switches = const [], this.tapped});
   final TeacherRepository repo;
 
   /// An alert that was tapped, to open the page it is about.
@@ -37,7 +37,9 @@ class TeacherShell extends StatefulWidget {
   final String name;
   final VoidCallback onLanguage;
   final VoidCallback onSignOut;
-  final VoidCallback? onParentView;
+
+  /// The other sides of the app this person has.
+  final List<(String, VoidCallback)> switches;
 
   @override
   State<TeacherShell> createState() => _TeacherShellState();
@@ -125,7 +127,7 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
       say(context, S.of(context).noClassesHelp);
       return false;
     }
-    return await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => WriteNoticePage(repo: widget.repo, classes: day.classes))) ?? false;
+    return await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => WriteNoticePage(repo: widget.repo, classes: [for (final c in day.classes) NoticeTarget.section(c.id, c.name)]))) ?? false;
   }
 
   Future<void> _signOut() async {
@@ -140,7 +142,7 @@ class _TeacherShellState extends State<TeacherShell> with WidgetsBindingObserver
       1 => TeacherHomeworkPage(repo: widget.repo),
       2 => PapersPage(repo: widget.repo),
       3 => NoticesPage(repo: widget.repo, onWrite: _write),
-      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.beach_access_outlined, s.myLeave, _leave)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switchLabel: s.parentView, onSwitch: widget.onParentView),
+      _ => MorePage(links: [(Icons.calendar_view_week_outlined, s.timetable, _week), (Icons.beach_access_outlined, s.myLeave, _leave)], school: _school, onLanguage: widget.onLanguage, onSignOut: _signOut, switches: widget.switches),
     };
     return Scaffold(
       body: SafeArea(bottom: false, child: Padding(padding: EdgeInsets.only(top: _tab == 0 ? 0 : 12), child: page)),
@@ -323,93 +325,6 @@ class _ClassCard extends StatelessWidget {
             ],
           ]),
         ),
-      ),
-    );
-  }
-}
-
-class WriteNoticePage extends StatefulWidget {
-  const WriteNoticePage({super.key, required this.repo, required this.classes});
-  final TeacherRepository repo;
-  final List<TeacherClass> classes;
-
-  @override
-  State<WriteNoticePage> createState() => _WriteNoticePageState();
-}
-
-class _WriteNoticePageState extends State<WriteNoticePage> {
-  final _title = TextEditingController();
-  final _body = TextEditingController();
-  late TeacherClass? _to = widget.classes.length == 1 ? widget.classes.first : null;
-  bool _busy = false;
-
-  bool get _ready => _to != null && _title.text.trim().isNotEmpty && _body.text.trim().isNotEmpty;
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _body.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    final s = S.of(context);
-    FocusScope.of(context).unfocus();
-    if (!await confirm(context, title: s.sendNoticeTo(_to!.name), body: _title.text.trim(), yes: s.send)) return;
-    if (!mounted) return;
-    setState(() => _busy = true);
-    try {
-      await widget.repo.sendNotice(sectionId: _to!.id, title: _title.text.trim(), body: _body.text.trim());
-      if (!mounted) return;
-      say(context, s.noticeSent);
-      Navigator.of(context).pop(true);
-    } on ApiException catch (e) {
-      if (mounted) say(context, e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final t = Theme.of(context).textTheme;
-    return PopScope(
-      canPop: _busy || (_title.text.isEmpty && _body.text.isEmpty),
-      onPopInvokedWithResult: (popped, _) async {
-        if (popped) return;
-        final nav = Navigator.of(context);
-        if (await confirm(context, title: s.unsavedTitle, body: s.unsavedHelp, yes: s.leave, no: s.stay)) nav.pop(false);
-      },
-      child: Scaffold(
-        appBar: AppBar(title: Text(s.writeNotice)),
-        // The button is part of the body so it rises above the keyboard.
-        body: Column(children: [
-          Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-          Text(s.noticeFor, style: t.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(spacing: 10, runSpacing: 4, children: [
-            for (final c in widget.classes)
-              ChoiceChip(
-                label: Text(c.name),
-                selected: _to?.id == c.id,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (_) => setState(() => _to = c),
-              ),
-          ]),
-          const SizedBox(height: 16),
-          TextField(controller: _title, maxLength: 200, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: s.noticeTitle), onChanged: (_) => setState(() {})),
-          const SizedBox(height: 8),
-          TextField(controller: _body, minLines: 5, maxLines: 12, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: s.noticeBody, alignLabelWithHint: true), onChanged: (_) => setState(() {})),
-            ]),
-          ),
-          SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: FilledButton(onPressed: _ready && !_busy ? _send : null, child: Text(s.send)),
-          ),
-        ]),
       ),
     );
   }

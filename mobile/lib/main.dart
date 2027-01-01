@@ -9,6 +9,8 @@ import 'data.dart';
 import 'home.dart';
 import 'l10n.dart';
 import 'onboarding.dart';
+import 'principal.dart';
+import 'principal_data.dart';
 import 'teacher.dart';
 import 'teacher_data.dart';
 import 'theme.dart';
@@ -25,8 +27,16 @@ Future<void> main() async {
 
 enum _Stage { starting, language, signIn, home }
 
+/// One person can have several: a principal who teaches, a teacher whose own
+/// child is at the school. The first they have is where the app opens.
+enum _Side { principal, teacher, parent }
+
 class EduNovaApp extends StatefulWidget {
-  const EduNovaApp({super.key});
+  const EduNovaApp({super.key, this.api, this.alerts});
+
+  /// Given by tests; the real ones otherwise.
+  final Api? api;
+  final Alerts? alerts;
 
   @override
   State<EduNovaApp> createState() => _EduNovaAppState();
@@ -35,16 +45,21 @@ class EduNovaApp extends StatefulWidget {
 class _EduNovaAppState extends State<EduNovaApp> {
   Locale _locale = const Locale('en');
   _Stage _stage = _Stage.starting;
-  final Api _api = Api();
+  late final Api _api = widget.api ?? Api();
   late final ParentRepository _repo = ApiRepository(_api);
   late final TeacherRepository _teacher = ApiTeacherRepository(_api);
+  late final PrincipalRepository _principal = ApiPrincipalRepository(_api);
 
-  late final Alerts _alerts = Alerts(_api);
+  late final Alerts _alerts = widget.alerts ?? Alerts(_api);
+
+  /// The tapped alert, handed to the side it belongs to.
+  final _toOpen = ValueNotifier<Alert?>(null);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   Me? _me;
 
-  /// A teacher whose own child is at the school can switch between the two.
-  bool _asParent = false;
+  /// The side they switched to, if they have.
+  _Side? _picked;
+  int _tries = 0;
 
   @override
   void initState() {
@@ -60,6 +75,7 @@ class _EduNovaAppState extends State<EduNovaApp> {
   @override
   void dispose() {
     _alerts.dispose();
+    _toOpen.dispose();
     super.dispose();
   }
 
@@ -80,11 +96,39 @@ class _EduNovaAppState extends State<EduNovaApp> {
     return me;
   }
 
-  /// An alert about a child opens the parent side, even for a teacher.
+  static List<_Side> _sidesOf(Me me) => [
+        if (me.isPrincipal) _Side.principal,
+        if (me.isTeacher) _Side.teacher,
+        if (me.isParent) _Side.parent,
+      ];
+
+  _Side? _sideOf(Me me) => _picked ?? _sidesOf(me).firstOrNull;
+
+  /// An alert opens the side it is about: a child, their own classes, or
+  /// leave to answer.
   void _pickSide() {
     final alert = _alerts.tapped.value, me = _me;
-    if (alert == null || me == null || !me.isTeacher || !me.isParent || alert.forParent == _asParent) return;
-    if (mounted) setState(() => _asParent = alert.forParent);
+    if (alert == null || me == null) return;
+    final sides = _sidesOf(me), now = _sideOf(me);
+    final wanted = alert.forParent
+        ? _Side.parent
+        : switch (alert.kind) {
+            'leave_requested' => _Side.principal,
+            'leave_approved' || 'leave_rejected' || 'cover' => _Side.teacher,
+            // Staff notices and the like: anywhere but the parent side.
+            _ => now == _Side.parent ? sides.firstOrNull : now,
+          };
+    _alerts.tapped.value = null;
+    if (wanted == now || !sides.contains(wanted)) {
+      _toOpen.value = alert;
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _picked = wanted);
+    // Once the new side is there, or the one being left would answer it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _toOpen.value = alert;
+    });
   }
 
   /// One that comes in while the app is open: show it, and offer to open it.
@@ -110,7 +154,7 @@ class _EduNovaAppState extends State<EduNovaApp> {
     await _api.signOut();
     _me = null;
     setState(() {
-      _asParent = false;
+      _picked = null;
       _stage = _Stage.signIn;
     });
   }
@@ -119,30 +163,36 @@ class _EduNovaAppState extends State<EduNovaApp> {
     void language() => setState(() => _stage = _Stage.language);
     return Scaffold(
       body: Loader<Me>(
+        key: ValueKey(_tries),
         load: _loadMe,
         refreshable: false,
         builder: (context, me) {
           final s = S.of(context);
-          if (me.isTeacher && !_asParent) {
-            return TeacherShell(
-              repo: _teacher,
-              name: me.name,
-              onLanguage: language,
-              onSignOut: _signOut,
-              tapped: _alerts.tapped,
-              onParentView: me.isParent ? () => setState(() => _asParent = true) : null,
-            );
+          if (me.needsTwoStep) {
+            return ExplainPage(title: s.twoStepFirst, body: s.twoStepFirstHelp, action: s.signOut, onAction: _signOut, onRetry: () => setState(() => _tries++));
           }
-          if (me.isParent) {
-            return HomeShell(
-              repo: _repo,
-              tapped: _alerts.tapped,
-              onLanguage: language,
-              onSignOut: () async {
-                if (!me.isTeacher || await mayDropUnsent(context, _teacher)) await _signOut();
-              },
-              onTeacherView: me.isTeacher ? () => setState(() => _asParent = false) : null,
-            );
+          final now = _sideOf(me);
+          final switches = [
+            for (final side in _sidesOf(me))
+              if (side != now)
+                (
+                  switch (side) { _Side.principal => s.principalView, _Side.teacher => s.teacherView, _Side.parent => s.parentView },
+                  () => setState(() => _picked = side),
+                ),
+          ];
+          Future<void> signOut() async {
+            if (!me.isTeacher || await mayDropUnsent(context, _teacher)) await _signOut();
+          }
+
+          switch (now) {
+            case _Side.principal:
+              return PrincipalShell(repo: _principal, name: me.name, onLanguage: language, onSignOut: signOut, tapped: _toOpen, switches: switches);
+            case _Side.teacher:
+              // It asks about unsent attendance itself.
+              return TeacherShell(repo: _teacher, name: me.name, onLanguage: language, onSignOut: _signOut, tapped: _toOpen, switches: switches);
+            case _Side.parent:
+              return HomeShell(repo: _repo, tapped: _toOpen, onLanguage: language, onSignOut: signOut, switches: switches);
+            case null:
           }
           return ExplainPage(title: s.websiteOnly, body: s.websiteOnlyHelp, action: s.signOut, onAction: _signOut);
         },

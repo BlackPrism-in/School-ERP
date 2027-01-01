@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'data.dart';
 import 'l10n.dart';
-import 'teacher_data.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -15,7 +14,7 @@ class NoticesPage extends StatefulWidget {
   /// Reloads when this changes, such as another child being picked.
   final String scope;
 
-  /// Teachers can write one. Resolves to true when a notice was sent.
+  /// Teachers and the principal can write one. Resolves to true when a notice was sent.
   final Future<bool> Function()? onWrite;
 
   @override
@@ -117,7 +116,7 @@ class _NoticeDetail extends StatefulWidget {
 class _NoticeDetailState extends State<_NoticeDetail> {
   late final Future<Notice> _full = widget.repo.notice(widget.notice.id);
 
-  Future<void> _remove(TeacherRepository repo) async {
+  Future<void> _remove(NoticeWriter repo) async {
     final s = S.of(context);
     if (!await confirm(context, title: s.removeNotice, body: s.removeHelp, yes: s.removeNotice)) return;
     try {
@@ -146,12 +145,138 @@ class _NoticeDetailState extends State<_NoticeDetail> {
             const SizedBox(height: 20),
             Text(n.body, style: t.bodyLarge!.copyWith(height: 1.6, fontSize: 17)),
             if (!snap.hasData && !snap.hasError) const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
-            if (n.canEdit && repo is TeacherRepository) ...[
+            if (n.canEdit && repo is NoticeWriter) ...[
               const SizedBox(height: 32),
               OutlinedButton(onPressed: () => _remove(repo), child: Text(s.removeNotice)),
             ],
           ]);
         },
+      ),
+    );
+  }
+}
+
+class WriteNoticePage extends StatefulWidget {
+  const WriteNoticePage({super.key, required this.repo, required this.classes, this.wholeSchool = false});
+  final NoticeWriter repo;
+  final List<NoticeTarget> classes;
+
+  /// Offers everyone, all parents and all teachers before single classes.
+  final bool wholeSchool;
+
+  @override
+  State<WriteNoticePage> createState() => _WriteNoticePageState();
+}
+
+class _WriteNoticePageState extends State<WriteNoticePage> {
+  static const _groups = [NoticeTarget(NoticeTo.everyone), NoticeTarget(NoticeTo.parents), NoticeTarget(NoticeTo.teachers)];
+
+  final _title = TextEditingController();
+  final _body = TextEditingController();
+  late bool _oneClass = !widget.wholeSchool;
+  late NoticeTarget? _to = _oneClass && widget.classes.length == 1 ? widget.classes.first : null;
+  bool _busy = false;
+
+  bool get _ready => _to != null && _title.text.trim().isNotEmpty && _body.text.trim().isNotEmpty;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _body.dispose();
+    super.dispose();
+  }
+
+  static String _label(S s, NoticeTarget t) => switch (t.to) {
+        NoticeTo.everyone => s.everyone,
+        NoticeTo.parents => s.allParents,
+        NoticeTo.teachers => s.allTeachers,
+        NoticeTo.section => t.name,
+      };
+
+  static String _question(S s, NoticeTarget t) => switch (t.to) {
+        NoticeTo.everyone => s.sendToEveryone,
+        NoticeTo.parents => s.sendToParents,
+        NoticeTo.teachers => s.sendToTeachers,
+        NoticeTo.section => s.sendNoticeTo(t.name),
+      };
+
+  Future<void> _send() async {
+    final s = S.of(context);
+    FocusScope.of(context).unfocus();
+    if (!await confirm(context, title: _question(s, _to!), body: _title.text.trim(), yes: s.send)) return;
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.repo.sendNotice(to: _to!, title: _title.text.trim(), body: _body.text.trim());
+      if (!mounted) return;
+      say(context, s.noticeSent);
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (mounted) say(context, e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final t = Theme.of(context).textTheme;
+    Widget chip(String label, bool selected, VoidCallback pick) => ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          onSelected: (_) => setState(pick),
+        );
+    return PopScope(
+      canPop: _busy || (_title.text.isEmpty && _body.text.isEmpty),
+      onPopInvokedWithResult: (popped, _) async {
+        if (popped) return;
+        final nav = Navigator.of(context);
+        if (await confirm(context, title: s.unsavedTitle, body: s.unsavedHelp, yes: s.leave, no: s.stay)) nav.pop(false);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(s.writeNotice)),
+        // The button is part of the body so it rises above the keyboard.
+        body: Column(children: [
+          Expanded(
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+              if (widget.wholeSchool) ...[
+                Text(s.noticeWho, style: t.titleMedium),
+                const SizedBox(height: 8),
+                Wrap(spacing: 10, runSpacing: 4, children: [
+                  for (final g in _groups)
+                    chip(_label(s, g), _to?.to == g.to, () {
+                      _to = g;
+                      _oneClass = false;
+                    }),
+                  if (widget.classes.isNotEmpty)
+                    chip(s.oneClass, _oneClass, () {
+                      if (!_oneClass) _to = null;
+                      _oneClass = true;
+                    }),
+                ]),
+                const SizedBox(height: 16),
+              ],
+              if (_oneClass) ...[
+                Text(s.noticeFor, style: t.titleMedium),
+                const SizedBox(height: 8),
+                Wrap(spacing: 10, runSpacing: 4, children: [
+                  for (final c in widget.classes) chip(c.name, _to?.id == c.id, () => _to = c),
+                ]),
+                const SizedBox(height: 16),
+              ],
+              TextField(controller: _title, maxLength: 200, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: s.noticeTitle), onChanged: (_) => setState(() {})),
+              const SizedBox(height: 8),
+              TextField(controller: _body, minLines: 5, maxLines: 12, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: s.noticeBody, alignLabelWithHint: true), onChanged: (_) => setState(() {})),
+            ]),
+          ),
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: FilledButton(onPressed: _ready && !_busy ? _send : null, child: Text(s.send)),
+          ),
+        ]),
       ),
     );
   }

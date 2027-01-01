@@ -10,6 +10,7 @@ import 'package:edunova/api.dart';
 import 'package:edunova/home.dart';
 import 'package:edunova/l10n.dart';
 import 'package:edunova/onboarding.dart';
+import 'package:edunova/principal.dart';
 import 'package:edunova/teacher.dart';
 import 'package:edunova/theme.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'fake_principal.dart';
 import 'fake_repository.dart';
 import 'fake_teacher.dart';
 
@@ -127,6 +129,21 @@ void main() {
     ('15-teacher-leave-en', ['More', 'My leave']),
   ]) {
     testWidgets(name, (t) => shoot(t, name, const Locale('en'), teacher(), act: () async {
+          for (final step in steps) {
+            await open(t, step);
+          }
+        }));
+  }
+
+  Widget principal() => PrincipalShell(repo: FakePrincipal(), name: 'Nisha Rai', onLanguage: () {}, onSignOut: () {});
+  for (final (name, steps) in [
+    ('16-principal-today-en', <String>[]),
+    ('16-principal-today-bn', <String>[]),
+    ('17-principal-leave-en', ['Leave']),
+    ('17-principal-turn-down-en', ['Leave', 'Turn down']),
+    ('18-principal-notice-en', ['Notices', 'Write a notice', 'One class']),
+  ]) {
+    testWidgets(name, (t) => shoot(t, name, Locale(name.substring(name.length - 2)), principal(), act: () async {
           for (final step in steps) {
             await open(t, step);
           }

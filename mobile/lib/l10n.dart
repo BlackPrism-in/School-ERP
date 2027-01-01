@@ -167,11 +167,11 @@ class S {
   String get send => _t({'en': 'Send', 'bn': 'পাঠান', 'hi': 'भेजें', 'ne': 'पठाउनुहोस्'});
   String get noticeSent => _t({'en': 'Notice sent', 'bn': 'নোটিস পাঠানো হয়েছে', 'hi': 'सूचना भेजी गई', 'ne': 'सूचना पठाइयो'});
   String get removeNotice => _t({'en': 'Take down this notice', 'bn': 'এই নোটিস সরান', 'hi': 'यह सूचना हटाएँ', 'ne': 'यो सूचना हटाउनुहोस्'});
-  String get removeHelp => _t({'en': 'Parents and students will no longer see it.', 'bn': 'অভিভাবক ও ছাত্রছাত্রীরা আর দেখতে পাবে না।', 'hi': 'माता-पिता और छात्र इसे नहीं देख पाएँगे।', 'ne': 'अभिभावक र विद्यार्थीले अब देख्ने छैनन्।'});
+  String get removeHelp => _t({'en': 'The people it was sent to will no longer see it.', 'bn': 'যাঁদের পাঠানো হয়েছিল তাঁরা আর দেখতে পাবেন না।', 'hi': 'जिन्हें भेजी गई थी वे इसे अब नहीं देख पाएँगे।', 'ne': 'जसलाई पठाइएको थियो उहाँहरूले अब देख्नुहुने छैन।'});
   String get parentView => _t({'en': 'Switch to my children', 'bn': 'আমার সন্তানদের দেখুন', 'hi': 'मेरे बच्चों पर जाएँ', 'ne': 'मेरा बच्चाहरू हेर्नुहोस्'});
   String get teacherView => _t({'en': 'Switch to my classes', 'bn': 'আমার ক্লাস দেখুন', 'hi': 'मेरी कक्षाओं पर जाएँ', 'ne': 'मेरा कक्षाहरू हेर्नुहोस्'});
   String get websiteOnly => _t({'en': 'Your account works on the website', 'bn': 'আপনার অ্যাকাউন্ট ওয়েবসাইটে চলে', 'hi': 'आपका खाता वेबसाइट पर चलता है', 'ne': 'तपाईंको खाता वेबसाइटमा चल्छ'});
-  String get websiteOnlyHelp => _t({'en': 'This app is for parents and teachers. Office staff and students sign in on the school’s EduNova website.', 'bn': 'এই অ্যাপ অভিভাবক ও শিক্ষকদের জন্য। অফিসের কর্মী ও ছাত্রছাত্রীরা স্কুলের EduNova ওয়েবসাইটে লগইন করুন।', 'hi': 'यह ऐप माता-पिता और शिक्षकों के लिए है। ऑफ़िस स्टाफ़ और छात्र स्कूल की EduNova वेबसाइट पर साइन इन करें।', 'ne': 'यो एप अभिभावक र शिक्षकका लागि हो। कार्यालयका कर्मचारी र विद्यार्थीले विद्यालयको EduNova वेबसाइटमा साइन इन गर्नुहोस्।'});
+  String get websiteOnlyHelp => _t({'en': 'This app is for parents, teachers and the principal. Office staff and students sign in on the school’s EduNova website.', 'bn': 'এই অ্যাপ অভিভাবক, শিক্ষক ও প্রধান শিক্ষকের জন্য। অফিসের কর্মী ও ছাত্রছাত্রীরা স্কুলের EduNova ওয়েবসাইটে লগইন করুন।', 'hi': 'यह ऐप माता-पिता, शिक्षकों और प्रिंसिपल के लिए है। ऑफ़िस स्टाफ़ और छात्र स्कूल की EduNova वेबसाइट पर साइन इन करें।', 'ne': 'यो एप अभिभावक, शिक्षक र प्रधानाध्यापकका लागि हो। कार्यालयका कर्मचारी र विद्यार्थीले विद्यालयको EduNova वेबसाइटमा साइन इन गर्नुहोस्।'});
   String get unsentTitle => _t({'en': 'Attendance has not been sent', 'bn': 'হাজিরা এখনও পাঠানো হয়নি', 'hi': 'हाज़िरी अभी नहीं भेजी गई', 'ne': 'हाजिरी अझै पठाइएको छैन'});
   String get unsentHelp => _t({'en': 'Signing out removes it from this phone. Find a signal and send it first.', 'bn': 'লগআউট করলে ফোন থেকে মুছে যাবে। আগে নেটওয়ার্ক পেয়ে পাঠান।', 'hi': 'साइन आउट करने पर यह फ़ोन से मिट जाएगी। पहले नेटवर्क में आकर भेजें।', 'ne': 'साइन आउट गरे फोनबाट हट्छ। पहिले नेटवर्कमा गएर पठाउनुहोस्।'});
   String studentCount(int n) => _t({'en': n == 1 ? '1 student' : '$n students', 'bn': '$n জন ছাত্রছাত্রী', 'hi': '$n छात्र', 'ne': '$n विद्यार्थी'});
@@ -268,4 +268,50 @@ class S {
   String paidWith(String amount, String receipt) => _t({'en': '$amount paid. Receipt $receipt.', 'bn': '$amount জমা হয়েছে। রসিদ $receipt।', 'hi': '$amount जमा हो गया। रसीद $receipt।', 'ne': '$amount तिरियो। रसिद $receipt।'});
   String schoolFeesFor(String name) => _t({'en': 'School fees for $name', 'bn': '$name-এর স্কুল ফি', 'hi': '$name की स्कूल फ़ीस', 'ne': '$name को विद्यालय शुल्क'});
   String officeSays(String note) => _t({'en': 'Office: $note', 'bn': 'অফিস: $note', 'hi': 'ऑफ़िस: $note', 'ne': 'कार्यालय: $note'});
+
+  // ---- Signing in with an authenticator app as well
+  String get appCodeTitle => _t({'en': 'Enter your app code', 'bn': 'অ্যাপের কোড লিখুন', 'hi': 'ऐप का कोड डालें', 'ne': 'एपको कोड लेख्नुहोस्'});
+  String get appCodeHelp => _t({'en': 'Open your authenticator app and enter the 6-digit code for EduNova.', 'bn': 'আপনার অথেনটিকেটর অ্যাপ খুলে EduNova-র 6 সংখ্যার কোডটি লিখুন।', 'hi': 'अपना ऑथेंटिकेटर ऐप खोलें और EduNova का 6 अंकों का कोड डालें।', 'ne': 'आफ्नो अथेन्टिकेटर एप खोलेर EduNova को 6 अङ्कको कोड लेख्नुहोस्।'});
+  String get appCodeWrong => _t({'en': 'That code was not accepted. Wait for the next one in the app and try it.', 'bn': 'কোডটি মেলেনি। অ্যাপে পরের কোড এলে সেটি দিন।', 'hi': 'यह कोड नहीं चला। ऐप में अगला कोड आने पर वह डालें।', 'ne': 'यो कोड मिलेन। एपमा अर्को कोड आएपछि त्यो हाल्नुहोस्।'});
+  String get useRecovery => _t({'en': 'Use a recovery code', 'bn': 'রিকভারি কোড দিন', 'hi': 'रिकवरी कोड डालें', 'ne': 'रिकभरी कोड प्रयोग गर्नुहोस्'});
+  String get useAppCode => _t({'en': 'Use the app code', 'bn': 'অ্যাপের কোড দিন', 'hi': 'ऐप का कोड डालें', 'ne': 'एपको कोड प्रयोग गर्नुहोस्'});
+  String get recoveryTitle => _t({'en': 'Enter a recovery code', 'bn': 'রিকভারি কোড লিখুন', 'hi': 'रिकवरी कोड लिखें', 'ne': 'रिकभरी कोड लेख्नुहोस्'});
+  String get recoveryHelp => _t({'en': 'Use one of the codes you saved when you turned on two-step sign-in. Each works once.', 'bn': 'দুই ধাপের লগইন চালু করার সময় যে কোডগুলো রেখেছিলেন, তার একটি দিন। প্রতিটি একবারই চলে।', 'hi': 'दो-चरण साइन इन चालू करते समय सहेजे कोड में से एक डालें। हर कोड एक बार चलता है।', 'ne': 'दुई चरणको साइन इन सुरु गर्दा राखेका कोडमध्ये एउटा हाल्नुहोस्। हरेक कोड एक पटक मात्र चल्छ।'});
+  String get recoveryWrong => _t({'en': 'That recovery code was not accepted. Each one works only once.', 'bn': 'এই রিকভারি কোড চলেনি। প্রতিটি একবারই চলে।', 'hi': 'यह रिकवरी कोड नहीं चला। हर कोड एक ही बार चलता है।', 'ne': 'यो रिकभरी कोड चलेन। हरेक कोड एक पटक मात्र चल्छ।'});
+  String get twoStepFirst => _t({'en': 'First, turn on two-step sign-in', 'bn': 'আগে দুই ধাপের লগইন চালু করুন', 'hi': 'पहले दो-चरण साइन इन चालू करें', 'ne': 'पहिले दुई चरणको साइन इन सुरु गर्नुहोस्'});
+  String get twoStepFirstHelp => _t({'en': 'Your account can see every child’s record, so it needs a second code. Sign in on the EduNova website, follow the steps there, then come back and try again.', 'bn': 'আপনার অ্যাকাউন্টে সব ছাত্রছাত্রীর তথ্য দেখা যায়, তাই দ্বিতীয় একটি কোড দরকার। EduNova ওয়েবসাইটে লগইন করে সেখানকার ধাপগুলো শেষ করুন, তারপর এখানে আবার চেষ্টা করুন।', 'hi': 'आपके खाते से हर बच्चे का रिकॉर्ड दिखता है, इसलिए दूसरा कोड ज़रूरी है। EduNova वेबसाइट पर साइन इन करके वहाँ के चरण पूरे करें, फिर यहाँ दोबारा कोशिश करें।', 'ne': 'तपाईंको खाताबाट सबै बच्चाको विवरण देखिन्छ, त्यसैले दोस्रो कोड चाहिन्छ। EduNova वेबसाइटमा साइन इन गरी त्यहाँका चरण पूरा गर्नुहोस्, अनि यहाँ फेरि प्रयास गर्नुहोस्।'});
+
+  // ---- The principal
+  String get principalView => _t({'en': 'Switch to the whole school', 'bn': 'পুরো স্কুল দেখুন', 'hi': 'पूरे स्कूल पर जाएँ', 'ne': 'पूरै विद्यालय हेर्नुहोस्'});
+  String get allMarked => _t({'en': 'Every class is marked.', 'bn': 'সব ক্লাসের হাজিরা নেওয়া হয়েছে।', 'hi': 'सभी कक्षाओं की हाज़िरी लग गई है।', 'ne': 'सबै कक्षाको हाजिरी लिइयो।'});
+  String get markedClasses => _t({'en': 'Marked classes', 'bn': 'হাজিরা নেওয়া ক্লাস', 'hi': 'जिन कक्षाओं की हाज़िरी लगी', 'ne': 'हाजिरी लिइएका कक्षा'});
+  String get coverNeeded => _t({'en': 'Classes with nobody to take them', 'bn': 'যে ক্লাস নেওয়ার কেউ নেই', 'hi': 'जिन कक्षाओं के लिए कोई शिक्षक नहीं', 'ne': 'लिने शिक्षक नभएका कक्षा'});
+  String get coverOnWebsite => _t({'en': 'Arrange cover on the EduNova website.', 'bn': 'EduNova ওয়েবসাইটে বদলি শিক্ষক ঠিক করুন।', 'hi': 'EduNova वेबसाइट पर दूसरा शिक्षक तय करें।', 'ne': 'EduNova वेबसाइटमा सट्टा शिक्षक मिलाउनुहोस्।'});
+  String get stillDue => _t({'en': 'Still due', 'bn': 'এখনও বাকি', 'hi': 'अभी बाकी', 'ne': 'अझै बाँकी'});
+  String get overdueStudents => _t({'en': 'Students past the due date', 'bn': 'তারিখ পেরোনো ছাত্রছাত্রী', 'hi': 'तारीख निकल चुके छात्र', 'ne': 'म्याद नाघेका विद्यार्थी'});
+  String get leaveTab => _t({'en': 'Leave', 'bn': 'ছুটি', 'hi': 'छुट्टी', 'ne': 'बिदा'});
+  String get staffLeave => _t({'en': 'Staff leave', 'bn': 'কর্মীদের ছুটি', 'hi': 'स्टाफ़ की छुट्टी', 'ne': 'कर्मचारीको बिदा'});
+  String get noRequests => _t({'en': 'Nobody is waiting for an answer.', 'bn': 'উত্তরের অপেক্ষায় কেউ নেই।', 'hi': 'कोई जवाब के इंतज़ार में नहीं है।', 'ne': 'जवाफको प्रतीक्षामा कोही छैन।'});
+  String get answeredBefore => _t({'en': 'Answered', 'bn': 'উত্তর দেওয়া হয়েছে', 'hi': 'जवाब दिए जा चुके', 'ne': 'जवाफ दिइएका'});
+  String get approve => _t({'en': 'Approve', 'bn': 'অনুমোদন করুন', 'hi': 'मंज़ूर करें', 'ne': 'स्वीकृत गर्नुहोस्'});
+  String get turnDown => _t({'en': 'Turn down', 'bn': 'নামঞ্জুর করুন', 'hi': 'नामंज़ूर करें', 'ne': 'अस्वीकृत गर्नुहोस्'});
+  String get turnedDown => _t({'en': 'Turned down. They can see your reason.', 'bn': 'নামঞ্জুর হয়েছে। তাঁরা কারণটি দেখতে পাবেন।', 'hi': 'नामंज़ूर किया गया। वे आपका कारण देख सकते हैं।', 'ne': 'अस्वीकृत गरियो। उहाँले कारण देख्न सक्नुहुन्छ।'});
+  String get turnDownHelp => _t({'en': 'Say why. They will see what you write.', 'bn': 'কারণ লিখুন। তাঁরা এটি দেখতে পাবেন।', 'hi': 'कारण बताएँ। वे इसे देखेंगे।', 'ne': 'कारण लेख्नुहोस्। उहाँले यो देख्नुहुनेछ।'});
+  String get noticeWho => _t({'en': 'Who is it for?', 'bn': 'কাদের জন্য?', 'hi': 'किसके लिए है?', 'ne': 'कसका लागि हो?'});
+  String get everyone => _t({'en': 'Everyone', 'bn': 'সবাই', 'hi': 'सभी', 'ne': 'सबै'});
+  String get allParents => _t({'en': 'All parents', 'bn': 'সব অভিভাবক', 'hi': 'सभी माता-पिता', 'ne': 'सबै अभिभावक'});
+  String get allTeachers => _t({'en': 'All teachers', 'bn': 'সব শিক্ষক', 'hi': 'सभी शिक्षक', 'ne': 'सबै शिक्षक'});
+  String get oneClass => _t({'en': 'One class', 'bn': 'একটি ক্লাস', 'hi': 'एक कक्षा', 'ne': 'एउटा कक्षा'});
+  String get sendToEveryone => _t({'en': 'Send this to everyone at the school?', 'bn': 'স্কুলের সবাইকে পাঠাবেন?', 'hi': 'स्कूल में सभी को भेजें?', 'ne': 'विद्यालयका सबैलाई पठाउने?'});
+  String get sendToParents => _t({'en': 'Send this to all parents?', 'bn': 'সব অভিভাবককে পাঠাবেন?', 'hi': 'सभी माता-पिता को भेजें?', 'ne': 'सबै अभिभावकलाई पठाउने?'});
+  String get sendToTeachers => _t({'en': 'Send this to all teachers?', 'bn': 'সব শিক্ষককে পাঠাবেন?', 'hi': 'सभी शिक्षकों को भेजें?', 'ne': 'सबै शिक्षकलाई पठाउने?'});
+  String classesMarked(int done, int all) => _t({'en': '$done of $all classes marked', 'bn': '$allটি ক্লাসের মধ্যে $doneটির হাজিরা নেওয়া হয়েছে', 'hi': '$all में से $done कक्षाओं की हाज़िरी लगी', 'ne': '$all मध्ये $done कक्षाको हाजिरी लिइयो'});
+  String partMarked(int done, int all) => _t({'en': '$done of $all students marked', 'bn': '$all জনের মধ্যে $done জনের নেওয়া হয়েছে', 'hi': '$all में से $done छात्रों की लगी', 'ne': '$all मध्ये $done विद्यार्थीको लिइयो'});
+  String periodCount(int n) => _t({'en': n == 1 ? '1 period' : '$n periods', 'bn': '$nটি পিরিয়ড', 'hi': '$n पीरियड', 'ne': '$n पिरियड'});
+  String awayNames(String names) => _t({'en': 'On leave: $names', 'bn': 'ছুটিতে: $names', 'hi': 'छुट्टी पर: $names', 'ne': 'बिदामा: $names'});
+  String collectedToday(int n) => _t({'en': n == 1 ? 'collected today from 1 payment' : 'collected today from $n payments', 'bn': 'আজ জমা হয়েছে, $nটি পেমেন্ট', 'hi': 'आज जमा हुए, $n भुगतान', 'ne': 'आज जम्मा भयो, $n भुक्तानी'});
+  String requestsWaiting(int n) => _t({'en': n == 1 ? '1 leave request is waiting' : '$n leave requests are waiting', 'bn': '$nটি ছুটির আবেদন অপেক্ষায়', 'hi': 'छुट्टी के $n अनुरोध इंतज़ार में', 'ne': 'बिदाका $n अनुरोध प्रतीक्षामा'});
+  String approveFor(String name) => _t({'en': 'Approve leave for $name?', 'bn': '$name-এর ছুটি অনুমোদন করবেন?', 'hi': '$name की छुट्टी मंज़ूर करें?', 'ne': '$name को बिदा स्वीकृत गर्ने?'});
+  String turnDownFor(String name) => _t({'en': 'Turn down leave for $name?', 'bn': '$name-এর ছুটি নামঞ্জুর করবেন?', 'hi': '$name की छुट्टी नामंज़ूर करें?', 'ne': '$name को बिदा अस्वीकृत गर्ने?'});
+  String approvedNeedsCover(String date) => _t({'en': 'Approved. Their classes need cover from $date. Arrange it on the website.', 'bn': 'অনুমোদিত। $date থেকে তাঁদের ক্লাসে বদলি শিক্ষক লাগবে। ওয়েবসাইটে ঠিক করুন।', 'hi': 'मंज़ूर। $date से उनकी कक्षाओं के लिए दूसरा शिक्षक चाहिए। वेबसाइट पर तय करें।', 'ne': 'स्वीकृत। $date देखि उहाँका कक्षामा सट्टा शिक्षक चाहिन्छ। वेबसाइटमा मिलाउनुहोस्।'});
 }

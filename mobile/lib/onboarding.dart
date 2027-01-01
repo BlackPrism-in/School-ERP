@@ -98,7 +98,12 @@ class SignInScreen extends StatefulWidget {
 class _SignInScreenState extends State<SignInScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
+  final _second = TextEditingController();
   bool _codeSent = false;
+
+  /// The WhatsApp code was right and this account also has an authenticator.
+  bool _askSecond = false;
+  bool _recovery = false;
   bool _busy = false;
   String? _error;
 
@@ -108,6 +113,7 @@ class _SignInScreenState extends State<SignInScreen> {
   void dispose() {
     _phone.dispose();
     _code.dispose();
+    _second.dispose();
     super.dispose();
   }
 
@@ -138,9 +144,34 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _verify() => _run(() async {
-        await widget.api.verifyCode(_digits, _code.text);
+        final s = S.of(context);
+        try {
+          await widget.api.verifyCode(_digits, _code.text, second: _askSecond ? _second.text.trim() : null);
+        } on ApiException catch (e) {
+          if (!mounted) return;
+          if (e.code == 'mfa_required') {
+            setState(() {
+              if (_askSecond) _error = _recovery ? s.recoveryWrong : s.appCodeWrong;
+              _second.clear();
+              _askSecond = true;
+            });
+            return;
+          }
+          // Too many tries, or too long ago: the WhatsApp code is used up.
+          if (_askSecond && e.code == 'invalid_code') _backToCode();
+          rethrow;
+        }
         widget.onSignedIn();
       });
+
+  void _backToCode() => setState(() {
+        _askSecond = _recovery = false;
+        _code.clear();
+        _second.clear();
+        _error = null;
+      });
+
+  bool get _secondReady => _recovery ? _second.text.trim().length >= 8 : _second.text.length == 6;
 
   @override
   Widget build(BuildContext context) {
@@ -152,12 +183,45 @@ class _SignInScreenState extends State<SignInScreen> {
         const RidgeHeader(height: 90),
         Expanded(
           child: ListView(padding: const EdgeInsets.all(24), children: [
-            Text(_codeSent ? s.enterCode : s.signInTitle, style: t.headlineMedium),
+            Text(_askSecond ? (_recovery ? s.recoveryTitle : s.appCodeTitle) : _codeSent ? s.enterCode : s.signInTitle, style: t.headlineMedium),
             const SizedBox(height: 10),
-            Text(_codeSent ? s.codeSentTo('+91 ${phone.substring(0, 5)} ${phone.substring(5)}') : s.signInHelp,
+            Text(_askSecond ? (_recovery ? s.recoveryHelp : s.appCodeHelp) : _codeSent ? s.codeSentTo('+91 ${phone.substring(0, 5)} ${phone.substring(5)}') : s.signInHelp,
                 style: t.bodyLarge!.copyWith(color: Brand.slate, height: 1.5)),
             const SizedBox(height: 24),
-            if (!_codeSent)
+            if (_askSecond) ...[
+              TextField(
+                // A fresh field for each kind, so the keyboard changes with it.
+                key: ValueKey(_recovery),
+                controller: _second,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: _recovery ? TextInputType.text : TextInputType.number,
+                textCapitalization: _recovery ? TextCapitalization.characters : TextCapitalization.none,
+                inputFormatters: [if (!_recovery) FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(_recovery ? 40 : 6)],
+                textAlign: TextAlign.center,
+                style: _recovery ? t.titleLarge!.copyWith(letterSpacing: 1.5) : t.headlineMedium!.copyWith(letterSpacing: 12),
+                decoration: InputDecoration(hintText: _recovery ? null : '••••••', errorText: _error, errorMaxLines: 3),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _secondReady ? _verify() : null,
+              ),
+              // A Wrap: the longer languages need two lines on a narrow phone.
+              Wrap(alignment: WrapAlignment.spaceBetween, children: [
+                TextButton(
+                    onPressed: _busy ? null : () => setState(() {
+                          _recovery = !_recovery;
+                          _second.clear();
+                          _error = null;
+                        }),
+                    child: Text(_recovery ? s.useAppCode : s.useRecovery)),
+                TextButton(
+                    onPressed: _busy ? null : () {
+                      _backToCode();
+                      setState(() => _codeSent = false);
+                    },
+                    child: Text(s.wrongNumber)),
+              ]),
+            ] else if (!_codeSent)
               TextField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
@@ -198,7 +262,7 @@ class _SignInScreenState extends State<SignInScreen> {
           child: _busy
               ? const SizedBox(height: 56, child: Center(child: CircularProgressIndicator()))
               : _codeSent
-                  ? FilledButton(onPressed: _code.text.length == 6 ? _verify : null, child: Text(s.verify))
+                  ? FilledButton(onPressed: (_askSecond ? _secondReady : _code.text.length == 6) ? _verify : null, child: Text(s.verify))
                   : FilledButton.icon(onPressed: _send, icon: const Icon(Icons.chat_outlined), label: Text(s.sendCode)),
         ),
       ]),

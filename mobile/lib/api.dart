@@ -6,15 +6,21 @@ import 'package:http/http.dart' as http;
 
 /// Who is signed in. Decides whether the app opens as a teacher or a parent.
 class Me {
-  const Me({required this.id, required this.name, required this.roles});
+  const Me({required this.id, required this.name, required this.roles, this.needsTwoStep = false});
   final String id;
   final String name;
   final List<String> roles;
+
+  /// The server answers nothing else until they have set up an authenticator.
+  final bool needsTwoStep;
+
+  /// The principal, or the school's super admin.
+  bool get isPrincipal => roles.contains('admin') || roles.contains('superadmin');
   bool get isTeacher => roles.contains('teacher');
   bool get isParent => roles.contains('guardian');
 
   static Me fromJson(Map<String, dynamic> j) =>
-      Me(id: j['id'] as String, name: j['displayName'] as String? ?? '', roles: (j['roles'] as List).cast<String>());
+      Me(id: j['id'] as String, name: j['displayName'] as String? ?? '', roles: (j['roles'] as List).cast<String>(), needsTwoStep: j['mfaEnrolmentRequired'] as bool? ?? false);
 }
 
 /// Talks to the EduNova API.
@@ -58,8 +64,10 @@ class Api {
     await _send('POST', '/auth/otp/request', {'phone': phone});
   }
 
-  Future<void> verifyCode(String phone, String code) async {
-    final body = await _send('POST', '/auth/otp/verify', {'phone': phone, 'code': code, 'client': 'app'});
+  /// [second] is from the authenticator app, or a recovery code. Without it,
+  /// whoever needs one is told so with `mfa_required` and [code] stays good.
+  Future<void> verifyCode(String phone, String code, {String? second}) async {
+    final body = await _send('POST', '/auth/otp/verify', {'phone': phone, 'code': code, 'totp': ?second, 'client': 'app'});
     _token = body['token'] as String;
     await _store.write(key: _tokenKey, value: _token);
   }

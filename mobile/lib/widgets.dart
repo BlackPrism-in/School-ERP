@@ -212,9 +212,12 @@ Future<bool?> choose(BuildContext context, {required String title, required Stri
 
 /// A page that only explains why there is nothing to show.
 class ExplainPage extends StatelessWidget {
-  const ExplainPage({super.key, required this.title, required this.body, required this.action, required this.onAction});
+  const ExplainPage({super.key, required this.title, required this.body, required this.action, required this.onAction, this.onRetry});
   final String title, body, action;
   final VoidCallback onAction;
+
+  /// For something they can put right elsewhere and come back from.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -232,7 +235,10 @@ class ExplainPage extends StatelessWidget {
         SafeArea(
           top: false,
           minimum: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: OutlinedButton(onPressed: onAction, child: Text(action)),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (onRetry != null) ...[FilledButton(onPressed: onRetry, child: Text(S.of(context).retry)), const SizedBox(height: 10)],
+            OutlinedButton(onPressed: onAction, child: Text(action)),
+          ]),
         ),
       ]),
     );

@@ -14,7 +14,7 @@ import 'widgets.dart';
 
 /// Four tabs, each one word plus an icon. The selected child is shared by all.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.repo, required this.onLanguage, required this.onSignOut, this.onTeacherView, this.tapped, this.checkout = razorpayCheckout});
+  const HomeShell({super.key, required this.repo, required this.onLanguage, required this.onSignOut, this.switches = const [], this.tapped, this.checkout = razorpayCheckout});
   final ParentRepository repo;
   final Checkout checkout;
 
@@ -22,7 +22,9 @@ class HomeShell extends StatefulWidget {
   final ValueNotifier<Alert?>? tapped;
 
   /// Set when this parent also teaches here.
-  final VoidCallback? onTeacherView;
+
+  /// The other sides of the app this person has.
+  final List<(String, VoidCallback)> switches;
   final VoidCallback onLanguage;
   final VoidCallback onSignOut;
 
@@ -82,12 +84,12 @@ class _HomeShellState extends State<HomeShell> {
       builder: (context, family) {
         // Signed in, but the school has not put this number on any child's record.
         if (family.children.isEmpty) {
-          final back = widget.onTeacherView;
+          final back = widget.switches.firstOrNull;
           return ExplainPage(
             title: s.noChildren,
             body: s.noChildrenHelp,
-            action: back == null ? s.signOut : s.teacherView,
-            onAction: back ?? widget.onSignOut,
+            action: back?.$1 ?? s.signOut,
+            onAction: back?.$2 ?? widget.onSignOut,
           );
         }
         final child = family.children[_child.clamp(0, family.children.length - 1)];
@@ -95,7 +97,7 @@ class _HomeShellState extends State<HomeShell> {
           TodayPage(repo: widget.repo, child: child, onOpen: _push, onOpenFees: () => setState(() => _tab = 2), onOpenNotices: () => setState(() => _tab = 1)),
           NoticesPage(repo: widget.repo, scope: child.id),
           FeesPage(key: ValueKey(child.id), repo: widget.repo, child: child, school: family.school, checkout: widget.checkout),
-          MorePage(school: family.school, officePhone: family.officePhone, onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switchLabel: s.teacherView, onSwitch: widget.onTeacherView),
+          MorePage(school: family.school, officePhone: family.officePhone, onLanguage: widget.onLanguage, onSignOut: widget.onSignOut, switches: widget.switches),
         ];
         return Scaffold(
           body: SafeArea(

@@ -96,7 +96,13 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 
 - [x] **D1 Report cards and admit cards as PDFs**, printed for a whole class or one student (R2-1). Built; it needs the server update. Papers now have a date and time, and School setup has the address and the grade scale. Parents can print their own child's report card.
   - [ ] One card for the whole year, adding the terms up by weight. Ask the first school for its own layout before building this.
-- [ ] **D2 Principal on the phone**: today's attendance, unmarked classes, fees collected and due, approve leave, publish a notice (R2-6).
+- [x] **D2 Principal on the phone** (R2-6), 2 Jan 2027. Needs the new app, not a server update. In all four languages:
+  - Today: present and absent, which classes are not marked yet, classes with nobody to take them, fees collected today and still due.
+  - Leave: approve, or turn down with a reason. The tab shows how many are waiting, and a leave alert opens it.
+  - Notices: to everyone, all parents, all teachers or one class, and take one down.
+  - Signing in asks for the authenticator code after the WhatsApp code, or a recovery code. Without two-step sign-in set up, the app says to do that on the website first.
+  - Someone with more than one role (a principal who teaches, or has a child at the school) switches sides in More.
+  - Arranging cover is still on the website only.
 - [ ] **D3 Fee instalments, late fines, defaulter list and reminders** (R1-FEE-1 to 4).
 - [ ] **D4 Alerts that arrive**: phone alerts, then WhatsApp or SMS, showing who got them (R1-MSG-1 to 3).
 - [ ] **D5 Staff attendance**, then payroll (R3-2, R3-3).

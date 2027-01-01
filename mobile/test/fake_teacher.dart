@@ -85,7 +85,7 @@ class FakeTeacher implements TeacherRepository {
   @override
   Future<Notice> notice(String id) async => (await notices()).firstWhere((n) => n.id == id);
   @override
-  Future<void> sendNotice({required String sectionId, required String title, required String body}) async => notes.add('$sectionId: $title');
+  Future<void> sendNotice({required NoticeTarget to, required String title, required String body}) async => notes.add('${to.id}: $title');
   @override
   Future<void> removeNotice(String id) async => notes.add('removed $id');
 

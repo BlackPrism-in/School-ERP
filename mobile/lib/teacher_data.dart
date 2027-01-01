@@ -196,6 +196,15 @@ class Leave {
   final DateTime from, to;
   final LeaveStatus status;
   final String? note;
+
+  static Leave fromJson(Map<String, dynamic> l) => Leave(
+        id: l['id'] as String,
+        from: dateOf(l['fromDate'] as String),
+        to: dateOf(l['toDate'] as String),
+        reason: l['reason'] as String,
+        status: LeaveStatus.values.byName(l['status'] as String),
+        note: l['decisionNote'] as String?,
+      );
 }
 
 class LeaveList {
@@ -210,7 +219,7 @@ class LeaveList {
   bool canCancel(Leave l) => l.status == LeaveStatus.pending || (l.status == LeaveStatus.approved && l.from.isAfter(today));
 }
 
-abstract class TeacherRepository implements NoticeSource {
+abstract class TeacherRepository implements NoticeWriter {
   Future<TeacherDay> day();
   Future<Register> register(String sectionId, String date);
   Future<Sent> sendRegister(RegisterDraft draft, {bool overwrite = false});
@@ -223,9 +232,6 @@ abstract class TeacherRepository implements NoticeSource {
   Future<List<Paper>> papers();
   Future<MarkSheet> sheet(Paper paper);
   Future<void> saveMarks(Paper paper, List<MarkRow> rows);
-
-  Future<void> sendNotice({required String sectionId, required String title, required String body});
-  Future<void> removeNotice(String id);
 
   /// This teacher's own periods, then any cover they have been given.
   Future<Week> week();
@@ -245,11 +251,12 @@ abstract class TeacherRepository implements NoticeSource {
   Future<void> cancelLeave(String id);
 }
 
-class ApiTeacherRepository implements TeacherRepository {
+class ApiTeacherRepository with ApiNoticeWriter implements TeacherRepository {
   ApiTeacherRepository(this.api, {FlutterSecureStorage? storage, DateTime Function()? now})
       : _store = storage ?? const FlutterSecureStorage(),
         _now = now ?? DateTime.now;
 
+  @override
   final Api api;
   final FlutterSecureStorage _store;
   final DateTime Function() _now;
@@ -485,33 +492,6 @@ class ApiTeacherRepository implements TeacherRepository {
 
   @override
   Future<List<Notice>> notices() => ApiRepository(api).notices();
-  @override
-  Future<Notice> notice(String id) => ApiRepository(api).notice(id);
-
-  /// Saved but not yet published, when the signal dropped between the two.
-  String? _unpublished;
-
-  @override
-  Future<void> sendNotice({required String sectionId, required String title, required String body}) async {
-    final input = {
-      'title': title,
-      'body': body,
-      'audiences': [
-        {'type': 'section', 'sectionId': sectionId},
-      ],
-    };
-    final saved = _unpublished;
-    if (saved == null) {
-      _unpublished = (await api.post('/notices', input))['id'] as String;
-    } else {
-      await api.patch('/notices/$saved', input);
-    }
-    await api.post('/notices/$_unpublished/publish');
-    _unpublished = null;
-  }
-
-  @override
-  Future<void> removeNotice(String id) => api.delete('/notices/$id');
 
   @override
   Future<Week> week() async {
@@ -604,14 +584,7 @@ class ApiTeacherRepository implements TeacherRepository {
     final j = await api.get('/leave/mine');
     return LeaveList(canAsk: j['canAsk'] as bool, today: dateOf(j['today'] as String), items: [
       for (final l in (j['data'] as List).cast<Map<String, dynamic>>())
-        Leave(
-          id: l['id'] as String,
-          from: dateOf(l['fromDate'] as String),
-          to: dateOf(l['toDate'] as String),
-          reason: l['reason'] as String,
-          status: LeaveStatus.values.byName(l['status'] as String),
-          note: l['decisionNote'] as String?,
-        ),
+        Leave.fromJson(l),
     ]);
   }
 
