@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { KeyRound, Plus, Search, UserCog, X } from 'lucide-vue-next'
 import { staff } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
+import { isMobile } from '../../lib/format'
+import type { StaffSummary } from '../../api/types'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
@@ -28,8 +31,6 @@ const { data, isPending, isError, error, refetch } = useQuery({
 const showForm = ref(false)
 const form = ref({ employeeNo: '', firstName: '', lastName: '', phone: '', email: '', designation: '', isTeaching: true })
 const formError = ref('')
-
-const isMobile = (value: string) => /^(?:\+?91|0)?[6-9]\d{9}$/.test(value.replace(/[\s-]/g, ''))
 
 const create = useMutation({
   mutationFn: () =>
@@ -60,11 +61,15 @@ const accountForm = ref({ phone: '', email: '', role: 'teacher' })
 const accountError = ref('')
 const issued = ref<string | null>(null)
 
-function openAccount(s: Record<string, unknown>) {
-  accountFor.value = { id: String(s.id), name: [s.firstName, s.lastName].filter(Boolean).join(' ') }
-  accountForm.value = { phone: String(s.phone ?? ''), email: String(s.email ?? ''), role: 'teacher' }
+function openAccount(s: Pick<StaffSummary, 'id' | 'firstName' | 'lastName' | 'phone' | 'email'>) {
+  accountFor.value = { id: s.id, name: [s.firstName, s.lastName].filter(Boolean).join(' ') }
+  accountForm.value = { phone: s.phone ?? '', email: s.email ?? '', role: 'teacher' }
   accountError.value = ''
 }
+
+// A staff page sends people here to make the login.
+const route = useRoute()
+if (typeof route.query.login === 'string') staff.get(route.query.login).then(openAccount).catch(() => undefined)
 
 const createAccount = useMutation({
   mutationFn: () => staff.createAccount(accountFor.value!.id, {
@@ -118,8 +123,8 @@ const createAccount = useMutation({
           <tr><th>Name</th><th>Employee no.</th><th>Designation</th><th class="num">Classes</th><th>Account</th><th></th></tr>
         </thead>
         <tbody>
-          <tr v-for="s in data.data" :key="String(s.id)">
-            <td><strong>{{ s.firstName }} {{ s.lastName ?? '' }}</strong></td>
+          <tr v-for="s in data.data" :key="s.id">
+            <td><RouterLink class="who" :to="`/app/staff/${s.id}`">{{ s.firstName }} {{ s.lastName ?? '' }}</RouterLink></td>
             <td class="mono">{{ s.employeeNo }}</td>
             <td>{{ s.designation ?? '—' }}<small v-if="!s.isTeaching" class="tag">non-teaching</small></td>
             <td class="num">{{ s.sectionCount }}</td>
@@ -207,6 +212,7 @@ const createAccount = useMutation({
 </template>
 
 <style scoped>
+.who { color: var(--indigo); font-weight: 700; }
 .toolbar-search {
   display: flex; align-items: center; gap: 9px; max-width: 460px;
   padding: 0 12px; margin-bottom: 16px; border-radius: 11px;

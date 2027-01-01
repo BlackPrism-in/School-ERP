@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
-import { currentUser, refreshSession } from '../session'
-import type { Permission } from '../api/types'
+import { currentUser, isParentOnly, refreshSession } from '../session'
+import { STAFF_ROLES, TEACHING_ROLES } from '../navigation'
+import type { Permission, RoleKey } from '../api/types'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -8,6 +9,8 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     /** Server-side permission the route needs; the API enforces it regardless. */
     permission?: Permission
+    /** One of these roles; the API enforces its own rules regardless. */
+    roles?: readonly RoleKey[]
     /** Reachable while a forced password change is pending. */
     allowDuringPasswordChange?: boolean
     /** Reachable before a required two-factor setup is finished. */
@@ -108,6 +111,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'settings.manage', title: 'School setup · EduNova' },
       },
       {
+        path: 'setup/year',
+        name: 'school-year',
+        component: () => import('../views/setup/SchoolYearView.vue'),
+        meta: { permission: 'settings.manage', title: 'School year · EduNova' },
+      },
+      {
         path: 'students/import',
         name: 'student-import',
         component: () => import('../views/students/StudentImportView.vue'),
@@ -118,6 +127,36 @@ const routes: RouteRecordRaw[] = [
         name: 'staff',
         component: () => import('../views/staff/StaffListView.vue'),
         meta: { permission: 'staff.read', title: 'Staff · EduNova' },
+      },
+      {
+        path: 'staff/:id',
+        name: 'staff-detail',
+        component: () => import('../views/staff/StaffDetailView.vue'),
+        meta: { permission: 'staff.read', title: 'Staff member · EduNova' },
+      },
+      {
+        path: 'homework',
+        name: 'homework',
+        component: () => import('../views/homework/HomeworkView.vue'),
+        meta: { permission: 'homework.write', title: 'Homework · EduNova' },
+      },
+      {
+        path: 'timetable',
+        name: 'timetable',
+        component: () => import('../views/timetable/TimetableView.vue'),
+        meta: { roles: TEACHING_ROLES, title: 'Timetable · EduNova' },
+      },
+      {
+        path: 'leave',
+        name: 'leave',
+        component: () => import('../views/LeaveView.vue'),
+        meta: { roles: STAFF_ROLES, title: 'Leave · EduNova' },
+      },
+      {
+        path: 'family',
+        name: 'family',
+        component: () => import('../views/family/FamilyView.vue'),
+        meta: { roles: ['guardian'], title: 'My children · EduNova' },
       },
       {
         path: 'notices',
@@ -142,6 +181,12 @@ const routes: RouteRecordRaw[] = [
         name: 'fees',
         component: () => import('../views/fees/FeeCollectionView.vue'),
         meta: { permission: 'fee.read', title: 'Fees · EduNova' },
+      },
+      {
+        path: 'fees/setup',
+        name: 'fee-setup',
+        component: () => import('../views/fees/FeeSetupView.vue'),
+        meta: { permission: 'fee.configure', title: 'Fee setup · EduNova' },
       },
       {
         path: 'security',
@@ -208,6 +253,16 @@ router.beforeEach(async (to) => {
   }
 
   if (user && (to.name === 'login' || to.name === 'landing')) {
+    return { name: 'dashboard' }
+  }
+
+  // A parent's permissions cover their own child's records, but the office
+  // pages are laid out for a whole school. Their own page is /app/family.
+  if (isParentOnly.value && (to.name === 'dashboard' || (to.meta.permission && to.name !== 'notices'))) {
+    return { name: 'family' }
+  }
+
+  if (to.meta.roles && user && !to.meta.roles.some((r) => user.roles.includes(r))) {
     return { name: 'dashboard' }
   }
 

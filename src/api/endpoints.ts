@@ -1,21 +1,45 @@
 import { api } from './client'
 import type {
   AcademicSession,
+  Attachment,
   AttendanceReport,
+  Child,
+  ChildFees,
+  ChildHomework,
+  ChildResult,
+  ChildToday,
   ClassLevel,
+  CoverDay,
   CurrentUser,
   DashboardSummary,
   Daybook,
   FeeDue,
+  FeeHead,
+  FeePlan,
   Enrolment,
+  Guardian,
   Holiday,
+  Homework,
+  HomeworkOption,
+  Leave,
   LoginResponse,
+  MyTimetable,
+  OnlineFee,
+  OnlineFeeSettings,
   Paginated,
+  PaymentOrder,
+  PaymentState,
+  Period,
+  PromotionPlan,
   Register,
   Section,
+  StaffDetail,
+  StaffLeave,
+  StaffSummary,
   Student,
   StudentDetail,
   Subject,
+  TimetableEntry,
 } from './types'
 
 export const auth = {
@@ -90,21 +114,79 @@ export const dashboard = {
 
 export const school = {
   sessions: () => api.get<{ data: AcademicSession[] }>('/school/sessions'),
-  createSession: (input: { name: string; startDate: string; endDate: string; makeCurrent?: boolean }) =>
+  createSession: (input: { name: string; startDate: string; endDate: string; makeCurrent?: boolean; copySections?: boolean }) =>
     api.post<{ id: string }>('/school/sessions', input),
+  switchSession: (id: string) => api.post<{ id: string }>(`/school/sessions/${id}/current`),
+
+  profile: () => api.get<{ name: string; phone: string | null }>('/school/profile'),
+  updateProfile: (input: { phone: string }) => api.patch<{ name: string; phone: string | null }>('/school/profile', input),
 
   classes: () => api.get<{ data: ClassLevel[] }>('/school/classes'),
   createClass: (input: { name: string; code?: string; sortOrder?: number }) =>
     api.post<{ id: string }>('/school/classes', input),
   deleteClass: (id: string) => api.delete<{ id: string }>(`/school/classes/${id}`),
 
-  sections: (query: { classId?: string } = {}) => api.get<{ data: Section[] }>('/school/sections', query),
+  sections: (query: { classId?: string; sessionId?: string } = {}) => api.get<{ data: Section[] }>('/school/sections', query),
   createSection: (input: { name: string; classId: string; capacity?: number }) =>
     api.post<{ id: string }>('/school/sections', input),
+  updateSection: (id: string, input: { classTeacherId?: string | null; capacity?: number | null }) =>
+    api.patch<{ id: string }>(`/school/sections/${id}`, input),
 
   subjects: () => api.get<{ data: Subject[] }>('/school/subjects'),
   createSubject: (input: { name: string; code?: string; kind?: string }) =>
     api.post<{ id: string }>('/school/subjects', input),
+
+  periods: () => api.get<{ data: Period[] }>('/school/periods'),
+  createPeriod: (input: { name: string; startTime: string; endTime: string }) =>
+    api.post<{ id: string }>('/school/periods', input),
+  deletePeriod: (id: string) => api.delete<{ id: string }>(`/school/periods/${id}`),
+}
+
+export const timetable = {
+  forSection: (sectionId: string) => api.get<{ data: TimetableEntry[] }>('/timetable', { sectionId }),
+  mine: () => api.get<MyTimetable>('/timetable/mine'),
+  set: (input: { sectionId: string; weekday: number; periodId: string; subjectId: string; staffId: string | null }) =>
+    api.put<{ id: string }>('/timetable', input),
+  clear: (id: string) => api.delete<{ id: string }>(`/timetable/${id}`),
+  cover: (date?: string) => api.get<CoverDay>('/cover', { date }),
+  setCover: (input: { entryId: string; date: string; staffId: string | null }) => api.put<{ ok: true }>('/cover', input),
+}
+
+export const leave = {
+  mine: () => api.get<{ canAsk: boolean; today: string; data: Leave[] }>('/leave/mine'),
+  ask: (input: { fromDate: string; toDate: string; reason: string }) => api.post<{ id: string }>('/leave', input),
+  cancel: (id: string) => api.post<{ id: string }>(`/leave/${id}/cancel`),
+  all: () => api.get<{ today: string; data: StaffLeave[] }>('/leave'),
+  decide: (id: string, input: { approve: boolean; note?: string }) => api.post<{ id: string }>(`/leave/${id}/decide`, input),
+}
+
+export type HomeworkInput = { sectionId: string; subjectId: string; title: string; body: string; dueDate: string }
+
+export const homework = {
+  options: () => api.get<{ data: HomeworkOption[] }>('/homework/options'),
+  list: (sectionId?: string) => api.get<{ today: string; data: Homework[] }>('/homework', { sectionId }),
+  create: (input: HomeworkInput) => api.post<{ id: string }>('/homework', input),
+  update: (id: string, input: Partial<Omit<HomeworkInput, 'sectionId' | 'subjectId'>>) =>
+    api.patch<{ id: string }>(`/homework/${id}`, input),
+  remove: (id: string) => api.delete<{ id: string }>(`/homework/${id}`),
+  attach: (id: string, file: File) =>
+    api.post<Attachment>(`/homework/${id}/files?name=${encodeURIComponent(file.name.slice(-120))}`, file),
+  detach: (fileId: string) => api.delete<{ id: string }>(`/files/${fileId}`),
+}
+
+/** A parent's own children. The API answers 404 for anyone else's. */
+export const family = {
+  children: () => api.get<{ school: string; officePhone: string | null; children: Child[] }>('/parent/children'),
+  today: (id: string) => api.get<ChildToday>(`/parent/children/${id}/today`),
+  homework: (id: string) => api.get<{ today: string; data: ChildHomework[] }>(`/parent/children/${id}/homework`),
+  markSeen: (id: string, homeworkId: string) => api.post<{ seen: true }>(`/parent/children/${id}/homework/${homeworkId}/seen`),
+  timetable: (id: string) => api.get<{ today: string; data: TimetableEntry[] }>(`/parent/children/${id}/timetable`),
+  results: (id: string) => api.get<{ data: ChildResult[] }>(`/parent/children/${id}/results`),
+  fees: (id: string) => api.get<ChildFees>(`/parent/children/${id}/fees`),
+  pay: (id: string, invoiceIds: string[]) => api.post<PaymentOrder>(`/parent/children/${id}/pay`, { invoiceIds }),
+  confirmPayment: (paymentId: string, input: { paymentId: string; signature: string }) =>
+    api.post<PaymentState>(`/parent/payments/${paymentId}/confirm`, input),
+  payment: (paymentId: string) => api.get<PaymentState>(`/parent/payments/${paymentId}`),
 }
 
 export const enrolment = {
@@ -138,11 +220,12 @@ export const attendance = {
 // ---------------------------------------------------------------- staff
 
 export const staff = {
-  list: (query: { q?: string; status?: string; page?: number } = {}) =>
-    api.get<Paginated<Record<string, unknown>>>('/staff', query),
-  get: (id: string) => api.get<Record<string, unknown>>(`/staff/${id}`),
+  list: (query: { q?: string; status?: string; page?: number } = {}) => api.get<Paginated<StaffSummary>>('/staff', query),
+  teachers: () => api.get<Paginated<StaffSummary>>('/staff', { teachingOnly: 'true', pageSize: 100 }),
+  get: (id: string) => api.get<StaffDetail>(`/staff/${id}`),
   create: (input: Record<string, unknown>) => api.post<{ id: string }>('/staff', input),
   update: (id: string, input: Record<string, unknown>) => api.patch<{ id: string }>(`/staff/${id}`, input),
+  markLeft: (id: string) => api.delete<{ id: string }>(`/staff/${id}`),
   createAccount: (id: string, input: { phone: string; email?: string; role: string }) =>
     api.post<{ userId: string; phone: string | null; email: string | null; temporaryPassword: string | null }>(`/staff/${id}/account`, input),
   assign: (id: string, input: { sectionId: string; subjectId: string }) =>
@@ -205,9 +288,9 @@ export const exams = {
 // ----------------------------------------------------------------- fees
 
 export const fees = {
-  heads: () => api.get<{ data: Record<string, unknown>[] }>('/fees/heads'),
+  heads: () => api.get<{ data: FeeHead[] }>('/fees/heads'),
   createHead: (input: { name: string }) => api.post<{ id: string }>('/fees/heads', input),
-  structures: () => api.get<{ data: Record<string, unknown>[] }>('/fees/structures'),
+  structures: () => api.get<{ data: FeePlan[] }>('/fees/structures'),
   createStructure: (input: Record<string, unknown>) => api.post<{ id: string }>('/fees/structures', input),
   assign: (input: { sectionId: string; feeStructureId: string }) =>
     api.post<{ created: number; skipped: number }>('/fees/assign', input),
@@ -218,6 +301,12 @@ export const fees = {
     api.post<{ reversalReceiptNo: string }>(`/fees/payments/${paymentId}/reverse`, { reason }),
   daybook: (date?: string) => api.get<Daybook>('/fees/daybook', { date }),
   outstanding: () => api.get<{ data: FeeDue[] }>('/fees/outstanding'),
+  remind: () => api.post<{ students: number; alerted: number }>('/fees/remind'),
+  online: () => api.get<{ data: OnlineFee[] }>('/fees/online'),
+  checkOnline: (id: string) => api.post<{ status: string }>(`/fees/online/${id}/check`),
+  onlineSettings: () => api.get<OnlineFeeSettings>('/fees/online/settings'),
+  saveOnlineSettings: (input: { enabled: boolean; linkedAccountId: string | null; convenienceFee: string }) =>
+    api.put<{ ok: true }>('/fees/online/settings', input),
 }
 
 // ------------------------------------------------------------ onboarding
@@ -232,12 +321,14 @@ export const onboarding = {
       truncatedProblems: number
     }>('/students/import', { rows, dryRun }),
 
-  guardians: (studentId: string) => api.get<{ data: Record<string, unknown>[] }>(`/students/${studentId}/guardians`),
+  guardians: (studentId: string) => api.get<{ data: Guardian[] }>(`/students/${studentId}/guardians`),
   addGuardian: (studentId: string, input: Record<string, unknown>) =>
-    api.post<{ guardianId: string }>(`/students/${studentId}/guardians`, input),
+    api.post<{ guardianId: string; reusedExisting: boolean }>(`/students/${studentId}/guardians`, input),
+  removeGuardian: (studentId: string, guardianId: string) =>
+    api.delete<{ removed: true }>(`/students/${studentId}/guardians/${guardianId}`),
 
   promotePreview: (input: { fromSectionId: string; toSectionId: string }) =>
-    api.post<Record<string, unknown>>('/enrolment/promote/preview', input),
+    api.post<PromotionPlan>('/enrolment/promote/preview', input),
   promote: (input: { fromSectionId: string; toSectionId: string; retainStudentIds?: string[] }) =>
     api.post<{ promoted: number; retained: number }>('/enrolment/promote', input),
 }

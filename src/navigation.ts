@@ -1,9 +1,12 @@
 import {
   BarChart3,
+  BookOpen,
   Bus,
+  CalendarClock,
   CalendarDays,
   ClipboardCheck,
   FileText,
+  Heart,
   Hotel,
   LayoutDashboard,
   Library,
@@ -46,8 +49,17 @@ export type NavItem = {
   summary?: string
 }
 
-/** Roles that see the roadmap for modules still being built. */
-const STAFF_ROLES: RoleKey[] = ['superadmin', 'admin', 'teacher', 'accountant']
+/** Everyone who works at the school. They also see what is still being built. */
+export const STAFF_ROLES: RoleKey[] = ['superadmin', 'admin', 'teacher', 'accountant']
+
+/** The fee counter has no timetable of its own. */
+export const TEACHING_ROLES: RoleKey[] = ['superadmin', 'admin', 'teacher']
+
+/**
+ * A parent holds read permissions for their own child, and sees them on "My
+ * children". These pages are laid out for a whole school.
+ */
+const NOT_PARENTS: RoleKey[] = [...STAFF_ROLES, 'student']
 
 const items: NavItem[] = [
   {
@@ -58,7 +70,16 @@ const items: NavItem[] = [
     to: '/app',
     section: 'Workspace',
   },
-  { id: 'students', label: 'Students', icon: Users, status: 'live', to: '/app/students', permission: 'student.read' },
+  { id: 'family', label: 'My children', icon: Heart, status: 'live', to: '/app/family', roles: ['guardian'] },
+  {
+    id: 'students',
+    label: 'Students',
+    icon: Users,
+    status: 'live',
+    to: '/app/students',
+    permission: 'student.read',
+    roles: NOT_PARENTS,
+  },
   { id: 'staff', label: 'Staff', icon: UserCog, status: 'live', to: '/app/staff', permission: 'staff.read' },
 
   {
@@ -68,11 +89,15 @@ const items: NavItem[] = [
     status: 'live',
     to: '/app/attendance',
     permission: 'attendance.read',
+    roles: NOT_PARENTS,
     section: 'Daily work',
   },
+  { id: 'homework', label: 'Homework', icon: BookOpen, status: 'live', to: '/app/homework', permission: 'homework.write' },
+  { id: 'timetable', label: 'Timetable', icon: CalendarDays, status: 'live', to: '/app/timetable', roles: TEACHING_ROLES },
   { id: 'notices', label: 'Notices', icon: Megaphone, status: 'live', to: '/app/notices', permission: 'notice.read' },
-  { id: 'exams', label: 'Exams & Marks', icon: FileText, status: 'live', to: '/app/exams', permission: 'exam.read' },
-  { id: 'fees', label: 'Fees', icon: WalletCards, status: 'live', to: '/app/fees', permission: 'fee.read' },
+  { id: 'exams', label: 'Exams & Marks', icon: FileText, status: 'live', to: '/app/exams', permission: 'exam.read', roles: NOT_PARENTS },
+  { id: 'fees', label: 'Fees', icon: WalletCards, status: 'live', to: '/app/fees', permission: 'fee.read', roles: NOT_PARENTS },
+  { id: 'leave', label: 'Leave', icon: CalendarClock, status: 'live', to: '/app/leave', roles: STAFF_ROLES },
 
   {
     id: 'attendance-report',
@@ -98,17 +123,6 @@ const items: NavItem[] = [
   { id: 'setup', label: 'School setup', icon: Settings, status: 'live', to: '/app/setup', permission: 'settings.manage' },
 
   {
-    id: 'timetable',
-    label: 'Timetable',
-    icon: CalendarDays,
-    status: 'planned',
-    to: '/app/module/timetable',
-    phase: 'later',
-    roles: STAFF_ROLES,
-    section: 'Later phases',
-    summary: 'Class routines, period allocation and teacher schedules.',
-  },
-  {
     id: 'library',
     label: 'Library',
     icon: Library,
@@ -116,6 +130,7 @@ const items: NavItem[] = [
     to: '/app/module/library',
     phase: 'later',
     roles: STAFF_ROLES,
+    section: 'Later phases',
     summary: 'Catalogue, members, issue and return.',
   },
   {
@@ -141,7 +156,10 @@ const items: NavItem[] = [
 ]
 
 export function navigationFor(permissions: readonly Permission[], roles: readonly RoleKey[]): NavItem[] {
+  // For a parent, their children are the front page.
+  const parentOnly = roles.length > 0 && roles.every((r) => r === 'guardian')
   return items.filter((item) => {
+    if (parentOnly && item.id === 'dashboard') return false
     if (item.permission && !permissions.includes(item.permission)) return false
     if (item.roles && !item.roles.some((r) => roles.includes(r))) return false
     return true

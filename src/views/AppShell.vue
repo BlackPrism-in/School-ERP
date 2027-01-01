@@ -109,7 +109,7 @@ async function signOut() {
         </template>
       </nav>
 
-      <div class="help-card">
+      <div v-if="navigation.some((i) => i.status === 'planned')" class="help-card">
         <Sparkles :size="19" />
         <strong>Being built in phases</strong>
         <p>Modules marked with a lock are not connected yet. They show what is coming, not sample data.</p>

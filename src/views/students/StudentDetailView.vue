@@ -6,6 +6,7 @@ import { ArrowLeft, GraduationCap, HeartPulse, Pencil, UserMinus } from 'lucide-
 import { enrolment as enrolmentApi, school, students, type StudentInput } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
+import ParentsPanel from '../../components/ParentsPanel.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
@@ -151,8 +152,8 @@ function formatDate(value: string | null | undefined) {
         <p class="eyebrow">Admission {{ data.admissionNo }}</p>
         <h1>{{ fullName }}</h1>
         <p>
-          <template v-if="data.className">{{ data.className }}{{ data.sectionName ? ` · Section ${data.sectionName}` : '' }}</template>
-          <template v-else>Not enrolled in the current session</template>
+          <template v-if="currentEnrolment">{{ currentEnrolment.className }} · Section {{ currentEnrolment.sectionName }}</template>
+          <template v-else-if="enrolments.isSuccess.value">Not enrolled in the current session</template>
           <span :class="['badge', data.status]">{{ data.status }}</span>
         </p>
       </div>
@@ -178,7 +179,7 @@ function formatDate(value: string | null | undefined) {
           <div><dt>Blood group</dt><dd>{{ data.bloodGroup || '—' }}</dd></div>
           <div><dt>Category</dt><dd>{{ data.category || '—' }}</dd></div>
           <div><dt>Admitted</dt><dd>{{ formatDate(data.admissionDate) }}</dd></div>
-          <div><dt>Roll number</dt><dd>{{ data.rollNo || '—' }}</dd></div>
+          <div><dt>Roll number</dt><dd>{{ currentEnrolment?.rollNo || '—' }}</dd></div>
         </dl>
       </article>
 
@@ -214,6 +215,8 @@ function formatDate(value: string | null | undefined) {
           </li>
         </ul>
       </article>
+
+      <ParentsPanel class="parents" :student-id="id" :student-name="fullName" />
 
       <article class="panel">
         <div class="panel-head"><div><h3>Address</h3></div></div>
@@ -346,6 +349,7 @@ function formatDate(value: string | null | undefined) {
 </template>
 
 <style scoped>
+.panel + .panel, .panel + .parents, .parents + .panel { margin-top: 16px; }
 .panel-head h3 { display: flex; align-items: center; gap: 8px; }
 .text-action {
   border: 1px solid rgba(148, 163, 184, 0.34);

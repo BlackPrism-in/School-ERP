@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { CalendarOff, GraduationCap, LayoutGrid, Plus, Trash2, BookMarked } from 'lucide-vue-next'
-import { attendance, school } from '../../api/endpoints'
+import { CalendarOff, Clock, GraduationCap, LayoutGrid, Phone, Plus, Trash2, BookMarked } from 'lucide-vue-next'
+import { attendance, school, staff } from '../../api/endpoints'
+import { clock } from '../../lib/format'
 import { ApiError } from '../../api/client'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 
@@ -50,6 +52,36 @@ const addSection = useMutation({
   onError,
 })
 
+const teachers = useQuery({ queryKey: ['staff', 'teachers'], queryFn: staff.teachers })
+const setClassTeacher = useMutation({
+  mutationFn: (v: { id: string; classTeacherId: string | null }) => school.updateSection(v.id, { classTeacherId: v.classTeacherId }),
+  onSettled: () => invalidate(['school'], ['staff']),
+  onError,
+})
+
+const profile = useQuery({ queryKey: ['school', 'profile'], queryFn: school.profile })
+const phone = ref('')
+watch(() => profile.data.value, (p) => { if (p) phone.value = p.phone ?? '' }, { immediate: true })
+const savePhone = useMutation({
+  mutationFn: () => school.updateProfile({ phone: phone.value.trim() }),
+  onSuccess: () => invalidate(['school', 'profile']),
+  onError,
+})
+
+const periods = useQuery({ queryKey: ['school', 'periods'], queryFn: school.periods })
+const newPeriod = ref({ name: '', startTime: '', endTime: '' })
+const addPeriod = useMutation({
+  mutationFn: () => school.createPeriod({ ...newPeriod.value, name: newPeriod.value.name.trim() }),
+  // The next one usually starts when this one ends.
+  onSuccess: () => { newPeriod.value = { name: '', startTime: newPeriod.value.endTime, endTime: '' }; invalidate(['school', 'periods']) },
+  onError,
+})
+const removePeriod = useMutation({
+  mutationFn: (id: string) => school.deletePeriod(id),
+  onSuccess: () => invalidate(['school', 'periods']),
+  onError,
+})
+
 const newSubject = ref({ name: '' })
 const addSubject = useMutation({
   mutationFn: () => school.createSubject({ name: newSubject.value.name.trim() }),
@@ -76,9 +108,10 @@ function formatDate(value: string) {
       <h1>School setup</h1>
       <p>Classes, sections and subjects. Everything else in EduNova hangs off these.</p>
     </div>
+    <RouterLink class="ui-btn ui-btn--quiet" to="/app/setup/year">School year</RouterLink>
   </div>
 
-  <p v-if="error" class="login-error">{{ error }}</p>
+  <p v-if="error" class="ui-problem" role="alert">{{ error }}</p>
 
   <div class="setup-grid">
     <!-- Classes -->
@@ -123,9 +156,18 @@ function formatDate(value: string) {
             <strong>{{ s.className }} · {{ s.name }}</strong>
             <small>
               {{ s.studentCount }} student{{ s.studentCount === 1 ? '' : 's' }}<template v-if="s.capacity"> of {{ s.capacity }}</template>
-              <template v-if="s.classTeacherName"> · {{ s.classTeacherName }}</template>
             </small>
           </span>
+          <select
+            class="ui-select teacher"
+            :aria-label="`Class teacher of ${s.className} ${s.name}`"
+            :value="s.classTeacherId ?? ''"
+            @change="setClassTeacher.mutate({ id: s.id, classTeacherId: ($event.target as HTMLSelectElement).value || null })"
+          >
+            <option value="">No class teacher</option>
+            <option v-if="s.classTeacherId && !teachers.data.value?.data.some((t) => t.id === s.classTeacherId)" :value="s.classTeacherId">{{ s.classTeacherName }}</option>
+            <option v-for="t in teachers.data.value?.data ?? []" :key="t.id" :value="t.id">{{ t.firstName }} {{ t.lastName ?? '' }}</option>
+          </select>
         </li>
         <li v-if="!sections.data.value?.data.length" class="empty-row">No sections yet.</li>
       </ul>
@@ -163,6 +205,42 @@ function formatDate(value: string) {
       </form>
     </article>
 
+    <!-- Periods -->
+    <article class="panel">
+      <div class="panel-head">
+        <div><h3><Clock :size="16" /> Periods</h3><p>The bell times of a school day. The timetable uses these.</p></div>
+      </div>
+
+      <LoadingPanel v-if="periods.isPending.value" :rows="2" />
+      <ul v-else class="setup-list">
+        <li v-for="p in periods.data.value?.data ?? []" :key="p.id">
+          <span><strong>{{ p.name }}</strong><small>{{ clock(p.startTime) }} to {{ clock(p.endTime) }}</small></span>
+          <button class="icon-danger" :aria-label="`Remove ${p.name}`" :disabled="removePeriod.isPending.value" @click="removePeriod.mutate(p.id)">
+            <Trash2 :size="15" />
+          </button>
+        </li>
+        <li v-if="!periods.data.value?.data.length" class="empty-row">No periods yet.</li>
+      </ul>
+
+      <form class="add-row times" @submit.prevent="addPeriod.mutate()">
+        <input aria-label="Period name" v-model="newPeriod.name" placeholder="Period 1" required maxlength="40" />
+        <input aria-label="Period starts" v-model="newPeriod.startTime" type="time" required />
+        <input aria-label="Period ends" v-model="newPeriod.endTime" type="time" required />
+        <button aria-label="Add period" class="primary" :disabled="!newPeriod.name.trim() || !newPeriod.startTime || !newPeriod.endTime || addPeriod.isPending.value"><Plus :size="15" /></button>
+      </form>
+    </article>
+
+    <!-- Office phone -->
+    <article class="panel">
+      <div class="panel-head">
+        <div><h3><Phone :size="16" /> Office phone</h3><p>Parents call this number from their app.</p></div>
+      </div>
+      <form class="add-row phone" @submit.prevent="savePhone.mutate()">
+        <input aria-label="Office phone number" v-model="phone" type="tel" inputmode="tel" maxlength="20" placeholder="0353 123 4567" />
+        <button class="ui-btn ui-btn--small" :disabled="phone.trim() === (profile.data.value?.phone ?? '') || savePhone.isPending.value">Save</button>
+      </form>
+    </article>
+
     <!-- Holidays -->
     <article class="panel">
       <div class="panel-head">
@@ -192,6 +270,10 @@ function formatDate(value: string) {
 </template>
 
 <style scoped>
+.teacher { flex: 0 1 170px; min-height: 36px; padding: 6px 9px; font-size: 0.84rem; }
+.add-row.phone { padding-top: 0; border-top: 0; }
+.add-row.times { flex-wrap: wrap; }
+.add-row.times input:first-child { flex-basis: 110px; }
 .setup-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
 @media (max-width: 900px) { .setup-grid { grid-template-columns: 1fr; } }
 

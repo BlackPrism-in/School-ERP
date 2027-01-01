@@ -11,7 +11,7 @@ import type { Permission, RoleKey } from './api/types'
 
 const TEACHER: Permission[] = [
   'student.read', 'attendance.read', 'attendance.mark',
-  'exam.read', 'exam.mark', 'notice.read', 'notice.write', 'report.read',
+  'exam.read', 'exam.mark', 'notice.read', 'notice.write', 'homework.write', 'report.read',
 ]
 const ACCOUNTANT: Permission[] = [
   'student.read', 'fee.read', 'fee.configure', 'fee.collect', 'fee.concession', 'report.read', 'notice.read',
@@ -54,6 +54,15 @@ describe('navigation by role', () => {
     expect(ids).not.toContain('attendance')
     expect(ids).not.toContain('exams')
     expect(ids).not.toContain('setup')
+  })
+
+  it('gives a parent their own children, not pages laid out for a whole school', () => {
+    expect(idsFor(STUDENT, ['guardian'])).toEqual(['family', 'notices'])
+  })
+
+  it('keeps a teacher’s work pages when their own child is at the school', () => {
+    const ids = idsFor(TEACHER, ['teacher', 'guardian'])
+    expect(ids).toEqual(expect.arrayContaining(['dashboard', 'family', 'students', 'homework', 'timetable', 'leave']))
   })
 
   it('gives a student only their own read-only surfaces', () => {

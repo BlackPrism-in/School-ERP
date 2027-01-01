@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { enterAdminCode, openPasswordForm, signIn, waitForLoaded } from './helpers'
+import { enterAdminCode, openPasswordForm, scan, signIn, waitForLoaded } from './helpers'
 
 /**
  * WCAG 2.1 AA, checked with axe on every screen a school will actually use.
@@ -13,18 +12,6 @@ import { enterAdminCode, openPasswordForm, signIn, waitForLoaded } from './helpe
  * Violations are asserted to be empty and printed in full on failure, so the
  * report says which element and which rule rather than just a count.
  */
-
-const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
-
-async function scan(page: import('@playwright/test').Page) {
-  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze()
-  return results.violations.map((v) => ({
-    rule: v.id,
-    impact: v.impact,
-    help: v.help,
-    nodes: v.nodes.slice(0, 3).map((n) => n.html.slice(0, 120)),
-  }))
-}
 
 test.describe('public pages', () => {
   test('landing page has no WCAG AA violations', async ({ page }) => {
@@ -68,6 +55,12 @@ test.describe('signed-in pages', () => {
     ['exams', '/app/exams'],
     ['fees', '/app/fees'],
     ['school setup', '/app/setup'],
+    ['school year', '/app/setup/year'],
+    ['fee setup', '/app/fees/setup'],
+    ['homework', '/app/homework'],
+    ['timetable', '/app/timetable'],
+    ['cover', '/app/timetable?tab=cover'],
+    ['leave', '/app/leave'],
     ['student import', '/app/students/import'],
     ['account security', '/app/security'],
   ]

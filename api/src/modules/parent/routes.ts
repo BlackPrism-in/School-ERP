@@ -164,13 +164,16 @@ export async function parentRoutes(app: FastifyInstance) {
       if (!child.enrolmentId) return { child, dueNow: [], upcoming: [], receipts: [] }
 
       const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; overdue: boolean; balance: string }[]>`
-        select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo", fi.name as title,
+        select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo",
+               -- The plan's name is what the bill is for; a lone instalment adds nothing.
+               case when fi.name = 'Full payment' then fs.name else fs.name || ', ' || fi.name end as title,
                to_char(b.due_date, 'YYYY-MM-DD') as "dueDate",
                b.due_date <= (now() at time zone t.timezone)::date + 30 as overdue,
                b.balance_amount as balance
           from invoice_balance b
           join invoice i on i.id = b.invoice_id
           left join fee_instalment fi on fi.id = i.fee_instalment_id
+          left join fee_structure fs on fs.id = fi.fee_structure_id
           join tenant t on t.id = b.tenant_id
          where b.enrolment_id = ${child.enrolmentId} and b.balance_amount > 0
          order by b.due_date

@@ -36,7 +36,8 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Sent as JSON, except a file, which goes up as it is. */
   body?: unknown
   query?: Record<string, string | number | undefined>
   signal?: AbortSignal
@@ -49,13 +50,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
   }
 
+  const file = options.body instanceof Blob ? options.body : null
   let response: Response
   try {
     response = await fetch(url, {
       method: options.method ?? 'GET',
       credentials: 'include',
-      headers: options.body ? { 'content-type': 'application/json' } : {},
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      headers: options.body ? { 'content-type': file ? file.type : 'application/json' } : {},
+      body: file ?? (options.body ? JSON.stringify(options.body) : undefined),
       signal: options.signal,
     })
   } catch (cause) {
@@ -85,6 +87,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export const api = {
   get: <T>(path: string, query?: RequestOptions['query']) => apiRequest<T>(path, { query }),
   post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'POST', body }),
+  put: <T>(path: string, body: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
   delete: <T>(path: string) => apiRequest<T>(path, { method: 'DELETE' }),
 }
+
+/** Where the browser opens an attached file; the session cookie goes with it. */
+export const fileUrl = (id: string) => `${BASE_URL}/files/${id}`

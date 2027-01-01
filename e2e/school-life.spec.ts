@@ -1,0 +1,276 @@
+import { expect, test, type Page } from '@playwright/test'
+import { dialog, nav, scan, signIn, waitForLoaded } from './helpers'
+
+/**
+ * The teacher's and the parent's side of a school week, end to end: the office
+ * sets the school up, the teacher works in it, and the family sees the result.
+ * The tests run in order and build on each other.
+ */
+test.describe.configure({ mode: 'serial' })
+
+const GATEWAY = `http://localhost:${process.env.E2E_GATEWAY_PORT ?? '3211'}`
+const stamp = Date.now().toString().slice(-6)
+const PERIOD = `Period ${stamp}`
+const HOMEWORK = `Exercise ${stamp}`
+
+const ymd = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+/** The Monday after today: a school day that is always still ahead. */
+function nextMonday() {
+  const d = new Date()
+  do d.setDate(d.getDate() + 1)
+  while (d.toLocaleDateString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' }) !== 'Mon')
+  return ymd(d)
+}
+const MONDAY = nextMonday()
+
+async function asParent(page: Page) {
+  await signIn(page, 'parent@e2e.school')
+  await expect(page).toHaveURL(/\/app\/family/)
+  await expect(page.getByRole('heading', { name: 'Aarav Mehta' })).toBeVisible()
+}
+
+test('the office sets bell times, the phone number and a class teacher', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/setup')
+  await waitForLoaded(page)
+
+  await page.getByLabel('Period name').fill(PERIOD)
+  await page.getByLabel('Period starts').fill('09:00')
+  await page.getByLabel('Period ends').fill('09:45')
+  await page.getByRole('button', { name: 'Add period' }).click()
+  await expect(page.getByText('9:00 am to 9:45 am')).toBeVisible()
+
+  await page.getByLabel('Office phone number').fill('0353 250 1234')
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  const teacher = page.getByLabel('Class teacher of Class 10 A')
+  await teacher.selectOption({ label: 'Maya Thomas' })
+  await page.reload()
+  await waitForLoaded(page)
+  await expect(teacher.locator('option:checked')).toHaveText('Maya Thomas')
+  await expect(page.getByLabel('Office phone number')).toHaveValue('0353 250 1234')
+  expect(await scan(page)).toEqual([])
+})
+
+test('the office edits a teacher and gives them a subject', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/staff')
+  await page.getByRole('link', { name: 'Anil Roy' }).click()
+  await expect(page.getByRole('heading', { name: 'Anil Roy' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edit details' }).click()
+  await dialog(page).getByLabel('Designation').fill('Science teacher')
+  await dialog(page).getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Science teacher, employee EMP-002')).toBeVisible()
+
+  await page.getByRole('combobox', { name: 'Class', exact: true }).selectOption({ label: 'Class 10 A' })
+  await page.getByRole('combobox', { name: 'Subject' }).selectOption({ label: 'Mathematics' })
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Remove Mathematics in Class 10 A' })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+
+  // Someone who still has classes cannot be marked as left.
+  await page.getByRole('button', { name: 'Mark as left' }).click()
+  await dialog(page).getByRole('button', { name: 'Mark as left' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText(/Reassign those first/)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Remove Mathematics in Class 10 A' }).click()
+  await expect(page.getByText('None yet this year.')).toBeVisible()
+})
+
+test('the office fills in the timetable', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await nav(page, 'timetable').click()
+  await page.getByRole('button', { name: `Monday ${PERIOD}: empty` }).click()
+  await dialog(page).getByRole('combobox', { name: 'Subject' }).selectOption({ label: 'Mathematics' })
+  await dialog(page).getByRole('combobox', { name: 'Teacher' }).selectOption({ label: 'Maya Thomas' })
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: `Monday ${PERIOD}: Mathematics` })).toContainText('Maya Thomas')
+  expect(await scan(page)).toEqual([])
+})
+
+test('the office names a fee, makes a plan and bills a class', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/fees')
+  await page.getByRole('link', { name: 'Fee setup' }).click()
+  await page.getByLabel('New fee type').fill(`Lab fee ${stamp}`)
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText(`Lab fee ${stamp}`)).toBeVisible()
+
+  await page.getByRole('button', { name: 'New plan' }).click()
+  await dialog(page).getByLabel('Plan name').fill(`Science lab ${stamp}`)
+  await dialog(page).getByRole('combobox', { name: 'For class' }).selectOption({ label: 'Class 10' })
+  await dialog(page).getByLabel('Due date').fill(MONDAY)
+  await dialog(page).getByLabel(`Lab fee ${stamp} (₹)`).fill('1250.50')
+  await dialog(page).getByRole('button', { name: 'Save plan' }).click()
+  await expect(page.getByText(`Science lab ${stamp}, ₹1,250.50`)).toBeVisible()
+
+  await page.getByRole('button', { name: `Bill a class for Science lab ${stamp}` }).click()
+  await dialog(page).getByRole('combobox', { name: 'Class', exact: true }).selectOption({ index: 1 })
+  await dialog(page).getByRole('button', { name: 'Send bills' }).click()
+  await expect(dialog(page).getByRole('status')).toContainText(/students billed/)
+  expect(await scan(page)).toEqual([])
+  await dialog(page).getByRole('button', { name: 'Done' }).click()
+  // Where the money goes is not the school's to change.
+  await expect(page.getByLabel(/Razorpay account/)).toHaveCount(0)
+})
+
+test('the office adds a parent to a student', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/students')
+  await page.getByRole('link', { name: 'Ishaan Verma' }).click()
+  await page.getByRole('button', { name: 'Add parent' }).click()
+  await dialog(page).getByLabel('Mobile number').fill('98000 00177')
+  await dialog(page).getByLabel('First name').fill('Kavita')
+  await dialog(page).getByRole('button', { name: 'Add parent' }).click()
+  await expect(page.getByText('Mother, +919800000177')).toBeVisible()
+  await expect(page.getByText('First to call')).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: 'Remove Kavita' }).click()
+  await dialog(page).getByRole('button', { name: 'Remove' }).click()
+  await expect(page.getByText('Mother, +919800000177')).toHaveCount(0)
+})
+
+test('a teacher sets homework with a file', async ({ page }) => {
+  await signIn(page, 'teacher@e2e.school')
+  await nav(page, 'homework').click()
+  await page.getByRole('button', { name: 'Set homework' }).click()
+  await dialog(page).getByLabel('Due date').fill(MONDAY)
+  await dialog(page).getByLabel('What to do').fill(HOMEWORK)
+  await dialog(page).getByLabel('Details (optional)').fill('Questions 1 to 10.\nShow your working.')
+
+  const file = dialog(page).getByLabel(/Photo or PDF/)
+  await file.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no') })
+  await expect(dialog(page).getByRole('alert')).toContainText('notes.txt is not a JPG, PNG or PDF')
+  await file.setInputFiles({ name: 'worksheet.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 worksheet') })
+  expect(await scan(page)).toEqual([])
+  await dialog(page).getByRole('button', { name: 'Send to families' }).click()
+
+  await expect(page.getByText(HOMEWORK)).toBeVisible()
+  await expect(page.getByRole('link', { name: /worksheet\.pdf/ })).toBeVisible()
+  await expect(page.getByText(/^Seen by 0 of \d+$/).first()).toBeVisible()
+  expect(await scan(page)).toEqual([])
+})
+
+test('a teacher sees their week and asks for leave; the office approves it and arranges cover', async ({ page, browser }) => {
+  await signIn(page, 'teacher@e2e.school')
+  await nav(page, 'timetable').click()
+  await expect(page.getByRole('region', { name: 'My week' })).toContainText('Class 10 A')
+  await nav(page, 'leave').click()
+  await page.getByLabel('First day').fill(MONDAY)
+  await page.getByLabel('Reason').fill('Family wedding')
+  await page.getByRole('button', { name: 'Send request' }).click()
+  await expect(page.getByText('Sent to the school office.')).toBeVisible()
+  await expect(page.getByText('Waiting', { exact: true })).toBeVisible()
+
+  const office = await (await browser.newContext()).newPage()
+  await signIn(office, 'admin@e2e.school')
+  await nav(office, 'leave').click()
+  expect(await scan(office)).toEqual([])
+  await office.getByRole('button', { name: 'Approve leave for Maya Thomas' }).click()
+  await dialog(office).getByRole('button', { name: 'Approve' }).click()
+  await office.getByRole('link', { name: 'Arrange cover for their classes' }).click()
+  await expect(office.getByText('Maya Thomas is away')).toBeVisible()
+  const cover = office.getByLabel(`Cover for Class 10 A, ${PERIOD}`)
+  await cover.selectOption({ label: 'Anil Roy' })
+  await expect(office.getByText('No cover')).toHaveCount(0)
+  await expect(cover.locator('option:checked')).toHaveText('Anil Roy')
+  expect(await scan(office)).toEqual([])
+  await office.context().close()
+
+  await page.reload()
+  await expect(page.getByText('Approved', { exact: true })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+})
+
+test('a parent lands on their children and never sees the office pages', async ({ page }) => {
+  await asParent(page)
+  await expect(page.locator('[data-route]')).toHaveCount(2)
+  for (const path of ['/app', '/app/students', '/app/fees', '/app/homework', '/app/timetable']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/app\/family/)
+  }
+  await expect(page.getByRole('link', { name: 'Call the office' })).toHaveAttribute('href', 'tel:03532501234')
+  await page.getByRole('button', { name: 'Diya', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Diya Kapoor' })).toBeVisible()
+})
+
+test('a parent reads homework and says so; the teacher sees it', async ({ page, browser }) => {
+  await asParent(page)
+  await waitForLoaded(page)
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: 'Homework', exact: true }).click()
+  await expect(page.getByText('Show your working.')).toBeVisible()
+  const href = await page.getByRole('link', { name: /worksheet\.pdf/ }).getAttribute('href')
+  const file = await page.request.get(href!)
+  expect(file.headers()['content-type']).toBe('application/pdf')
+  await page.getByRole('button', { name: `I have seen ${HOMEWORK}` }).click()
+  await expect(page.getByText('Seen', { exact: true })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: 'Timetable', exact: true }).click()
+  await expect(page.getByRole('region', { name: /week/ })).toContainText('Mathematics')
+  expect(await scan(page)).toEqual([])
+
+  const teacher = await (await browser.newContext()).newPage()
+  await signIn(teacher, 'teacher@e2e.school')
+  await nav(teacher, 'homework').click()
+  await expect(teacher.getByText(/^Seen by 1 of \d+$/)).toBeVisible()
+  await teacher.context().close()
+})
+
+test('a parent pays a fee online and gets one receipt', async ({ page, browser }) => {
+  await page.route('https://checkout.razorpay.com/**', async (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: await (await fetch(`${GATEWAY}/checkout.js`)).text() }),
+  )
+  await asParent(page)
+  await page.getByRole('button', { name: 'Fees', exact: true }).click()
+  await expect(page.getByRole('checkbox').first()).toBeVisible()
+  for (const box of await page.getByRole('checkbox').all()) await box.uncheck()
+  await expect(page.getByRole('button', { name: 'Choose a fee to pay' })).toBeDisabled()
+  const bill = page.getByRole('listitem').filter({ hasText: `Science lab ${stamp}` })
+  await bill.getByRole('checkbox').check()
+  expect(await scan(page)).toEqual([])
+
+  // Closing the window takes nothing and writes no receipt.
+  await page.getByRole('button', { name: 'Pay ₹1,270.50' }).click()
+  await page.getByRole('button', { name: 'Close window' }).click()
+  await expect(page.getByText(/The payment was not finished/)).toBeVisible()
+  expect(await scan(page)).toEqual([])
+
+  await page.getByRole('button', { name: 'Pay ₹1,270.50' }).click()
+  await page.getByRole('button', { name: 'Pay now' }).click()
+  await expect(page.getByRole('status')).toContainText(/₹1,250\.50 paid\. Receipt RCT\//)
+  await expect(bill.getByRole('checkbox')).toHaveCount(0)
+  await expect(page.getByText(/paid online/)).toHaveCount(1)
+
+  const counter = await (await browser.newContext()).newPage()
+  await signIn(counter, 'accountant@e2e.school')
+  await nav(counter, 'fees').click()
+  await expect(counter.getByText('Aarav Mehta, ₹1,250.50')).toBeVisible()
+  await expect(counter.getByText('Paid', { exact: true })).toBeVisible()
+  await counter.getByRole('button', { name: 'Remind families with fees due' }).click()
+  await expect(counter.getByRole('status')).toContainText(/fees due/)
+  expect(await scan(counter)).toEqual([])
+  await counter.context().close()
+})
+
+// Last: everything above lives in the year this one leaves behind.
+test('the office adds next year, moves a class up and switches over', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/setup')
+  await page.getByRole('link', { name: 'School year' }).click()
+  await page.getByRole('button', { name: 'Add next year' }).click()
+  await expect(dialog(page).getByLabel('Name')).toHaveValue('2027-28')
+  await dialog(page).getByRole('button', { name: 'Add year' }).click()
+
+  await page.getByRole('combobox', { name: 'From 2026-27' }).selectOption({ index: 1 })
+  await page.getByRole('combobox', { name: 'Into 2027-28' }).selectOption({ label: 'Class 10 A' })
+  await page.getByRole('checkbox', { name: /Ishaan Verma/ }).check()
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: /^Move \d+ students to Class 10 A$/ }).click()
+  await expect(page.getByRole('status')).toContainText('1 held back')
+
+  await page.getByRole('button', { name: 'Switch to 2027-28' }).click()
+  await dialog(page).getByRole('button', { name: 'Switch to 2027-28' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: '2027-28' })).toContainText('Current year')
+})

@@ -1,0 +1,78 @@
+/* Shared pieces for the newer pages. Sizes are readable without zooming in. */
+
+.ui-head { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 22px; }
+.ui-head > div:first-child { flex: 1; min-width: min(260px, 100%); }
+.ui-head h1 { font: 700 1.7rem/1.2 var(--font-head); margin: 0; color: var(--ink); }
+.ui-head p { margin: 4px 0 0; color: var(--slate); font-size: 0.95rem; }
+.ui-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; color: var(--indigo); font-weight: 600; font-size: 0.92rem; text-decoration: none; }
+.ui-back:hover { text-decoration: underline; }
+
+.ui-stack { display: grid; gap: 18px; }
+.ui-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .ui-split { grid-template-columns: minmax(0, 1fr); } }
+
+.ui-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 22px; min-width: 0; }
+.ui-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 10px; }
+.ui-card h2 { font: 700 1.15rem/1.3 var(--font-head); margin: 0 auto 0 0; color: var(--ink); }
+.ui-note { margin: 0 0 12px; color: var(--slate); font-size: 0.92rem; line-height: 1.55; }
+.ui-note:last-child { margin-bottom: 0; }
+.ui-problem { margin: 12px 0 0; padding: 11px 14px; border-radius: 12px; background: var(--rose-50); color: #9f1239; font-size: 0.92rem; line-height: 1.5; }
+.ui-done { margin: 12px 0 0; padding: 11px 14px; border-radius: 12px; background: var(--leaf-50); color: #14532d; font-size: 0.92rem; line-height: 1.5; }
+
+.ui-rows { list-style: none; margin: 0; padding: 0; }
+.ui-rows > li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 13px 0; border-top: 1px solid var(--line); }
+.ui-rows > li:first-child { border-top: 0; }
+.ui-rows > li > div:first-child { flex: 1; min-width: min(180px, 100%); }
+/* Long items on a phone: the text takes the line, its buttons go below. */
+@media (max-width: 600px) { .ui-rows--tall > li > div:first-child { flex-basis: 100%; } }
+.ui-rows--tall > li { align-items: flex-start; }
+.ui-rows strong { display: block; color: var(--ink); overflow-wrap: anywhere; }
+.ui-rows small { color: var(--slate); font-size: 0.88rem; }
+
+.ui-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 17px; min-height: 42px;
+  border: 1px solid var(--indigo); border-radius: 999px; background: var(--indigo); color: #fff;
+  font: 600 0.92rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.ui-btn:hover:not(:disabled) { background: var(--indigo-dark); }
+.ui-btn--quiet { background: #fff; border-color: #c9cfee; color: var(--indigo); }
+.ui-btn--quiet:hover:not(:disabled) { background: var(--indigo-50); }
+.ui-btn--danger { background: #fff; border-color: #f0c4c4; color: #b42318; }
+.ui-btn--danger:hover:not(:disabled) { background: var(--rose-50); }
+.ui-btn--small { padding: 7px 13px; min-height: 36px; font-size: 0.87rem; }
+.ui-btn:disabled { opacity: 0.5; cursor: default; }
+.ui-btn:focus-visible, .ui-card a:focus-visible, .ui-tabs button:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+
+.ui-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px; align-items: end; }
+.ui-form > .wide, .ui-form > p, .ui-form > .ui-actions { grid-column: 1 / -1; }
+.ui-field { display: grid; gap: 6px; font-size: 0.9rem; font-weight: 600; color: var(--ink); min-width: 0; }
+.ui-field small { font-weight: 400; color: var(--slate); }
+.ui-field input, .ui-field select, .ui-field textarea, .ui-select {
+  width: 100%; min-width: 0; padding: 10px 12px; min-height: 42px; border: 1px solid #c3cada; border-radius: 12px;
+  background: #fff; color: var(--ink); font: 400 0.95rem var(--font-body);
+}
+.ui-select { width: auto; max-width: 100%; }
+.ui-field textarea { min-height: 110px; resize: vertical; }
+.ui-check { display: flex; align-items: center; gap: 9px; font-size: 0.92rem; color: var(--ink); }
+.ui-check input { width: 18px; height: 18px; accent-color: var(--indigo); }
+.ui-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+.ui-chip { display: inline-block; padding: 3px 11px; border-radius: 999px; background: #eef1f6; color: #434b5e; font-size: 0.84rem; font-weight: 600; white-space: nowrap; }
+.ui-chip--good { background: var(--leaf-50); color: #14532d; }
+.ui-chip--warn { background: var(--saffron-50); color: #7a3c05; }
+.ui-chip--bad { background: var(--rose-50); color: #9f1239; }
+
+.ui-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 18px; padding: 3px; }
+.ui-tabs button { padding: 9px 16px; min-height: 42px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--slate); font: 600 0.94rem var(--font-body); cursor: pointer; white-space: nowrap; }
+@media (max-width: 520px) { .ui-tabs { flex-wrap: wrap; } .ui-tabs button { padding: 9px 13px; } }
+.ui-tabs button:hover { background: var(--indigo-50); }
+.ui-tabs button[aria-selected='true'], .ui-tabs button[aria-pressed='true'] { background: var(--indigo-50); border-color: #c9cfee; color: var(--indigo); }
+
+.ui-scroll { position: relative; overflow-x: auto; }
+.ui-table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 0.92rem; }
+.ui-table th { padding: 10px 12px; text-align: left; font-size: 0.84rem; font-weight: 600; color: var(--slate); text-transform: none; letter-spacing: 0; }
+.ui-table td { padding: 11px 12px; border-top: 1px solid var(--line); color: var(--ink); vertical-align: top; font-size: 0.92rem; }
+.ui-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-table small { color: var(--slate); }
+
+.ui-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

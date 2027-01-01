@@ -8,7 +8,7 @@ export type Permission =
   | 'attendance.read' | 'attendance.mark' | 'attendance.correct'
   | 'fee.read' | 'fee.configure' | 'fee.collect' | 'fee.reverse' | 'fee.concession'
   | 'exam.read' | 'exam.configure' | 'exam.mark' | 'exam.moderate' | 'exam.publish'
-  | 'notice.read' | 'notice.write' | 'report.read' | 'audit.read'
+  | 'notice.read' | 'notice.write' | 'homework.write' | 'report.read' | 'audit.read'
   | 'user.manage' | 'settings.manage'
 
 export type CurrentUser = {
@@ -68,6 +68,8 @@ export type ClassToday = {
   marked: number
   present: number
   absent: number
+  /** Theirs for today only, standing in for someone. */
+  cover: boolean
 }
 export type MarksToEnter = {
   examId: string
@@ -141,6 +143,7 @@ export type Section = {
   classId: string
   className: string
   sessionId: string
+  classTeacherId: string | null
   classTeacherName: string | null
   studentCount: number
 }
@@ -213,3 +216,247 @@ export type AttendanceReport = {
 }
 
 export type Holiday = { id: string; date: string; name: string; appliesTo: string }
+
+// ----------------------------------------------------------------- staff
+
+export type StaffSummary = {
+  id: string
+  employeeNo: string
+  firstName: string
+  lastName: string | null
+  designation: string | null
+  isTeaching: boolean
+  status: string
+  phone: string | null
+  email: string | null
+  hasAccount: boolean
+  sectionCount: number
+}
+
+export type StaffDetail = {
+  id: string
+  employeeNo: string
+  firstName: string
+  lastName: string | null
+  designation: string | null
+  department: string | null
+  isTeaching: boolean
+  phone: string | null
+  email: string | null
+  joinDate: string | null
+  status: string
+  userId: string | null
+  accountEmail: string | null
+  accountStatus: string | null
+  assignments: { id: string; sectionId: string; sectionName: string; className: string; subjectId: string; subjectName: string }[]
+  classTeacherOf: { id: string; name: string; className: string }[]
+}
+
+export type Guardian = {
+  id: string
+  firstName: string
+  lastName: string | null
+  phone: string
+  altPhone: string | null
+  email: string | null
+  relation: 'father' | 'mother' | 'guardian' | 'other'
+  isPrimaryContact: boolean
+}
+
+// ----------------------------------------------------- timetable, leave
+
+export type Period = { id: string; name: string; startTime: string; endTime: string }
+
+export type TimetableEntry = {
+  id: string
+  weekday: number
+  periodId: string
+  periodName: string
+  startTime: string
+  endTime: string
+  subjectId: string
+  subjectName: string
+  staffId: string | null
+  staffName: string | null
+}
+
+type Lesson = {
+  id: string
+  periodName: string
+  startTime: string
+  endTime: string
+  subjectName: string
+  sectionId: string
+  className: string
+  sectionName: string
+}
+export type MyTimetable = {
+  today: string
+  entries: (Lesson & { weekday: number })[]
+  covers: (Lesson & { date: string; insteadOf: string | null })[]
+}
+
+export type CoverDay = {
+  date: string
+  holiday: string | null
+  data: {
+    entryId: string
+    periodName: string
+    startTime: string
+    className: string
+    sectionName: string
+    subjectName: string
+    awayName: string
+    coverId: string | null
+    coverName: string | null
+    free: { id: string; name: string }[]
+  }[]
+}
+
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+export type Leave = {
+  id: string
+  fromDate: string
+  toDate: string
+  reason: string
+  status: LeaveStatus
+  decisionNote: string | null
+  decidedBy: string | null
+}
+export type StaffLeave = Leave & { staffId: string; staffName: string; designation: string | null }
+
+// -------------------------------------------------------------- homework
+
+export type Attachment = { id: string; name: string; type: string; size: number }
+
+export type HomeworkOption = { sectionId: string; className: string; sectionName: string; subjectId: string; subjectName: string }
+
+export type Homework = {
+  id: string
+  title: string
+  body: string
+  dueDate: string
+  createdBy: string | null
+  sectionId: string
+  className: string
+  sectionName: string
+  subjectId: string
+  subjectName: string
+  canEdit: boolean
+  files: Attachment[]
+  seenCount: number
+  studentCount: number
+}
+
+// ------------------------------------------------------------------ fees
+
+export type FeeHead = { id: string; name: string }
+export type FeePlan = {
+  id: string
+  name: string
+  classLevelId: string | null
+  className: string | null
+  dueDate: string | null
+  totalAmount: string
+  assignedCount: number
+  items: { name: string; amount: string }[]
+}
+export type OnlineFee = {
+  id: string
+  status: 'created' | 'paid'
+  amount: string
+  convenienceFee: string
+  gatewayPaymentId: string | null
+  unallocatedAmount: string
+  lastError: string | null
+  createdAt: string
+  paidAt: string | null
+  receiptNo: string | null
+  receiptStatus: string | null
+  studentName: string
+  admissionNo: string
+  needsAttention: boolean
+}
+export type OnlineFeeSettings = {
+  enabled: boolean
+  linkedAccountId: string | null
+  convenienceFee: string
+  mode: 'off' | 'test' | 'live'
+  working: boolean
+  canEdit: boolean
+}
+
+// ------------------------------------------------- a parent's own children
+
+export type Child = {
+  studentId: string
+  firstName: string
+  lastName: string | null
+  className: string | null
+  sectionName: string | null
+  rollNo: string | null
+}
+export type ChildHomework = {
+  id: string
+  title: string
+  body: string
+  dueDate: string
+  subjectName: string
+  setBy: string | null
+  seen: boolean
+  files: Attachment[]
+}
+export type ChildToday = {
+  today: string
+  weekStart: string
+  attendance: { status: AttendanceStatus; markedAt: string; markedBy: string | null } | null
+  week: { date: string; status: AttendanceStatus }[]
+  nextDue: { dueDate: string; balance: number } | null
+  totalDue: number
+  homework: ChildHomework[]
+}
+export type ChildBill = { invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; balance: number }
+export type ChildFees = {
+  dueNow: ChildBill[]
+  upcoming: ChildBill[]
+  receipts: { receiptNo: string; paidOn: string; amount: number; method: string }[]
+  onlinePayment?: boolean
+  convenienceFee?: number
+  testMode?: boolean
+}
+export type ChildResult = {
+  examId: string
+  name: string
+  sessionName: string
+  className: string
+  obtained: number
+  maxMarks: number
+  percentage: number | null
+  grade: string | null
+  outcome: string | null
+  subjects: { name: string; obtained: number | null; maxMarks: number; passMarks: number | null; absent: boolean }[]
+}
+export type PaymentOrder = {
+  id: string
+  orderId: string
+  keyId: string
+  amount: number
+  convenienceFee: number
+  totalPaise: number
+  testMode: boolean
+}
+export type PaymentState = {
+  id: string
+  status: 'paid' | 'pending' | 'failed'
+  amount: number
+  convenienceFee: number
+  receiptNo: string | null
+  message: string | null
+}
+
+export type PromotionPlan = {
+  source: { label: string; sessionName: string } | null
+  target: { label: string; sessionName: string } | null
+  students: { enrolmentId: string; studentId: string; name: string; rollNo: string | null }[]
+  blockers: string[]
+}

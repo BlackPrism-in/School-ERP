@@ -17,7 +17,7 @@ const done = (c: ClassToday) => c.students > 0 && c.marked >= c.students
     <ul v-else>
       <li v-for="c in classes" :key="c.sectionId">
         <div>
-          <strong>{{ c.className }} {{ c.sectionName }}</strong>
+          <strong>{{ c.className }} {{ c.sectionName }}<span v-if="c.cover" class="ui-chip ui-chip--warn">Cover today</span></strong>
           <small v-if="!c.students">No students enrolled</small>
           <small v-else-if="!c.marked">{{ c.students }} {{ c.students === 1 ? 'student' : 'students' }}</small>
           <small v-else>{{ c.present }} present, {{ c.absent }} absent, of {{ c.students }}</small>
@@ -60,6 +60,7 @@ li { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top:
 li:first-child { border-top: 0; }
 li > div { flex: 1; min-width: 0; }
 strong { display: block; color: var(--ink); }
+.ui-chip { margin-left: 8px; }
 small { color: var(--slate); font-size: 0.88rem; }
 .done { display: inline-flex; align-items: center; gap: 5px; color: #166534; font-weight: 600; font-size: 0.9rem; }
 .go {

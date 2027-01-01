@@ -5,6 +5,7 @@ import { router } from './router'
 import { ApiError } from './api/client'
 import { clearSession } from './session'
 import './style.css'
+import './ui.css'
 
 const queryClient = new QueryClient({
   defaultOptions: {

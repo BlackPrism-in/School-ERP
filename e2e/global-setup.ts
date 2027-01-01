@@ -97,6 +97,19 @@ export default async function globalSetup() {
        from subject where tenant_id = '${tenantId}' limit 1`,
   )
 
+  psql(
+    `insert into staff (tenant_id, employee_no, first_name, last_name, is_teaching)
+     values ('${tenantId}', 'EMP-002', 'Anil', 'Roy', true)`,
+  )
+
+  // One parent with two children here, to exercise the child switcher.
+  const parentUser = makeUser('parent@e2e.school', 'Sunita Mehta', 'guardian')
+  const guardianId = psql(
+    `insert into guardian (tenant_id, user_id, first_name, last_name, phone)
+     values ('${tenantId}', '${parentUser}', 'Sunita', 'Mehta', '+919800000101') returning id`,
+  )
+  psql(`insert into online_payment_setting (tenant_id, enabled, convenience_fee) values ('${tenantId}', true, 20)`)
+
   for (const [admissionNo, first, last, roll] of [
     ['ADM-001', 'Aarav', 'Mehta', '1'],
     ['ADM-002', 'Diya', 'Kapoor', '2'],
@@ -110,6 +123,12 @@ export default async function globalSetup() {
       `insert into enrolment (tenant_id, student_id, session_id, branch_id, class_level_id, section_id, roll_no)
        values ('${tenantId}', '${studentId}', '${sessionId}', '${branchId}', '${classId}', '${sectionId}', '${roll}')`,
     )
+    if (admissionNo !== 'ADM-003') {
+      psql(
+        `insert into student_guardian (tenant_id, student_id, guardian_id, relation)
+         values ('${tenantId}', '${studentId}', '${guardianId}', 'mother')`,
+      )
+    }
   }
 
   // Ids the specs need, rather than re-querying in each one.

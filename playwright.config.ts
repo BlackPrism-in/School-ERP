@@ -2,7 +2,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 const API_PORT = process.env.E2E_API_PORT ?? '3210'
 const WEB_PORT = process.env.E2E_WEB_PORT ?? '4173'
+const GATEWAY_PORT = process.env.E2E_GATEWAY_PORT ?? '3211'
 const DB = process.env.E2E_DB ?? 'edunova_e2e'
+// Its own folder per run, so two runs on different ports do not share a build.
+const DIST = `node_modules/.e2e/${WEB_PORT}`
 // CI needs credentials; locally the unix socket is enough.
 const DB_URL = process.env.E2E_DATABASE_URL ?? `postgres://localhost:5432/${DB}`
 
@@ -32,6 +35,14 @@ export default defineConfig({
 
   webServer: [
     {
+      // Stands in for Razorpay, so no test can reach the real one.
+      command: `npx tsx ../e2e/fake-razorpay.ts`,
+      cwd: './api',
+      port: Number(GATEWAY_PORT),
+      reuseExistingServer: false,
+      env: { PORT: GATEWAY_PORT },
+    },
+    {
       command: `npx tsx src/index.ts`,
       cwd: './api',
       port: Number(API_PORT),
@@ -50,12 +61,17 @@ export default defineConfig({
         CORS_ORIGIN: `http://localhost:${WEB_PORT}`,
         LOGIN_RATE_LIMIT_MAX: '1000',
         RATE_LIMIT_MAX: '10000',
+        RAZORPAY_KEY_ID: 'rzp_test_e2e',
+        RAZORPAY_KEY_SECRET: 'e2e-key-secret',
+        RAZORPAY_WEBHOOK_SECRET: 'e2e-hook-secret',
+        RAZORPAY_API_URL: `http://localhost:${GATEWAY_PORT}`,
+        PUSH_DRIVER: 'capture',
       },
     },
     {
       // Preview the production build, not the dev server: this is the bundle
       // that would actually ship.
-      command: `npx vite build && npx vite preview --port ${WEB_PORT} --strictPort`,
+      command: `npx vite build --outDir ${DIST} --emptyOutDir && npx vite preview --outDir ${DIST} --port ${WEB_PORT} --strictPort`,
       port: Number(WEB_PORT),
       reuseExistingServer: false,
       timeout: 120_000,

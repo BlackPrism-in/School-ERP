@@ -30,6 +30,9 @@ export function hasRole(...roles: RoleKey[]): boolean {
 
 export const isPortalRole = computed(() => hasRole('student', 'guardian'))
 
+/** A parent with no job at the school. Teachers with a child here keep their work pages. */
+export const isParentOnly = computed(() => hasRole('guardian') && user.value!.roles.every((r) => r === 'guardian'))
+
 /** Initials for the avatar, derived rather than stored. */
 export const initials = computed(() => {
   const name = user.value?.displayName?.trim()
@@ -45,7 +48,7 @@ export const primaryRoleLabel = computed(() => {
     accountant: 'Accountant',
     teacher: 'Teacher',
     student: 'Student',
-    guardian: 'Guardian',
+    guardian: 'Parent',
   }
   const role = user.value?.roles[0]
   return role ? labels[role] : ''

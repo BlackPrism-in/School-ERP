@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 import { generateCode } from '../api/src/auth/totp.js'
 
@@ -48,4 +49,17 @@ export function dialog(page: Page) {
 /** Waits for a page's data to settle rather than sleeping. */
 export async function waitForLoaded(page: Page) {
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 10_000 })
+}
+
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
+
+/** Every WCAG AA problem on the page as it stands. */
+export async function scan(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(WCAG).analyze()
+  return results.violations.map((v) => ({
+    rule: v.id,
+    impact: v.impact,
+    help: v.help,
+    nodes: v.nodes.slice(0, 3).map((n) => n.html.slice(0, 120)),
+  }))
 }

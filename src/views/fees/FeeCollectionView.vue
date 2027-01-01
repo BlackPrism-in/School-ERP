@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { AlertTriangle, Receipt, Search, Undo2, WalletCards } from 'lucide-vue-next'
 import { fees, students } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
+import OnlinePayments from '../../components/OnlinePayments.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 
@@ -113,6 +114,7 @@ function select(id: string) {
       <h1>Collect fees</h1>
       <p>Find a student, then take the payment.</p>
     </div>
+    <RouterLink v-if="can('fee.configure')" class="ui-btn ui-btn--quiet" to="/app/fees/setup">Fee setup</RouterLink>
   </div>
 
   <div class="toolbar-search">
@@ -134,6 +136,7 @@ function select(id: string) {
     <h3>No student selected</h3>
     <p>Search above to open a student's fee ledger.</p>
   </div>
+  <OnlinePayments v-if="!selectedId" class="online" />
 
   <template v-else>
     <button class="back-link" @click="selectedId = ''">← Choose a different student</button>
@@ -269,6 +272,7 @@ function select(id: string) {
 </template>
 
 <style scoped>
+.online { margin-top: 18px; }
 .toolbar-search {
   display: flex; align-items: center; gap: 9px;
   max-width: 480px; padding: 0 12px; margin-bottom: 16px;
