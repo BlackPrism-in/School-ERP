@@ -305,7 +305,7 @@ export async function examRoutes(app: FastifyInstance) {
       if (!paper) throw notFound('No such exam paper.')
 
       const students = await tx<Record<string, unknown>[]>`
-        select e.id as "enrolmentId", e.roll_no as "rollNo",
+        select e.id as "enrolmentId", e.roll_no as "rollNo", st.admission_no as "admissionNo",
                trim(st.first_name || ' ' || coalesce(st.last_name, '')) as name,
                m.id as "markId", m.is_absent as "isAbsent",
                m.theory_marks as "theoryMarks", m.practical_marks as "practicalMarks",

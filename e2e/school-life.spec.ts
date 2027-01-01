@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dialog, nav, scan, signIn, waitForLoaded } from './helpers'
+import { dialog, excelFile, nav, scan, signIn, waitForLoaded } from './helpers'
 
 /**
  * The teacher's and the parent's side of a school week, end to end: the office
@@ -451,6 +451,43 @@ test('the office marks the staff register, a teacher is away, and the teacher se
 })
 
 // Last: everything above lives in the year this one leaves behind.
+test('the office imports its own list from Excel, mistakes first', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/students/import')
+  const file = page.getByLabel('Excel or CSV file')
+  const list = (dob: string) =>
+    excelFile('Class list', [
+      ['Playwright High School'],
+      ['Adm. No.', "Student's Name", 'D.O.B.', 'Class', 'Roll', "Father's Name", 'Mobile', 'House'],
+      [`X${stamp}1`, 'Rina Pal', '15/07/2011', 'X A', `8${stamp}`, 'Tapan Pal', '98300 11111', 'Red'],
+      [`X${stamp}2`, 'Mina Pal', dob, '10', `9${stamp}`, 'Tapan Pal', '9830011111', 'Blue'],
+    ])
+
+  await file.setInputFiles({ name: 'old.xls', mimeType: '', buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0]) })
+  await expect(page.getByRole('alert')).toContainText('Save As')
+
+  await file.setInputFiles(list('31/02/2012'))
+  await expect(page.getByText('Column names were found on row 2.')).toBeVisible()
+  await expect(page.getByLabel('Date of birth')).toContainText('D.O.B.')
+  await page.getByRole('button', { name: 'Check 2 students' }).click()
+  await expect(page.getByRole('heading', { name: '1 row to put right' })).toBeVisible()
+  await expect(page.getByRole('row', { name: /^4 Date of birth There is no such date as 31\/02\/2012\.$/ })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  const fixing = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Get my file with the problems marked' }).click()
+  expect((await fixing).suggestedFilename()).toBe('Class list to fix.xlsx')
+
+  await file.setInputFiles(list('28/02/2012'))
+  await expect(page.getByRole('heading', { name: '1 row to put right' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Check 2 students' }).click()
+  await expect(page.getByRole('heading', { name: '2 students ready to import' })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: 'Import 2 students' }).click()
+  await expect(page.getByRole('heading', { name: '2 students imported' })).toBeVisible()
+  await page.getByRole('link', { name: 'See the students' }).click()
+  await expect(page.getByText('Rina Pal')).toBeVisible()
+})
+
 test('the office adds next year, moves a class up and switches over', async ({ page }) => {
   await signIn(page, 'admin@e2e.school')
   await page.goto('/app/setup')

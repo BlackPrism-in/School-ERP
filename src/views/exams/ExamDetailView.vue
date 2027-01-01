@@ -11,6 +11,8 @@ import { clock, shortDay } from '../../lib/format'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 import ExamActions from './ExamActions.vue'
+import MarksFromExcel from './MarksFromExcel.vue'
+import { sheetTitle, type MarkDraft, type Paper } from '../../lib/marks-sheet'
 
 const route = useRoute()
 const router = useRouter()
@@ -141,7 +143,7 @@ type Sheet = {
 }
 const sheetData = computed(() => sheet.data.value as unknown as Sheet | undefined)
 
-const draft = ref<Record<string, { theory: string; practical: string; absent: boolean }>>({})
+const draft = ref<Record<string, MarkDraft>>({})
 const saveError = ref('')
 const marksSaved = ref(false)
 watch([activePaper, activeSection], () => (marksSaved.value = false))
@@ -160,6 +162,26 @@ watch(sheetData, (s) => {
   )
   saveError.value = ''
 })
+
+/** What a sheet from Excel is matched against. */
+const forExcel = computed<Paper | undefined>(() => {
+  const s = sheetData.value
+  const section = classSections.value.find((c) => c.id === activeSection.value)
+  return s && section && exam.value && {
+    title: sheetTitle(exam.value.name, s.subjectName, `${section.className} ${section.name}`),
+    maxima: s.maxima,
+    students: s.students.map((st) => ({
+      enrolmentId: String(st.enrolmentId),
+      rollNo: st.rollNo as string | null,
+      name: String(st.name),
+      admissionNo: st.admissionNo as string | undefined,
+    })),
+  }
+})
+function fill(marks: Record<string, MarkDraft>) {
+  marksSaved.value = false
+  Object.assign(draft.value, marks)
+}
 
 const saveMarks = useMutation({
   mutationFn: () =>
@@ -301,6 +323,7 @@ const results = useQuery({
           <template v-if="sheetData.examStatus === 'mark_entry'">You can view these marks. Only the {{ sheetData.subjectName }} teacher of this class can change them.</template>
           <template v-else>Marks can only be entered while the exam is open for mark entry (it is “{{ sheetData.examStatus.replace('_', ' ') }}”).</template>
         </p>
+        <MarksFromExcel v-else-if="forExcel && sheetData.students.length" :paper="forExcel" :draft="draft" @fill="fill" />
 
         <table class="data-table">
           <thead>
@@ -313,7 +336,8 @@ const results = useQuery({
               <td class="num">
                 <input
                   v-model="draft[String(st.enrolmentId)]!.theory"
-                  type="number" min="0" :max="sheetData.maxima.theory"
+                  :aria-label="`Theory marks for ${st.name}`"
+                  type="number" min="0" step="any" :max="sheetData.maxima.theory"
                   :disabled="!sheetData.canEnter || draft[String(st.enrolmentId)]!.absent"
                   :class="{ invalid: overMax(String(st.enrolmentId), 'theory') }"
                 />
@@ -321,7 +345,8 @@ const results = useQuery({
               <td class="num">
                 <input
                   v-model="draft[String(st.enrolmentId)]!.practical"
-                  type="number" min="0" :max="sheetData.maxima.practical"
+                  :aria-label="`Practical marks for ${st.name}`"
+                  type="number" min="0" step="any" :max="sheetData.maxima.practical"
                   :disabled="!sheetData.canEnter || draft[String(st.enrolmentId)]!.absent"
                   :class="{ invalid: overMax(String(st.enrolmentId), 'practical') }"
                 />
@@ -330,7 +355,7 @@ const results = useQuery({
               <td>
                 <input
                   v-model="draft[String(st.enrolmentId)]!.absent"
-                  type="checkbox"
+                  type="checkbox" :aria-label="`${st.name} was absent`"
                   :disabled="!sheetData.canEnter"
                 />
               </td>

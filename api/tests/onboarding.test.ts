@@ -140,6 +140,83 @@ describe('bulk import', () => {
     expect(res.json().problems[0].message).toContain('Grade 42')
   })
 
+  it('reads what people type: dates, classes, sections and relations', async () => {
+    const res = await importRows([
+      { admissionNo: 'T-1', firstName: 'Asha', dateOfBirth: '5.7.14', className: 'X', sectionName: 'Sec. A', gender: 'Girl', guardianName: 'Uncle Ram', guardianPhone: '৯৮৩০০০০০০১', guardianRelation: 'Uncle' },
+      { admissionNo: 'T-2', firstName: 'Bina', dateOfBirth: '15-Jul-2013', className: '10 b' },
+    ], false)
+    expect(res.json()).toMatchObject({ imported: 2, problems: [] })
+    const rows = await db()`
+      select st.date_of_birth::text as dob, sec.name, sg.relation, g.phone from student st
+        join enrolment e on e.student_id = st.id join section sec on sec.id = e.section_id
+        left join student_guardian sg on sg.student_id = st.id left join guardian g on g.id = sg.guardian_id order by st.admission_no`
+    expect(rows.map((r) => [r.dob, r.name, r.relation, r.phone])).toEqual([['2014-07-05', 'A', 'other', '+919830000001'], ['2013-07-15', 'B', null, null]])
+  })
+
+  it('says what is wrong in words, on the row of their own file', async () => {
+    const res = await importRows([
+      { _line: 5, admissionNo: 'W-1', firstName: 'A', dateOfBirth: '31/02/2014' },
+      { _line: 7, admissionNo: 'W-2', firstName: 'B', dateOfBirth: '01/01/2090' },
+      { _line: 8, admissionNo: 'W-3', firstName: 'C', className: 'Grade 10' },
+      { _line: 9, firstName: 'D', guardianPhone: '12345' },
+    ])
+    expect(res.json().problems).toEqual([
+      { row: 5, field: 'dateOfBirth', message: 'There is no such date as 31/02/2014.' },
+      { row: 7, field: 'dateOfBirth', message: '01/01/2090 is in the future.' },
+      { row: 8, field: 'sectionName', message: 'Grade 10 has sections A and B. Say which one.' },
+      { row: 9, field: 'admissionNo', message: 'The admission number is missing.' },
+      { row: 9, field: 'guardianPhone', message: '“12345” is not a 10-digit mobile number.' },
+    ])
+    expect(res.json().summary).toEqual({ totalRows: 4, validRows: 0, problemRows: 4 })
+  })
+
+  it('points to a roll number that is used twice', async () => {
+    await importRows([good[0]!], false)
+    const res = await importRows([
+      { admissionNo: 'R-1', firstName: 'A', className: 'Grade 10', sectionName: 'A', rollNo: '1' },
+      { admissionNo: 'R-2', firstName: 'B', className: 'Grade 10', sectionName: 'A', rollNo: '7' },
+      { admissionNo: 'R-3', firstName: 'C', className: 'Grade 10', sectionName: 'A', rollNo: '7' },
+      { admissionNo: 'R-4', firstName: 'D', className: 'Grade 10', sectionName: 'B', rollNo: '7' },
+    ], false)
+    expect(res.statusCode).toBe(200)
+    expect(res.json().problems.map((p: { row: number; field: string }) => [p.row, p.field])).toEqual([[2, 'rollNo'], [4, 'rollNo']])
+  })
+
+  it('does not reuse the number of a student who was removed', async () => {
+    await importRows([{ admissionNo: 'GONE-1', firstName: 'Old' }], false)
+    await db()`update student set deleted_at = now()`
+    const res = await importRows([{ admissionNo: 'gone-1', firstName: 'New' }], false)
+    expect(res.json().problems[0].message).toContain('was removed')
+  })
+
+  it('gives brothers and sisters one parent, and says when a number is someone else’s', async () => {
+    await importRows([{ admissionNo: 'S-1', firstName: 'Aarav', guardianName: 'Priya Mehta', guardianPhone: '9990001111' }], false)
+    const rows = [
+      { admissionNo: 'S-2', firstName: 'Diya', guardianName: 'priya  mehta', guardianPhone: '099900 01111' },
+      { admissionNo: 'S-3', firstName: 'Other', guardianName: 'Ravi Roy', guardianPhone: '9990001111' },
+      { admissionNo: 'S-4', firstName: 'Nobody', guardianName: 'No Phone' },
+      { admissionNo: 'S-5', firstName: 'Lila', lastName: 'Sen', guardianPhone: '9990002222' },
+      { admissionNo: 'S-6', firstName: 'Mila', guardianPhone: '9990002222' },
+    ]
+    const check = (await importRows(rows)).json()
+    expect(check.problems).toEqual([])
+    expect(check.warnings.map((w: { row: number }) => w.row)).toEqual([3, 4, 5])
+    expect(check.warnings[0].message).toContain('Priya Mehta will see Other')
+    expect((await importRows(rows, false)).json().imported).toBe(5)
+    const people = await db()`
+      select g.first_name, count(sg.*)::int as children from guardian g left join student_guardian sg on sg.guardian_id = g.id group by g.id, g.first_name order by 1`
+    expect(people.map((p) => [p.first_name, p.children])).toEqual([['Parent of Lila Sen', 2], ['Priya Mehta', 3]])
+  })
+
+  it('takes a whole school in a handful of trips to the database', async () => {
+    const many = Array.from({ length: 1500 }, (_, i) => ({
+      admissionNo: `BIG-${i}`, firstName: `Student ${i}`, className: 'Grade 10', sectionName: i % 2 ? 'A' : 'B', rollNo: String(i), guardianName: `Parent ${i}`, guardianPhone: `98${String(i).padStart(8, '0')}`,
+    }))
+    const res = await importRows(many, false)
+    expect(res.json().imported).toBe(1500)
+    expect((await db()`select count(*)::int as n from student_guardian`)[0]!.n).toBe(1500)
+  })
+
   it('refuses import without student.import', async () => {
     const cookie = await login(app, 'teacher@test.school')
     const res = await app.inject({

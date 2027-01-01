@@ -122,7 +122,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` in Render, then the webhook `https://edunova-api-5sio.onrender.com/webhooks/whatsapp` in the EduNova app at Meta, subscribed to `messages`.
   - [ ] Meta finishes BlackPrism's business verification (in review on 2 Jan 2027). Until then: 250 different people a day, sign-in codes included.
   - [ ] Parents agree to WhatsApp messages on the admission form.
-- [x] **D5 Staff attendance** (R3-2). Built 2 Jan 2027, no migration needed.
+- [x] **D5 Staff attendance** (R3-2). Live since 2 Jan 2027.
   - The office marks each day on the website, or today from the principal's app. Approved leave is filled in.
   - A teacher marked absent shows up under "Classes with nobody to take them", and is not offered as cover. One who comes in after all gets their classes back.
   - Leave approved afterwards turns the days already marked absent into leave.
@@ -134,7 +134,13 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] The salary parts the school pays (basic, DA, HRA, others) and how a day's pay is worked out for absence.
   - [ ] Which leave is paid, and how many days a year.
   - [ ] A payslip and a salary sheet the school uses today, to match.
-- [ ] **D6 Marks from Excel**, and Excel student import (R1-IMP-1).
+- [x] **D6 Marks from Excel**, and Excel student import (R1-IMP-1). Built 2 Jan 2027, no migration needed.
+  - Marks: a teacher gets the class as an Excel sheet, or uses their own list, and the marks fill in on the screen. Nothing is kept until they press Save marks.
+  - A sheet made for another exam, subject or class is refused. A row whose roll number and name don't match is left out and listed.
+  - Students: an `.xlsx` or CSV file as the school keeps it, with its columns matched on screen. Every mistake is listed with its row, and the file can be downloaded with the mistakes marked.
+  - Brothers and sisters share one parent. A mobile number that belongs to someone with another name is pointed out before anything is saved.
+  - The file is read on the person's own computer and is not stored.
+  - Not yet: fee plans and old dues from Excel (the rest of R1-IMP-1).
 - [ ] **D7 Lesson plans** the teacher writes and the principal reviews (new).
 - [ ] **D8 Certificates and ID cards** (R2-4), then government exports (R2-5).
 - [ ] **D9 A screen showing who changed what.** The records exist; the principal can't see them.

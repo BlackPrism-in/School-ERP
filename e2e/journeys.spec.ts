@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { generateCode } from '../api/src/auth/totp.js'
-import { PASSWORD, RESET_TOKEN, dialog, enterAdminCode, nav, openPasswordForm, scan, signIn, signOut, waitForLoaded } from './helpers'
+import { PASSWORD, RESET_TOKEN, dialog, excelFile, enterAdminCode, nav, openPasswordForm, scan, signIn, signOut, waitForLoaded } from './helpers'
 
 /**
  * The six journeys from PRODUCTION-PLAN.md §Phase 4, run against a real API
@@ -205,6 +206,23 @@ test.describe('4 · Enter marks · 5 · Publish a result', () => {
     await page.getByRole('button', { name: 'Enter marks' }).click()
 
     const markRows = page.locator('.data-table').last().locator('tbody tr')
+    // From Excel first: the sheet it gives out is empty, a wrong one is refused.
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Get this class in Excel' }).click()
+    const sheet = await downloading
+    expect(sheet.suggestedFilename()).toBe(`Marks ${examName}, Mathematics, Class 10 A.xlsx`)
+    await page.getByLabel('Fill in from Excel').setInputFiles({ name: 'same.xlsx', mimeType: '', buffer: await readFile(await sheet.path()) })
+    await expect(page.getByText('There are no marks in this sheet yet.')).toBeVisible()
+    await page.getByLabel('Fill in from Excel').setInputFiles(excelFile('wrong', [['Marks: Other exam, Science, Class 9 B']]))
+    await expect(page.getByRole('alert')).toContainText('This sheet is for Other exam, Science, Class 9 B.')
+    await page.getByLabel('Fill in from Excel').setInputFiles(excelFile('mine', [['Roll No', 'Name', 'Theory', 'Practical'], ['1', 'Aarav', 61, 12], ['2', 'Diya Kapoor', 'AB', null], ['3', 'Somebody Else', 50, 10]]))
+    await expect(page.getByText('Filled in 2 students below.')).toBeVisible()
+    await expect(page.getByText('Roll 3 is Ishaan Verma here, not Somebody Else.')).toBeVisible()
+    await expect(markRows.nth(0).locator('input[type=number]').first()).toHaveValue('61')
+    await expect(markRows.nth(1).getByRole('checkbox')).toBeChecked()
+    expect(await scan(page)).toEqual([])
+    // Nothing is kept until it is saved, and it can still be changed by hand.
+    await markRows.nth(1).getByRole('checkbox').uncheck()
     for (let i = 0; i < 3; i += 1) {
       await markRows.nth(i).locator('input[type=number]').first().fill(String(70 - i * 15))
       await markRows.nth(i).locator('input[type=number]').nth(1).fill('18')

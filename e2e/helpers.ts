@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 import { generateCode } from '../api/src/auth/totp.js'
+import { writeWorkbook, type Cell } from '../src/lib/xlsx'
 
 export const PASSWORD = 'E2eTestPassword99'
 // Like the password: known only because this database is rebuilt on every run.
@@ -40,6 +41,13 @@ export async function signOut(page: Page) {
 export function nav(page: Page, route: string) {
   return page.locator(`[data-route="${route}"]`)
 }
+
+/** An Excel file made on the spot, for a file input. */
+export const excelFile = (name: string, rows: Cell[][]) => ({
+  name: `${name}.xlsx`,
+  mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  buffer: Buffer.from(writeWorkbook({ name: 'Sheet1', rows })),
+})
 
 /** The open modal, so buttons inside it are unambiguous. */
 export function dialog(page: Page) {

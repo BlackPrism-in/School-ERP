@@ -362,6 +362,8 @@ export const onboarding = {
       summary: { totalRows: number; validRows: number; problemRows: number }
       problems: { row: number; field: string; message: string }[]
       truncatedProblems: number
+      /** Worth a look, but nothing that stops the import. */
+      warnings?: { row: number; message: string }[]
     }>('/students/import', { rows, dryRun }),
 
   guardians: (studentId: string) => api.get<{ data: Guardian[] }>(`/students/${studentId}/guardians`),
