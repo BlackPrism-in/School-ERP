@@ -33,6 +33,17 @@ const verb = (tx: Tx) => tx`
        when a.action = 'update' and a.before_data ->> 'deleted_at' is not null and a.after_data ->> 'deleted_at' is null then 'insert'
        else a.action end`
 
+const sameSave = (tx: Tx) => tx`o.entity_type = a.entity_type and o.entity_id = a.entity_id and o.created_at = a.created_at`
+// A new bill is written empty and filled in a moment later, in the same save.
+// To a reader that is one thing, "added", with what it held at the end.
+const notFinishing = (tx: Tx) => tx`
+  not (a.action = 'update' and a.after_data ->> 'deleted_at' is null
+       and exists (select 1 from audit_log o where ${sameSave(tx)} and o.action = 'insert'))`
+const finished = (tx: Tx) => tx`
+  case when a.action = 'insert' then coalesce(
+    (select o.after_data from audit_log o where ${sameSave(tx)} and o.action = 'update' order by o.id desc limit 1), a.after_data)
+  else a.after_data end`
+
 /** Entries written before 2 Jan 2027 kept their note as a piece of text. */
 function asData(value: unknown): Data | null {
   if (typeof value === 'string') {
@@ -102,7 +113,7 @@ export async function historyRoutes(app: FastifyInstance) {
         select to_char(a.created_at at time zone 'UTC', ${STAMP}) as at, a.actor_user_id as "byId", max(a.actor_label) as label, a.entity_type as type, ${verb(tx)} as verb,
                count(*)::int as count, (array_agg(a.entity_id order by a.id))[1] as "entityId", (array_agg(coalesce(a.after_data, a.before_data) order by a.id))[1] as data
           from audit_log a
-         where ${where()} and a.created_at = any(array(select unnest(${moments.map((m) => m.at)}::text[])::timestamptz))
+         where ${where()} and ${notFinishing(tx)} and a.created_at = any(array(select unnest(${moments.map((m) => m.at)}::text[])::timestamptz))
          group by a.created_at, a.actor_user_id, a.entity_type, 5
          order by a.created_at desc, a.actor_user_id` : []
 
@@ -155,9 +166,9 @@ export async function historyRoutes(app: FastifyInstance) {
       const where = await wanted(tx, q)
       const timeZone = await timeZoneOf(tx)
       const rows = await tx<{ id: string; type: string; verb: Verb; before: unknown; after: unknown; total: number }[]>`
-        select a.id::text, a.entity_type as type, ${verb(tx)} as verb, a.before_data as before, a.after_data as after, count(*) over ()::int as total
+        select a.id::text, a.entity_type as type, ${verb(tx)} as verb, a.before_data as before, ${finished(tx)} as after, count(*) over ()::int as total
           from audit_log a
-         where ${where()} and a.created_at = (select ${q.at}::text::timestamptz) and a.actor_user_id is not distinct from ${q.by ?? null}::uuid
+         where ${where()} and ${notFinishing(tx)} and a.created_at = (select ${q.at}::text::timestamptz) and a.actor_user_id is not distinct from ${q.by ?? null}::uuid
          order by array_position(${Object.keys(THINGS)}::text[], a.entity_type), a.id limit ${MOST}`
       if (!rows.length) throw notFound('That change is not in the records.')
       const read = rows.map((r) => ({ ...r, before: asData(r.before), after: asData(r.after) }))

@@ -83,6 +83,31 @@ describe('the list', () => {
     expect((await open(save)).data[0]!.changes).toEqual([{ label: 'Last name', before: null, after: 'Roy' }])
   })
 
+  it('shows a new bill once, with its final amount, and a later change as a change', async () => {
+    const head = (await call('POST', '/fees/heads', 'admin', { name: 'Tuition' })).json() as { id: string }
+    const plan = await call('POST', '/fees/structures', 'admin', {
+      name: 'Term 1', classLevelId: fixture.classId,
+      instalments: [{ name: 'Payment 1', dueDate: schoolDay(30), items: [{ feeHeadId: head.id, amount: 500 }] }, { name: 'Payment 2', dueDate: schoolDay(60), items: [{ feeHeadId: head.id, amount: 500 }] }],
+    })
+    expect(plan.statusCode, plan.body).toBeLessThan(300)
+    const billed = await call('POST', '/fees/assign', 'admin', { feeStructureId: plan.json().id, sectionId: fixture.sectionB })
+    expect(billed.statusCode, billed.body).toBeLessThan(300)
+    const save = (await feed('?what=fees')).data[0]!
+    expect(save.parts.map((p) => p.text)).toEqual(['2 bills added', 'Fee plan for a student given'])
+    const opened = await open(save, '&what=fees')
+    expect(opened.total).toBe(3)
+    expect(opened.data.map((r) => r.verb)).toEqual(['insert', 'insert', 'insert'])
+    expect(opened.data[0]!.changes).toContainEqual({ label: 'Amount to pay', before: null, after: '₹500' })
+
+    await db().begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${fixture.tenantId}, true), set_config('app.user_id', ${adminId}, true)`
+      await tx`update invoice set due_date = due_date + 1 where enrolment_id = ${child.chand!.enrolmentId}`
+    })
+    const later = (await feed('?what=fees')).data[0]!
+    expect(later.parts.map((p) => p.text)).toEqual(['2 bills changed'])
+    expect((await open(later)).data[0]!.changes).toMatchObject([{ label: 'Due date' }])
+  })
+
   it('leaves signing in out of the changes, and shows it when asked', async () => {
     const all = await feed()
     expect(all.data.flatMap((s) => s.parts.map((p) => p.text)).join()).not.toMatch(/Signed in|Sign-in account changed/)
