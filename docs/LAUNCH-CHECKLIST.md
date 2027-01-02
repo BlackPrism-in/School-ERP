@@ -123,7 +123,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - WhatsApp for parents without the app. Only BlackPrism can switch it on, because BlackPrism pays, and there is a daily limit. The principal chooses which alerts and the language (English, Bengali or Hindi; Meta has no Nepali).
   - A parent who replies STOP gets no more, and the office can switch it off for a parent on the student's page.
   - No SMS for now: Indian SMS needs its own registration (DLT), and WhatsApp covers the same parents.
-  - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render, for alerts in the app.
+  - [x] `FIREBASE_SERVICE_ACCOUNT` in Render, for alerts in the app.
   - [ ] Meta approves the messages in `docs/WHATSAPP-TEMPLATES.md`. Start with the two about absence, in English.
   - [ ] A Bengali and a Hindi speaker check those versions first.
   - [ ] `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` in Render, then the webhook `https://edunova-api-5sio.onrender.com/webhooks/whatsapp` in the EduNova app at Meta, subscribed to `messages`.
@@ -210,12 +210,12 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] The school's linked account (`acc_…`) entered under Fee setup. Only needed for live payments.
   - [x] Pay once in test mode on the website: ₹10 on 2 Jan 2027, one receipt, and the server accepted Razorpay's message.
   - [ ] Pay once in test mode on a phone.
-  - [x] A fee receipt that can be printed or saved as a PDF, for the office (two copies on one A4 sheet) and for parents on the website. Needs the next API deploy.
+  - [x] A fee receipt that can be printed or saved as a PDF, for the office (two copies on one A4 sheet) and for parents on the website. Live and checked with the ₹10 test payment, 2 Jan 2027.
   - [ ] The same receipt in the phone app, which still shows only the number, date and amount.
 - [ ] Decide how long people stay signed in at real schools, and make it a per-school setting if it differs from the demo.
 - [x] Supabase's own web API can no longer reach any table (database change 0019).
 - [ ] **Phone alerts with Firebase** (built: absence, homework, notices, results, fees, leave, cover):
-  - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render. Google's rule "Disable service account key creation" (`iam.managed.disableServiceAccountKeyCreation`) blocks making the key; the company's Google administrator must turn it off for the EduNova project, make the key, then turn it back on.
+  - [x] `FIREBASE_SERVICE_ACCOUNT` in Render, 2 Jan 2027: the server started with it and phone alerts show as on. Google's rule against making keys was off only while the key was made.
   - [x] `google-services.json` in `mobile/android/app/` and a new Android build installed. The file is not kept in this public repository.
   - [ ] See an absence alert arrive on a real phone.
   - [ ] iPhone alerts need an Apple developer account.
