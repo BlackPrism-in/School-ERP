@@ -184,6 +184,19 @@ export type ConcessionGiven = {
   takenOff: string
   concessions: { name: string; type: 'percent' | 'fixed'; value: string; feeName: string | null; reason: string | null }[]
 }
+/** What a check, or an import, says about a file. */
+export type ImportResult = {
+  dryRun: boolean
+  imported: number
+  summary: { totalRows: number; validRows: number; problemRows: number }
+  problems: { row: number; field: string; message: string }[]
+  truncatedProblems: number
+  /** Worth a look, but nothing that stops the import. */
+  warnings?: { row: number; message: string }[]
+}
+export type OldDuesResult = ImportResult & { total: string; students: number; nothingOwed: number }
+export type PlansResult = ImportResult & { plans: { name: string; className: string | null; total: string; payments: number; firstDue: string }[]; newFees: string[] }
+export type OldDuesFile = { at: string; on: string; by: string | null; bills: number; total: string; paid: string; open: number }
 export type TakenBack = { students: number; bills: number; amount: string; kept: string[] }
 export type StudentFees = {
   /** Missing from a server that has not been updated yet. */
@@ -195,6 +208,8 @@ export type StudentFees = {
     title?: string | null
     planId?: string | null
     planName?: string | null
+    /** Brought in from before EduNova. */
+    oldDue?: boolean
     dueDate: string
     late?: boolean
     status: string

@@ -124,7 +124,8 @@ const takingBack = ref(false)
 /** The plans this student has bills for, once the server can take one back. */
 const billedPlans = computed(() => {
   const plans = new Map((data.value?.invoices ?? []).filter((i) => i.planId).map((i) => [i.planId!, i.planName ?? i.invoiceNo]))
-  return [...plans].map(([id, name]) => ({ id, name }))
+  const old = (data.value?.invoices ?? []).filter((i) => i.oldDue).map((i) => ({ id: i.id, name: `${i.title ?? i.invoiceNo}, ${rupees(i.netAmount)}`, oldDue: true }))
+  return [...[...plans].map(([id, name]) => ({ id, name })), ...old]
 })
 
 const setReminders = useMutation({

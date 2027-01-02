@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { FIELDS, findHeader, guessColumns, toStudents, withProblems } from './student-import'
+import * as sheet from './sheet-import'
+import { withProblems } from './sheet-import'
+import { FIELDS, toStudents } from './student-import'
+import type { Line } from './xlsx'
+
+const findHeader = (list: Line[]) => sheet.findHeader(list, FIELDS)
+const guessColumns = (header: string[]) => sheet.guessColumns(header, FIELDS)
 
 const lines = (...rows: string[][]) => rows.map((cells, i) => ({ line: i + 1, cells })).filter((l) => l.cells.length)
 

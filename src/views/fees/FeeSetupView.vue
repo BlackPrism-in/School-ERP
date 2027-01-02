@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ArrowLeft, Plus } from 'lucide-vue-next'
+import { ArrowLeft, Plus, Upload } from 'lucide-vue-next'
 import { fees, school } from '../../api/endpoints'
 import { addMonths, effectText, isAmount, monthsApart, paise } from '../../lib/fees'
 import { fullDay, plural, problemText, rupees } from '../../lib/format'
@@ -113,6 +113,8 @@ const removePlan = useMutation({
 // Offered once the server can do it.
 const concessions = useQuery({ queryKey: ['fees', 'concessions'], queryFn: fees.concessions })
 const canChange = computed(() => concessions.isSuccess.value)
+const oldDues = useQuery({ queryKey: ['fees', 'old-dues'], queryFn: fees.oldDues })
+const canImport = computed(() => oldDues.isSuccess.value)
 
 // ---------------------------------------------------------- bill a class
 
@@ -176,6 +178,7 @@ const onlineState = computed(() => {
       <h1>Fee setup</h1>
       <p>Name the fees you charge, make a plan for each class, then bill the class.</p>
     </div>
+    <RouterLink v-if="canImport" class="ui-btn ui-btn--quiet" to="/app/fees/import"><Upload :size="16" /> Import old dues</RouterLink>
   </div>
 
   <div class="ui-stack">
@@ -222,7 +225,10 @@ const onlineState = computed(() => {
     <section class="ui-card" aria-labelledby="plans">
       <div class="ui-card-head">
         <h2 id="plans">Fee plans this year</h2>
-        <button type="button" class="ui-btn ui-btn--small" :disabled="!heads.data.value?.data.length" @click="startPlan()"><Plus :size="16" /> New plan</button>
+        <div class="head-buttons">
+          <RouterLink v-if="canImport" class="ui-btn ui-btn--quiet ui-btn--small" to="/app/fees/import?list=plans"><Upload :size="16" /> Import from Excel</RouterLink>
+          <button type="button" class="ui-btn ui-btn--small" :disabled="!heads.data.value?.data.length" @click="startPlan()"><Plus :size="16" /> New plan</button>
+        </div>
       </div>
       <LoadingPanel v-if="plans.isPending.value" :rows="3" />
       <ErrorPanel v-else-if="plans.isError.value" :error="plans.error.value" @retry="plans.refetch()" />
@@ -318,6 +324,7 @@ const onlineState = computed(() => {
 </template>
 
 <style scoped>
+.head-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .inline { display: flex; gap: 10px; align-items: end; }
 .inline .ui-field { flex: 1; }

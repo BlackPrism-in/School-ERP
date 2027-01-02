@@ -75,7 +75,8 @@ export async function rebuildBills(tx: Tx, enrolmentIds: string[]): Promise<void
            order by sc.fee_head_id nulls last, sc.approved_at, sc.id
            limit 1
         ) c on true
-       where i.enrolment_id = any(${enrolmentIds}::uuid[]) and i.status <> 'cancelled'
+       -- Old dues have no plan. What a family owes from before is not reduced again.
+       where i.enrolment_id = any(${enrolmentIds}::uuid[]) and i.status <> 'cancelled' and i.fee_instalment_id is not null
     ), used as (
       select given_id, sum(concession_amount) as amount from line where not open group by given_id
     ), due as (

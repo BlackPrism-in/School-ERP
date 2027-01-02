@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { dialog, excelFile, nav, scan, signIn, waitForLoaded } from './helpers'
 
 /**
@@ -256,6 +256,66 @@ test('the office gives a concession, corrects a plan and takes a bill back', asy
   await page.getByRole('button', { name: `Take away Brother or sister ${stamp}` }).click()
   await dialog(page).getByRole('button', { name: 'Take away' }).click()
   await expect(page.getByText('None. This student pays the full fee.')).toBeVisible()
+})
+
+test('the office brings in old dues and a fee chart from Excel, and takes the dues back', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await page.goto('/app/fees?student=')
+  await page.getByPlaceholder(/name or admission/i).fill('Diya')
+  const admissionNo = /[A-Z0-9][A-Z0-9/-]*\d/.exec((await page.getByRole('button', { name: /Diya Kapoor/ }).innerText()).replace('Diya Kapoor', ''))![0]
+
+  await page.goto('/app/fees/setup')
+  await page.getByRole('link', { name: 'Import old dues' }).click()
+  const file = page.getByLabel('Excel or CSV file')
+  const list = (number: string) =>
+    excelFile('Dues', [['Dues as on 31 March'], ['Sl', 'Adm. No.', 'Name', 'Class', 'Balance', 'Particulars'], [1, number, 'Diya Kapoor', '10', 2500.5, `Dues ${stamp}`], [2, 'NONE', 'Paid Up', '9', 0, ''], ['', '', 'Total', '', 2500.5, '']])
+
+  await file.setInputFiles(list('WRONG-1'))
+  await expect(page.getByLabel('Amount owed')).toContainText('Balance')
+  await page.getByRole('button', { name: 'Check 3 rows' }).click()
+  await expect(page.getByRole('row', { name: '3 Admission number There is no student with admission number WRONG-1.' })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+
+  await file.setInputFiles(list(admissionNo))
+  await page.getByRole('button', { name: 'Check 3 rows' }).click()
+  await expect(page.getByRole('heading', { name: '1 old due ready to import' })).toBeVisible()
+  await expect(page.getByText('₹2,500.50 owed by 1 student')).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: 'Import 1 old due' }).click()
+  await expect(page.getByRole('heading', { name: '1 old due imported' })).toBeVisible()
+
+  // The same file again brings in nothing.
+  await page.getByRole('button', { name: 'Import another file' }).click()
+  await file.setInputFiles(list(admissionNo))
+  await page.getByRole('button', { name: 'Check 3 rows' }).click()
+  await expect(page.getByText(`“Dues ${stamp}” of ₹2,500.50 was already brought in`)).toBeVisible()
+
+  await page.goto('/app/fees')
+  await page.getByPlaceholder(/name or admission/i).fill('Diya')
+  await page.getByRole('button', { name: /Diya Kapoor/ }).click()
+  const bill = page.getByRole('row').filter({ hasText: `Dues ${stamp}` })
+  await expect(bill).toContainText('₹2,500.50')
+
+  await page.goto('/app/fees/import')
+  await page.getByRole('button', { name: /^Take back the old dues of .*₹2,500\.50/ }).first().click()
+  await dialog(page).getByLabel('Reason').fill('Wrong file')
+  await expect(dialog(page).getByRole('status')).toContainText('1 bill for 1 student, ₹2,500.50 in all, will be taken back.')
+  expect(await scan(page)).toEqual([])
+  await dialog(page).getByRole('button', { name: 'Take back' }).click()
+  await expect(dialog(page).getByRole('status')).toContainText('1 bill taken back')
+  await dialog(page).getByRole('button', { name: 'Done' }).click()
+
+  await page.getByRole('link', { name: 'Fee plans' }).click()
+  await file.setInputFiles(excelFile('Fee chart', [['Class', 'Students', `Computer fee ${stamp}`, 'Plan name', 'Payment', 'Due date'], ['X', 40, '₹1,200/-', `Chart ${stamp}`, 'First half', '10/05/2026'], ['X', 40, 1300, `Chart ${stamp}`, 'Second half', '10/10/2026']]))
+  await expect(page.getByRole('checkbox', { name: 'Students' })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: `Computer fee ${stamp}` })).toBeChecked()
+  await page.getByRole('button', { name: 'Check 2 rows' }).click()
+  await expect(page.getByRole('heading', { name: '1 fee plan ready to import' })).toBeVisible()
+  await expect(page.getByText(`Chart ${stamp}, ₹2,500`)).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('button', { name: 'Import 1 fee plan' }).click()
+  await page.getByRole('link', { name: 'See the plans' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: `Chart ${stamp}` })).toContainText('Nobody billed')
 })
 
 test('the office adds a parent to a student', async ({ page }) => {

@@ -109,7 +109,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - "Who hasn't paid": by class, to print, open in Excel or remind. The reminder is shown before it is sent, families can be left out, and the list shows which ones arrived. Reminders only go out once `FIREBASE_SERVICE_ACCOUNT` is in Render.
   - Last year's dues can now be collected, and parents see them, after a student moves up.
   - Fixed: the first bill and the first receipt of a school's second year would have failed, because numbering started again from 00001. New numbers carry the year, like `RCT/2027-28/00001`. A school that already has receipts keeps its old style until its next year.
-  - Concessions and corrections: built 2 Jan 2027, needs the server update, no database change.
+  - Concessions and corrections: live since 2 Jan 2027.
     - The school names its concessions: a percentage of each bill, or a fixed amount for the year. The office gives one to a student, on all fees or one, with a reason. Fee setup lists everyone who has one.
     - A fee plan can be corrected after it is saved, and bills sent by mistake can be taken back from a class or a student, with a reason.
     - The effect on bills is shown before anything is saved. A bill with any money paid on it never changes.
@@ -145,7 +145,11 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Students: an `.xlsx` or CSV file as the school keeps it, with its columns matched on screen. Every mistake is listed with its row, and the file can be downloaded with the mistakes marked.
   - Brothers and sisters share one parent. A mobile number that belongs to someone with another name is pointed out before anything is saved.
   - The file is read on the person's own computer and is not stored.
-  - Not yet: fee plans and old dues from Excel (the rest of R1-IMP-1).
+  - Old dues and fee plans from Excel: built 2 Jan 2027, needs the server update, no database change. Open Fees, Fee setup.
+    - Old dues: one row for each student with the admission number and the amount. Each becomes an ordinary bill, so it is collected, reminded about and shown to the parent. Concessions and late fines leave it alone.
+    - Fee plans: the school's own chart, one row for each class and one column for each fee. A class that pays in parts has a row for each payment. Nobody is billed until the office bills the class.
+    - Every mistake is listed with its row, the total is shown to compare with the school's own, and all of it is saved or none. The same dues or plan cannot come in twice. A file of old dues can be taken back, except what families have started paying.
+    - An amount paid in advance is pointed out and left out: EduNova does not keep advances.
 - [x] **D7 Lesson plans** the teacher writes and the principal reviews (new). Live since 2 Jan 2027, with migration 0024.
   - One plan for each subject in each class, week by week: what they will learn, and how. The same plan can go to several classes at once.
   - The principal approves it or asks for a change in writing. The teacher gets an alert, changes it and sends it again.

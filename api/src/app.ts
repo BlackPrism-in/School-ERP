@@ -23,6 +23,8 @@ import { noticeRoutes } from './modules/notices/routes.js'
 import { examRoutes } from './modules/exams/routes.js'
 import { concessionRoutes } from './modules/fees/concessions.js'
 import { duesRoutes } from './modules/fees/dues.js'
+import { oldDuesRoutes } from './modules/fees/old-dues.js'
+import { planImportRoutes } from './modules/fees/plan-import.js'
 import { planRoutes } from './modules/fees/plans.js'
 import { feeRoutes } from './modules/fees/routes.js'
 import { studentImportRoutes } from './modules/students/import.js'
@@ -179,6 +181,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(feeRoutes)
   await app.register(planRoutes)
   await app.register(concessionRoutes)
+  await app.register(oldDuesRoutes)
+  await app.register(planImportRoutes)
   await app.register(duesRoutes)
   await app.register(studentImportRoutes)
   await app.register(guardianRoutes)

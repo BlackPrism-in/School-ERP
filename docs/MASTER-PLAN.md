@@ -12,7 +12,7 @@
 > `@name` form and the date in `(dd Mon)`. Update **Last updated** and the **Status
 > snapshot** whenever you push a change to this file.
 
-**Last updated:** 1 Jan 2027 · **Target:** pilot school live **1 Apr 2027** (parallel run from mid-March)
+**Last updated:** 2 Jan 2027 · **Target:** pilot school live **1 Apr 2027** (parallel run from mid-March)
 
 ### Status snapshot
 
@@ -321,7 +321,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 
 **Accounts & onboarding**
 - [ ] R1-TAL-1 Tally XML export of receipts and reversals + export ledger (no double export). **Needs a pilot accountant's sample file**
-- [ ] R1-IMP-1 `.xlsx` import (students, guardians, fee structures, opening dues): mapping, dry run, error workbook. Students, guardians and marks are done; fee structures and opening dues are left
+- [x] R1-IMP-1 `.xlsx` import (students, guardians, marks, fee structures, opening dues): mapping, dry run, error workbook (2 Jan)
 - [ ] R1-DASH-1 Dashboard: collection trend, dues, attendance summary, exports
 
 **Privacy (DPDP)**

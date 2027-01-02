@@ -10,7 +10,7 @@ import { alertFamilies } from '../alerts/alerts.js'
 import { renderAlert } from '../alerts/messages.js'
 import { loadAlertSetting } from '../alerts/settings.js'
 import { whatsAppPreview } from '../alerts/whatsapp-messages.js'
-import { latestEnrolment } from './bills.js'
+import { isOldDue, latestEnrolment } from './bills.js'
 import { lockStudentFees, refreshInvoiceStatuses } from './receipts.js'
 
 /**
@@ -96,7 +96,7 @@ export async function duesRoutes(app: FastifyInstance) {
   /**
    * The rule reaches bills that are not late yet, and new ones. Bills already
    * late keep the terms the family was given unless the office says otherwise,
-   * and a paid bill is never touched.
+   * and a paid bill is never touched. Old dues never get a fine.
    */
   app.put('/fees/fine-rule', async (request) => {
     assertSchoolWide(request.require('fee.configure').scope)
@@ -123,14 +123,15 @@ export async function duesRoutes(app: FastifyInstance) {
         await tx`update fine_rule set is_active = false where fee_head_id is null`
       }
       const changed = await tx<{ id: string }[]>`
-        update invoice
+        update invoice i
            set fine_type = ${terms.type}, fine_value = ${terms.value}::numeric,
                fine_max = ${terms.max}::numeric, fine_grace_days = ${terms.grace}::int
          where status in ('issued', 'partly_paid')
            and (due_date >= ${schoolDate(tx)} or ${body.includeLate})
            and (fine_type, fine_value, fine_max, fine_grace_days)
                is distinct from (${terms.type}::text, ${terms.value}::numeric, ${terms.max}::numeric, ${terms.grace}::int)
-        returning id
+           and not (${isOldDue(tx)})
+        returning i.id
       `
       // Dropping a fine can leave nothing to pay.
       await refreshInvoiceStatuses(tx, { invoiceIds: changed.map((r) => r.id) })

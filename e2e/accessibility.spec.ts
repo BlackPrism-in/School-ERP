@@ -59,6 +59,8 @@ test.describe('signed-in pages', () => {
     ['school setup', '/app/setup'],
     ['school year', '/app/setup/year'],
     ['fee setup', '/app/fees/setup'],
+    ['old dues import', '/app/fees/import'],
+    ['fee plan import', '/app/fees/import?list=plans'],
     ['who hasn’t paid', '/app/fees/dues'],
     ['homework', '/app/homework'],
     ['lesson plans', '/app/lesson-plans'],

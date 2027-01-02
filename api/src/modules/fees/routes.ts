@@ -5,7 +5,7 @@ import { assertSchoolWide, assertStudentInScope } from '../../rbac/scope.js'
 import type { Tx } from '../../db/client.js'
 import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { alertFamilies } from '../alerts/alerts.js'
-import { billJoins, billTitle, latestEnrolment } from './bills.js'
+import { billJoins, billTitle, isOldDue, latestEnrolment, OLD_DUES } from './bills.js'
 import { concessionsOf } from './concessions.js'
 import { lockPlan, money } from './plans.js'
 import { rebuildBills } from './rebuild.js'
@@ -37,7 +37,7 @@ export async function feeRoutes(app: FastifyInstance) {
     return request.tx(async (tx) => {
       const rows = await tx<Record<string, unknown>[]>`
         select id, name, code, is_recurring as "isRecurring", sort_order as "sortOrder"
-          from fee_head where deleted_at is null order by sort_order, name
+          from fee_head where deleted_at is null and code is distinct from ${OLD_DUES} order by sort_order, name
       `
       return { data: rows }
     })
@@ -160,7 +160,7 @@ export async function feeRoutes(app: FastifyInstance) {
       `
 
       const invoices = await tx<Record<string, unknown>[]>`
-        select i.id, i.invoice_no as "invoiceNo", ${billTitle(tx)} as title, fs.id as "planId", fs.name as "planName",
+        select i.id, i.invoice_no as "invoiceNo", ${billTitle(tx)} as title, fs.id as "planId", fs.name as "planName", ${isOldDue(tx)} as "oldDue",
                to_char(i.issue_date, 'YYYY-MM-DD') as "issueDate",
                to_char(i.due_date, 'YYYY-MM-DD') as "dueDate", i.status,
                b.balance_amount > 0 and i.due_date < ${schoolDate(tx)} as late,

@@ -6,9 +6,9 @@ export const latinDigits = (s: string) =>
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
-/** A date of birth as YYYY-MM-DD, or why not. Day first, as written in India. */
-export function readBirthDate(text: string, today: string): { date: string } | { problem: string } {
-  const unreadable = { problem: `Can’t read “${text}” as a date. Write it as day/month/year, like 15/07/2014.` }
+/** A date as YYYY-MM-DD, or why not. Day first, as written in India. `century` completes a two-digit year. */
+export function readDay(text: string, example: string, century: (yy: number) => number): { date: string } | { problem: string } {
+  const unreadable = { problem: `Can’t read “${text}” as a date. Write it as day/month/year, like ${example}.` }
   const t = latinDigits(text.trim())
   let y: number, m: number, d: number
 
@@ -19,18 +19,42 @@ export function readBirthDate(text: string, today: string): { date: string } | {
     d = Number(dmy[1])
     m = /^\d/.test(dmy[2]!) ? Number(dmy[2]) : MONTHS.indexOf(dmy[2]!.slice(0, 3).toLowerCase()) + 1
     y = Number(dmy[3])
-    // "14" is 2014: nobody at school was born in 1914.
-    if (dmy[3]!.length === 2) y += y <= Number(today.slice(2, 4)) ? 2000 : 1900
+    if (dmy[3]!.length === 2) y += century(y)
   } else return unreadable
 
   const made = new Date(Date.UTC(y, m - 1, d))
   if (made.getUTCFullYear() !== y || made.getUTCMonth() !== m - 1 || made.getUTCDate() !== d) {
     return m > 12 && m <= 31 && d <= 12 ? unreadable : { problem: `There is no such date as ${text.trim()}.` }
   }
-  const date = made.toISOString().slice(0, 10)
-  if (date > today) return { problem: `${text.trim()} is in the future.` }
-  if (y < 1900) return { problem: `${text.trim()} is too long ago.` }
-  return { date }
+  return { date: made.toISOString().slice(0, 10) }
+}
+
+export function readBirthDate(text: string, today: string): { date: string } | { problem: string } {
+  // "14" is 2014: nobody at school was born in 1914.
+  const day = readDay(text, '15/07/2014', (yy) => (yy <= Number(today.slice(2, 4)) ? 2000 : 1900))
+  if ('problem' in day) return day
+  if (day.date > today) return { problem: `${text.trim()} is in the future.` }
+  if (day.date < '1900') return { problem: `${text.trim()} is too long ago.` }
+  return day
+}
+
+/**
+ * Money as schools write it: "₹1,250.50", "Rs. 1250/-", "1,250 Dr". An amount
+ * the school owes the family ("500 Cr", "-500", "(500)") comes back as an advance.
+ */
+export function readAmount(text: string): { amount: string; advance?: boolean } | { problem: string } {
+  const unreadable = { problem: `Can’t read “${text.trim()}” as an amount. Write it as a number, like 1250.` }
+  const t = latinDigits(text).toLowerCase().replace(/\s+/g, '')
+  if (/^(-|–|—|nil|none|na|n\/a)?$/.test(t)) return { amount: '0' }
+  const m = /^(\(|-)?(?:₹|rs\.?|inr)?(-)?([\d,]+(?:\.\d+)?)(?:\/-|\/=)?(\))?(cr|dr)?\.?$/.exec(t)
+  if (!m || (m[1] === '(') !== Boolean(m[4])) return unreadable
+  const digits = m[3]!.replace(/,/g, '')
+  const [whole = '', part = ''] = digits.split('.')
+  if (!whole) return unreadable
+  if (part.length > 2 && /[1-9]/.test(part.slice(2))) return { problem: `${text.trim()} has more than two decimal places.` }
+  if (whole.replace(/^0+/, '').length > 7) return { problem: `${text.trim()} is too large for one bill.` }
+  const amount = `${Number(whole)}${part ? `.${part.slice(0, 2)}` : ''}`
+  return m[1] || m[2] || m[5] === 'cr' ? { amount, advance: true } : { amount }
 }
 
 const GENDERS: Record<string, string> = {

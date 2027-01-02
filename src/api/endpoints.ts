@@ -68,6 +68,10 @@ import type {
   Student,
   StudentDetail,
   StudentFees,
+  ImportResult,
+  OldDuesFile,
+  OldDuesResult,
+  PlansResult,
   TakenBack,
   Subject,
   TimetableEntry,
@@ -394,6 +398,11 @@ export const fees = {
   removeStructure: (id: string) => api.delete<{ ok: true }>(`/fees/structures/${id}`),
   takeBack: (id: string, input: { sectionId?: string; studentId?: string; reason?: string }, preview: boolean) =>
     api.post<TakenBack>(`/fees/structures/${id}/take-back?preview=${preview}`, input),
+  importPlans: (rows: Record<string, unknown>[], dryRun: boolean) => api.post<PlansResult>('/fees/structures/import', { rows, dryRun }),
+  importOldDues: (rows: Record<string, unknown>[], dryRun: boolean) => api.post<OldDuesResult>('/fees/old-dues/import', { rows, dryRun }),
+  oldDues: () => api.get<{ data: OldDuesFile[] }>('/fees/old-dues'),
+  takeBackOldDues: (input: { at?: string; invoiceId?: string; reason?: string }, preview: boolean) =>
+    api.post<TakenBack>(`/fees/old-dues/take-back?preview=${preview}`, input),
   concessions: () => api.get<{ data: Concession[] }>('/fees/concessions'),
   addConcession: (input: ConcessionInput) => api.post<{ id: string }>('/fees/concessions', input),
   saveConcession: (id: string, input: ConcessionInput) => api.put<{ ok: true }>(`/fees/concessions/${id}`, input),
@@ -428,16 +437,7 @@ export const fees = {
 // ------------------------------------------------------------ onboarding
 
 export const onboarding = {
-  importStudents: (rows: Record<string, unknown>[], dryRun: boolean) =>
-    api.post<{
-      dryRun: boolean
-      imported: number
-      summary: { totalRows: number; validRows: number; problemRows: number }
-      problems: { row: number; field: string; message: string }[]
-      truncatedProblems: number
-      /** Worth a look, but nothing that stops the import. */
-      warnings?: { row: number; message: string }[]
-    }>('/students/import', { rows, dryRun }),
+  importStudents: (rows: Record<string, unknown>[], dryRun: boolean) => api.post<ImportResult>('/students/import', { rows, dryRun }),
 
   guardians: (studentId: string) => api.get<{ data: Guardian[] }>(`/students/${studentId}/guardians`),
   addGuardian: (studentId: string, input: Record<string, unknown>) =>

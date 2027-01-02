@@ -1,11 +1,20 @@
 import type { Tx } from '../../db/client.js'
 
+/** The fee type old dues are kept under. Not one a school can put in a plan. */
+export const OLD_DUES = 'OLD_DUES'
+/** Is this bill (`i`) an old due, brought in from the school's books? */
+export const isOldDue = (tx: Tx) => tx`
+  exists (select 1 from invoice_line ol join fee_head oh on oh.id = ol.fee_head_id and oh.code = ${OLD_DUES} where ol.invoice_id = i.id)
+`
+
 /**
  * What a bill is called: its plan, which payment of it, and the year if that
- * is over. Use together with billJoins(), on a query that has the invoice as `i`.
+ * is over. An old due has no plan and says what it was for. Use together with
+ * billJoins(), on a query that has the invoice as `i`.
  */
 export const billTitle = (tx: Tx) => tx`
-  case when fi.name = 'Full payment' then fs.name else fs.name || ', ' || fi.name end
+  case when fi.id is null then (select min(tl.description) from invoice_line tl where tl.invoice_id = i.id)
+       when fi.name = 'Full payment' then fs.name else fs.name || ', ' || fi.name end
     || case when bill_year.is_current then '' else ' (' || bill_year.name || ')' end
 `
 export const billJoins = (tx: Tx) => tx`
