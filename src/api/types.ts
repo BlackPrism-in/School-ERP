@@ -769,3 +769,18 @@ export type GovernmentSaved = {
   truncatedProblems: number
   warnings: { row: number; message: string }[]
 }
+
+// ---------------------------------------------------------- change history
+
+export type HistoryPart = { text: string; about: string; more: number }
+export type HistorySave = { at: string; byId: string | null; by: string; role: string | null; canOpen: boolean; parts: HistoryPart[] }
+export type HistoryPage = {
+  student: { id: string; name: string } | null
+  areas: { key: string; label: string }[]
+  people: { id: string; name: string }[]
+  next: string | null
+  data: HistorySave[]
+}
+export type HistoryChange = { label: string; before: string | null; after: string | null; hidden?: true }
+export type HistoryRecord = { id: string; verb: 'insert' | 'update' | 'delete'; text: string; about: string; changes: HistoryChange[] }
+export type HistoryFilters = { what?: string; who?: string; day?: string; studentId?: string }

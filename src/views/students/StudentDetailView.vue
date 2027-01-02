@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ArrowLeft, GraduationCap, HeartPulse, Pencil, UserMinus } from 'lucide-vue-next'
+import { ArrowLeft, GraduationCap, HeartPulse, History, Pencil, UserMinus } from 'lucide-vue-next'
 import { enrolment as enrolmentApi, school, students, type StudentInput } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
@@ -166,6 +166,7 @@ function formatDate(value: string | null | undefined) {
       </div>
       <div v-if="can('student.write')" class="page-actions">
         <button v-if="!editing" class="secondary" @click="editing = true"><Pencil :size="16" /> Edit</button>
+        <RouterLink v-if="can('audit.read') && !editing" class="secondary" :to="`/app/history?student=${id}`"><History :size="16" /> History</RouterLink>
         <button
           v-if="can('student.delete') && data.status === 'active' && !editing"
           class="danger"
@@ -440,7 +441,7 @@ function formatDate(value: string | null | undefined) {
 .hint { font-weight: 400; font-size: 0.82rem; opacity: 0.8; }
 
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-.modal-actions button, .page-actions button {
+.modal-actions button, .page-actions button, .page-actions a {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -451,6 +452,7 @@ function formatDate(value: string | null | undefined) {
   cursor: pointer;
 }
 .secondary { border: 1px solid rgba(148, 163, 184, 0.34); background: none; }
+.page-actions a { color: inherit; text-decoration: none; }
 .primary { border: none; background: var(--brand, #5b4df7); color: #fff; }
 .danger { border: 1px solid rgba(220, 38, 38, 0.35); background: none; color: #b91c1c; }
 .danger:hover { background: rgba(220, 38, 38, 0.07); }

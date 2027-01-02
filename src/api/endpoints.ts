@@ -48,6 +48,9 @@ import type {
   GovernmentField,
   GovernmentSaved,
   GovernmentStudent,
+  HistoryFilters,
+  HistoryPage,
+  HistoryRecord,
   CertificatePaper,
   CertificateStart,
   StudentCard,
@@ -154,6 +157,12 @@ export const government = {
   cbse: (sectionId: string) => api.get<{ columns: string[]; rows: string[][] }>('/government/cbse', { sectionId, file: '1' }),
   yearEnd: (sessionId: string) => api.get<{ session: string; columns: string[]; rows: string[][]; waiting: number }>('/government/year-end', { sessionId }),
   save: (rows: Record<string, unknown>[], how: { dryRun: boolean; blank: 'keep' | 'clear' }) => api.put<GovernmentSaved>('/government/students', { rows, ...how }),
+}
+
+export const history = {
+  list: (filters: HistoryFilters, before?: string) => api.get<HistoryPage>('/history', { ...filters, before }),
+  save: (save: { at: string; byId: string | null }, filters: HistoryFilters) =>
+    api.get<{ total: number; data: HistoryRecord[] }>('/history/save', { ...filters, at: save.at, by: save.byId ?? undefined }),
 }
 
 export const dashboard = {

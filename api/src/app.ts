@@ -34,6 +34,7 @@ import { leaveRoutes } from './modules/leave/routes.js'
 import { lessonRoutes } from './modules/lessons/routes.js'
 import { certificateRoutes } from './modules/certificates/routes.js'
 import { governmentRoutes } from './modules/government/routes.js'
+import { historyRoutes } from './modules/history/routes.js'
 import { AppError, tooManyRequests } from './lib/errors.js'
 import { db } from './db/client.js'
 
@@ -185,6 +186,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(lessonRoutes)
   await app.register(certificateRoutes)
   await app.register(governmentRoutes)
+  await app.register(historyRoutes)
   // fp-style: its onResponse hook must see every route, so it is not encapsulated.
   await alertRoutes(app)
 

@@ -24,7 +24,7 @@ const ADMIN: Permission[] = [
   'attendance.read', 'attendance.mark', 'attendance.correct',
   'fee.read', 'fee.configure', 'fee.collect', 'fee.concession', 'fee.reverse',
   'exam.read', 'exam.configure', 'exam.mark', 'exam.moderate', 'exam.publish',
-  'notice.read', 'notice.write', 'report.read', 'user.manage', 'settings.manage',
+  'notice.read', 'notice.write', 'report.read', 'audit.read', 'user.manage', 'settings.manage',
 ]
 
 function idsFor(permissions: Permission[], roles: RoleKey[] = []) {

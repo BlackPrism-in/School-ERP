@@ -675,6 +675,39 @@ test('the office fills the gaps in the government records, in Excel and by hand'
   expect((await cbse).suggestedFilename()).toBe('CBSE list Class 10 A.xlsx')
 })
 
+test('the principal sees who changed what, and what it was before', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await nav(page, 'history').click()
+  await expect(page.getByRole('heading', { name: 'Change history' })).toBeVisible()
+  const today = page.getByRole('region', { name: 'Today' })
+  const latest = today.getByRole('listitem').filter({ hasText: 'Aarav Mehta' }).first()
+  await expect(latest).toContainText('Student changed')
+  await expect(latest).toContainText('Olivia Martin, Principal')
+  await latest.getByRole('button', { name: /^Show details/ }).click()
+  await expect(latest).toContainText('111122223333')
+  // Said to have changed, never shown.
+  await expect(latest).toContainText('Private, so not shown here')
+  await expect(latest).not.toContainText('Low vision')
+  expect(await scan(page)).toEqual([])
+
+  await page.getByLabel('What').selectOption('Attendance and leave')
+  await expect(today.getByText(/attendance marks? made/i).first()).toBeVisible()
+  await expect(today.getByText('Student changed')).toHaveCount(0)
+  await page.getByLabel('What').selectOption('Sign-ins')
+  await expect(today.getByText('Signed in').first()).toBeVisible()
+  await page.getByLabel('Day', { exact: true }).fill('2026-04-02')
+  await expect(page.getByText('Nothing was changed here on this day.')).toBeVisible()
+  await page.getByRole('button', { name: 'Show everything' }).click()
+  await expect(latest).toBeVisible()
+
+  // One child's own history, from their page.
+  await page.goto('/app/students')
+  await page.getByRole('link', { name: /Aarav Mehta/ }).first().click()
+  await page.getByRole('link', { name: 'History', exact: true }).click()
+  await expect(page.getByText('Every change to Aarav Mehta’s records.')).toBeVisible()
+  await expect(page.getByText('Diya Kapoor')).toHaveCount(0)
+})
+
 test('the office adds next year, moves a class up and switches over', async ({ page }) => {
   await signIn(page, 'admin@e2e.school')
   await page.goto('/app/setup')

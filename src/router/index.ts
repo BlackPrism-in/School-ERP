@@ -142,6 +142,12 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'student.write', title: 'Government records · EduNova' },
       },
       {
+        path: 'history',
+        name: 'history',
+        component: () => import('../views/history/HistoryView.vue'),
+        meta: { permission: 'audit.read', title: 'Change history · EduNova' },
+      },
+      {
         path: 'attendance',
         name: 'attendance',
         component: () => import('../views/attendance/AttendanceRegisterView.vue'),
