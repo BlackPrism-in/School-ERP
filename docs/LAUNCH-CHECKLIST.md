@@ -164,7 +164,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] Banglar Shiksha: no official format could be found. Needs a sample from a school's own sign-in.
   - [ ] Ask a school for CBSE's Class 9 and 11 Excel file, so EduNova can fill that exact file.
   - Left out: the parts for government and aided schools (4.3) and vocational courses (4.4).
-- [x] **D9 A screen showing who changed what.** Built 2 Jan 2027. Needs migration 0027 before the server is deployed.
+- [x] **D9 A screen showing who changed what.** Live since 2 Jan 2027, with migration 0027.
   - "Change history" in the menu for the principal and super admin: who, when, and what it was before and after. Also a "History" button on each student's page.
   - One press of Save is one line. A register of forty children opens up to show each child.
   - It can be narrowed to a subject (fees, marks, attendance and so on), a person or a day. Sign-ins and opened private details have their own lists.
