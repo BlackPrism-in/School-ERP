@@ -20,6 +20,7 @@ describe('login rate limiting', () => {
     // reads the lowered limit.
     process.env.LOGIN_RATE_LIMIT_MAX = '3'
     process.env.LOGIN_RATE_LIMIT_CALLER_MAX = '6'
+    process.env.LOGIN_CODE_RATE_LIMIT_MAX = '5'
     resetEnvCache()
 
     const { buildApp } = await import('../src/app.js')
@@ -30,6 +31,7 @@ describe('login rate limiting', () => {
   afterAll(async () => {
     delete process.env.LOGIN_RATE_LIMIT_MAX
     delete process.env.LOGIN_RATE_LIMIT_CALLER_MAX
+    delete process.env.LOGIN_CODE_RATE_LIMIT_MAX
     resetEnvCache()
     await app.close()
   })
@@ -63,6 +65,20 @@ describe('login rate limiting', () => {
     for (let i = 0; i < 8; i += 1) statuses.push(await from(`198.51.100.${i}`, '203.0.113.50'))
     expect(statuses).toEqual([401, 401, 401, 401, 401, 401, 429, 429])
     expect(await from('198.51.100.99', '203.0.113.51')).toBe(401)
+  })
+
+  it('gives WhatsApp codes more room than passwords, each counted apart', async () => {
+    const send = async (url: string, payload: object, caller: string) =>
+      (await app.inject({ method: 'POST', url, payload, remoteAddress: '203.0.113.20', headers: { 'cf-connecting-ip': caller } })).statusCode
+    const code = { phone: '9000000001', code: '123456' }
+    const codes: number[] = []
+    for (let i = 0; i < 6; i += 1) codes.push(await send('/auth/otp/verify', code, '203.0.113.21'))
+    expect(codes).toEqual([401, 401, 401, 401, 401, 429])
+
+    const password = { email: 'nobody@test.school', password: 'WrongPassword123' }
+    const passwords: number[] = []
+    for (let i = 0; i < 4; i += 1) passwords.push(await send('/auth/login', password, '203.0.113.22'))
+    expect(passwords).toEqual([401, 401, 401, 429])
   })
 
   it('does not count page loads of people already signed in', async () => {

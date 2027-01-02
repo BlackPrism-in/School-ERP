@@ -159,10 +159,12 @@ export async function buildApp(): Promise<FastifyInstance> {
       const allowList = (request: FastifyRequest) =>
         ['/auth/me', '/auth/logout', '/auth/logout-all'].includes(request.url.split('?')[0]!)
 
+      // Counted apart, so the room this leaves cannot be spent on passwords.
+      const byCode = (request: FastifyRequest) => request.url.startsWith('/auth/otp/')
       await scoped.register(rateLimit, {
-        max: env().LOGIN_RATE_LIMIT_MAX,
+        max: (request) => (byCode(request) ? env().LOGIN_CODE_RATE_LIMIT_MAX : env().LOGIN_RATE_LIMIT_MAX),
         timeWindow,
-        keyGenerator: (request) => `${request.ip}:login`,
+        keyGenerator: (request) => `${request.ip}:${byCode(request) ? 'code' : 'login'}`,
         enableDraftSpec: true,
         allowList,
       })

@@ -55,6 +55,12 @@ const schema = z.object({
   /** Per-IP login attempts allowed in LOGIN_RATE_WINDOW_MINUTES, before the throttle. */
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   /**
+   * The same for WhatsApp codes, which take two requests a person. Higher, so a
+   * parents' meeting can sign in on the school's Wi-Fi. Each number still gets
+   * only a few codes an hour, and five wrong tries end a code.
+   */
+  LOGIN_CODE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(60),
+  /**
    * The same, per machine that really opened the connection. Much higher: the
    * website's visitors all arrive through a few of Vercel's machines.
    */

@@ -213,6 +213,7 @@ Environment:
 | `DB_APP_ROLE` | `erp_app` | Leave as-is; this is what enforces RLS |
 | `DB_POOL_MAX` | `10` | Keep below 15, the free database's pool. More did not help much; distance to the database is the limit |
 | `RATE_LIMIT_MAX` | `300` | Requests a minute for one signed-in person |
+| `LOGIN_CODE_RATE_LIMIT_MAX` | `60` | WhatsApp sign-in requests in 5 minutes from one address; two per person |
 | `RATE_LIMIT_ADDRESS_MAX` | `3000` | The same for everyone behind one address |
 
 Everything else has a sensible default. Two guards will stop a bad deploy at

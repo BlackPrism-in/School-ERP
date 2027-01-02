@@ -232,8 +232,8 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - 1,000 spread over an hour: works, about 7 s of waiting per parent on the free server.
   - 100 in one minute: works but slow, about 6 s of waiting, and up to 30 s on the free server's small processor.
   - 1,000 in one minute: fails as hosted today. With the server beside the database: about 1 s each. So B1 comes before the first big fee day.
-  - Fixed on the way: fewer trips to the database per payment, and the request limit now counts each person, not everyone on one Wi-Fi or phone network. Needs the server update, no database change.
-- [ ] Sign-in limit: 10 sign-in requests in 5 minutes for one address is about 5 people. Too few when many parents sign in on the school's Wi-Fi or one phone network. Decide the new limit.
+  - Fixed on the way: fewer trips to the database per payment, and the request limit now counts each person, not everyone on one Wi-Fi or phone network. Live since 2 Jan 2027.
+- [x] Sign-in limit: WhatsApp-code sign-in now allows 60 requests in 5 minutes for one address, about 30 people (was 10, about 5 people). Password sign-in stays at 10. Each number still gets 5 codes an hour, and 5 wrong tries end a code. Built 2 Jan 2027, needs the server update.
 
 ## Phase 4: Grow
 
