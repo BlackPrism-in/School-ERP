@@ -240,7 +240,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Results, 100 parents in one minute: about 1.4 s of waiting each. 200: about 4 s. 300: about 24 s.
   - Results, 1,000 parents in one minute: too many as hosted today, even with a faster processor. Beside the database: about 0.1 s each. So B1 also comes before the first big results day.
   - Until then: publish one class at a time, some minutes apart.
-  - Fixed on the way: a whole class is saved in one trip to the database, not one per child, and sending alerts to a whole school no longer holds up the people using it. Built 2 Jan 2027, needs the server update.
+  - Fixed on the way: a whole class is saved in one trip to the database, not one per child, and sending alerts to a whole school no longer holds up the people using it. Live since 2 Jan 2027.
 
 ## Phase 4: Grow
 
