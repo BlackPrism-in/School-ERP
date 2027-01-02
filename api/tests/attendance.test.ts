@@ -265,6 +265,29 @@ describe('corrections past the edit window', () => {
       reason: 'Medical certificate produced by parent',
     })
   })
+
+  it('writes new marks, changes and corrections in one save, each to its own child', async () => {
+    const [first, second, third] = pupils.map((p) => p.enrolmentId)
+    await save(teacherCookie, { sectionId: fixture.sectionA, date: DAY, entries: [
+      { enrolmentId: first, status: 'absent' }, { enrolmentId: second, status: 'present' },
+    ] })
+    await db()`update attendance_record set marked_at = now() - interval '5 days' where enrolment_id = ${first!}`
+
+    const res = await save(adminCookie, { sectionId: fixture.sectionA, date: DAY, entries: [
+      { enrolmentId: first, status: 'leave', reason: 'Letter from home' },
+      { enrolmentId: second, status: 'late', remarks: 'Bus, “10 min”' },
+      { enrolmentId: third, status: 'half_day', remarks: 'Dentist' },
+    ] })
+    expect(res.json()).toMatchObject({ created: 1, updated: 1, corrected: 1 })
+    expect(await db()`select enrolment_id, status, remarks from attendance_record order by array_position(${[first!, second!, third!]}::uuid[], enrolment_id)`).toEqual([
+      { enrolment_id: first, status: 'leave', remarks: null },
+      { enrolment_id: second, status: 'late', remarks: 'Bus, “10 min”' },
+      { enrolment_id: third, status: 'half_day', remarks: 'Dentist' },
+    ])
+    expect(await db()`select previous_status, new_status, reason from attendance_correction`).toEqual([
+      { previous_status: 'absent', new_status: 'leave', reason: 'Letter from home' },
+    ])
+  })
 })
 
 describe('scope and roster integrity', () => {

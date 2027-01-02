@@ -58,7 +58,7 @@ The gateway, school bank account, guardian identity rules and sample Tally file 
 - [ ] Resolve high/critical dependency findings or document verified non-applicability with an approved exception; make the CI audit gate green.
 - [ ] Add a real restoration exercise for automated, off-site backups; record recovery time and data-loss targets.
 - [ ] Verify deployment settings, tenant role/RLS, email delivery, monitoring, alert routing, incident runbook, and staged rollback in a production-like environment.
-- [ ] Run a load test for fee deadlines, attendance marking and result publication; tune database pool and API limits from measurements.
+- [x] Run a load test for fee deadlines, attendance marking and result publication; tune database pool and API limits from measurements. Done 2 Jan 2027; figures in `LAUNCH-CHECKLIST.md`. The targets are met only with the server beside the database (B1).
 - [ ] Reconcile README, architecture, deployment and production-plan claims with the current code. In particular, CI now exists, email is wired, and staff attendance and leave work on the website and in the app.
 
 ## Release 1 — school-year launch: web, Android and iOS

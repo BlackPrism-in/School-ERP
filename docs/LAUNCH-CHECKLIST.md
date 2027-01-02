@@ -233,7 +233,14 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - 100 in one minute: works but slow, about 6 s of waiting, and up to 30 s on the free server's small processor.
   - 1,000 in one minute: fails as hosted today. With the server beside the database: about 1 s each. So B1 comes before the first big fee day.
   - Fixed on the way: fewer trips to the database per payment, and the request limit now counts each person, not everyone on one Wi-Fi or phone network. Live since 2 Jan 2027.
-- [x] Sign-in limit: WhatsApp-code sign-in now allows 60 requests in 5 minutes for one address, about 30 people (was 10, about 5 people). Password sign-in stays at 10. Each number still gets 5 codes an hour, and 5 wrong tries end a code. Built 2 Jan 2027, needs the server update.
+- [x] Sign-in limit: WhatsApp-code sign-in now allows 60 requests in 5 minutes for one address, about 30 people (was 10, about 5 people). Password sign-in stays at 10. Each number still gets 5 codes an hour, and 5 wrong tries end a code. Live since 2 Jan 2027.
+- [x] Load test: the 8:30 register, mark entry and results day. Done 2 Jan 2027 on a copy with 1,200 children, 40 classes and 40 teachers. Every child was marked once as the teacher marked them, no absence alert was repeated, and every parent saw only their own child. Times below are for the free server, then with the server beside the database.
+  - 40 teachers in one minute, two classes each: saving a class takes about 1.3 s, then 0.1 s.
+  - 40 teachers saving marks in one minute: about 1 s. Not measured beside the database.
+  - Results, 100 parents in one minute: about 1.4 s of waiting each. 200: about 4 s. 300: about 24 s.
+  - Results, 1,000 parents in one minute: too many as hosted today, even with a faster processor. Beside the database: about 0.1 s each. So B1 also comes before the first big results day.
+  - Until then: publish one class at a time, some minutes apart.
+  - Fixed on the way: a whole class is saved in one trip to the database, not one per child, and sending alerts to a whole school no longer holds up the people using it. Built 2 Jan 2027, needs the server update.
 
 ## Phase 4: Grow
 

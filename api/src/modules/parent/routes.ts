@@ -267,8 +267,8 @@ export async function parentRoutes(app: FastifyInstance) {
     const { user } = request.requirePrincipal()
     const { studentId } = idParam.parse(request.params)
     return request.tx(async (tx) => {
-      const child = await childOf(tx, user.userId, studentId)
-      const rows = await tx<
+      // Asked together; a child who is not theirs refuses the lot.
+      const [child, rows] = await Promise.all([childOf(tx, user.userId, studentId), tx<
         {
           examId: string; name: string; sessionName: string; className: string; publishedAt: Date | null
           obtained: string; maxMarks: string; percentage: string | null; grade: string | null
@@ -290,12 +290,12 @@ export async function parentRoutes(app: FastifyInstance) {
                   where es.exam_id = ex.id
                ), '[]'::json) as subjects
           from exam_result r
-          join enrolment e on e.id = r.enrolment_id and e.student_id = ${child.studentId}
+          join enrolment e on e.id = r.enrolment_id and e.student_id = ${studentId}
           join exam ex on ex.id = r.exam_id and ex.status in ('published', 'locked')
           join academic_session ses on ses.id = ex.session_id
           join class_level cl on cl.id = ex.class_level_id
          order by ex.published_at desc nulls last
-      `
+      `])
       return {
         child,
         data: rows.map((r) => ({
@@ -313,8 +313,10 @@ export async function parentRoutes(app: FastifyInstance) {
     const { user } = request.requirePrincipal()
     const { studentId, examId } = idParam.extend({ examId: z.string().uuid() }).parse(request.params)
     return request.tx(async (tx) => {
-      const child = await childOf(tx, user.userId, studentId)
-      const card = await examCards(tx, examId, 'report', tx`e.student_id = ${child.studentId}`, { rank: false })
+      const [, card] = await Promise.all([
+        childOf(tx, user.userId, studentId),
+        examCards(tx, examId, 'report', tx`e.student_id = ${studentId}`, { rank: false }),
+      ])
       if (!card.students.length) throw notFound('No result for this exam.')
       return card
     })

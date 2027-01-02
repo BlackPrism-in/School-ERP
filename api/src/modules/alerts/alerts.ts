@@ -175,8 +175,17 @@ export async function sendWaitingAlerts(tenantId: string): Promise<number> {
       return { outcome: reply.result === 'retry' && alert.attempts < MAX_ATTEMPTS ? null : 'failed', problem: reply.problem }
     }
 
-    await Promise.all(batch.map(async (alert) => {
-      const gone: string[] = []
+    const gone: string[] = []
+    const ended: { id: string; outcome: string | null; problem: string | null; whatsapp_id: string | null }[] = []
+    const record = (rows: typeof ended) => inSchool((tx) => tx`
+      update alert a set outcome = r.outcome, problem = r.problem,
+             finished_at = case when r.outcome is not null then now() end,
+             whatsapp_id = r.whatsapp_id,
+             whatsapp_status = case when r.outcome = 'whatsapp' then 'accepted' end
+        from jsonb_to_recordset(${tx.json(rows)}::jsonb) as r(id uuid, outcome text, problem text, whatsapp_id text)
+       where a.id = r.id
+    `)
+    const results = await Promise.allSettled(batch.map(async (alert) => {
       const app = await push(alert, devices.filter((d) => d.user_id === alert.user_id), gone)
       const ending: Ending =
         app === 'sent'
@@ -184,16 +193,16 @@ export async function sendWaitingAlerts(tenantId: string): Promise<number> {
           : (await byWhatsApp(alert)) ??
             (app === 'none' ? { outcome: 'no_device' } : { outcome: alert.attempts >= MAX_ATTEMPTS ? 'failed' : null, problem: 'Their phone could not be reached.' })
       if (ending.outcome === 'sent' || ending.outcome === 'whatsapp') sent += 1
-      await inSchool(async (tx) => {
-        if (gone.length) await tx`delete from device where id in ${tx(gone)}`
-        await tx`
-          update alert set outcome = ${ending.outcome}, problem = ${ending.problem ?? null},
-                 finished_at = ${ending.outcome ? tx`now()` : tx`null`},
-                 whatsapp_id = ${ending.whatsappId ?? null},
-                 whatsapp_status = ${ending.outcome === 'whatsapp' ? 'accepted' : null}
-           where id = ${alert.id}
-        `
-      })
+      const row = { id: alert.id, outcome: ending.outcome, problem: ending.problem ?? null, whatsapp_id: ending.whatsappId ?? null }
+      // At once: Meta may report on it any moment, and a second WhatsApp would
+      // not replace the first. The rest wait for each other, so that sending to
+      // a whole school does not take every connection from the people using it.
+      if (ending.outcome === 'whatsapp') await record([row])
+      else ended.push(row)
     }))
+    if (ended.length) await record(ended)
+    if (gone.length) await inSchool((tx) => tx`delete from device where id in ${tx(gone)}`)
+    const failed = results.find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
   }
 }

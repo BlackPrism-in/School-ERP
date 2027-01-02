@@ -264,7 +264,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 - [x] R0-OPS-2 Uptime monitor on web + `/health`
 - [ ] ⛔ R0-OPS-3 Off-site backup + **restore drill**, with recovery time and data-loss window recorded
 - [ ] R0-OPS-4 Incident + rollback runbook
-- [ ] ⚡ **R0-PERF-1** k6 load test (fee deadline, attendance burst, result publish); record p95 against Section 6
+- [x] ⚡ **R0-PERF-1** Load test (fee deadline, attendance burst, result publish). Done 2 Jan 2027 with our own script, not k6. With the server beside the database, at half a processor: p95 0.15 s or less to read, 0.13 s to save a register, no errors. On today's free hosting the targets are not met: p95 2 s to save a register. Figures in `LAUNCH-CHECKLIST.md`
 
 **Docs**
 - [ ] R0-DOC-1 README/ARCHITECTURE match the code (CI exists, email wired, staff leave not built)

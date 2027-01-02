@@ -97,11 +97,14 @@ not after.
 ### 1.4 Load test — **half a day**
 
 Two days a year decide whether this system embarrasses the school: **fee
-deadline day** and **results publication day**. A k6 script for both:
+deadline day** and **results publication day**. The plan was:
 
 - 300 concurrent parents hitting `/fees/student/:id`
 - 40 staff saving registers simultaneously at 08:30
 - Results publication for a 200-student class
+
+Done 2 Jan 2027, along with parents paying; the figures are in
+`LAUNCH-CHECKLIST.md`. Run it again after moving the server.
 
 Target: p95 under 500ms, no errors, no connection-pool exhaustion. If the pool
 saturates, `DB_POOL_MAX` and the host's instance size are the knobs.

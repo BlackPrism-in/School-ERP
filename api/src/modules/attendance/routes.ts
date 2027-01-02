@@ -81,16 +81,23 @@ async function loadSectionForDate(
   sectionId: string,
   date: string,
 ): Promise<{ section: SectionContext; holiday: { name: string } | null }> {
-  const [section] = await tx<SectionContext[]>`
-    select sec.id, sec.session_id, sec.name,
-           cl.name as class_name,
-           s.name as session_name, s.start_date, s.end_date,
-           to_char(${schoolDate(tx)}, 'YYYY-MM-DD') as today
-      from section sec
-      join class_level cl on cl.id = sec.class_level_id
-      join academic_session s on s.id = sec.session_id
-     where sec.id = ${sectionId} and sec.deleted_at is null
-  `
+  const [[section], [holiday]] = await Promise.all([
+    tx<SectionContext[]>`
+      select sec.id, sec.session_id, sec.name,
+             cl.name as class_name,
+             s.name as session_name, s.start_date, s.end_date,
+             to_char(${schoolDate(tx)}, 'YYYY-MM-DD') as today
+        from section sec
+        join class_level cl on cl.id = sec.class_level_id
+        join academic_session s on s.id = sec.session_id
+       where sec.id = ${sectionId} and sec.deleted_at is null
+    `,
+    tx<{ name: string }[]>`
+      select name from holiday
+       where session_id = (select session_id from section where id = ${sectionId}) and date = ${date}
+         and applies_to in ('all', 'students')
+    `,
+  ])
   if (!section) throw notFound('No such section.')
 
   if (date < toDateOnly(section.start_date) || date > toDateOnly(section.end_date)) {
@@ -103,12 +110,6 @@ async function loadSectionForDate(
   if (date > section.today) {
     throw badRequest('Attendance cannot be recorded for a future date.', 'future_date')
   }
-
-  const [holiday] = await tx<{ name: string }[]>`
-    select name from holiday
-     where session_id = ${section.session_id} and date = ${date}
-       and applies_to in ('all', 'students')
-  `
 
   return { section, holiday: holiday ?? null }
 }
@@ -267,18 +268,15 @@ export async function attendanceRoutes(app: FastifyInstance) {
       let corrected = 0
       const nowAbsent: string[] = []
       const noLongerAbsent: string[] = []
+      // Written together at the end: one trip to the database, not one a child.
+      const fresh: { enrolment_id: string; status: Status; remarks: string | null }[] = []
+      const changes: (() => Promise<unknown>)[] = []
 
       for (const entry of body.entries) {
         const prior = byEnrolment.get(entry.enrolmentId)
 
         if (!prior) {
-          await tx`
-            insert into attendance_record (tenant_id, session_id, enrolment_id, date,
-                                           period_id, status, remarks, marked_by)
-            values (app_current_tenant(), ${section.session_id}, ${entry.enrolmentId},
-                    ${body.date}, ${body.periodId ?? null}, ${entry.status},
-                    ${entry.remarks ?? null}, ${principal.user.userId})
-          `
+          fresh.push({ enrolment_id: entry.enrolmentId, status: entry.status, remarks: entry.remarks ?? null })
           created += 1
           if (entry.status === 'absent') nowAbsent.push(entry.enrolmentId)
           continue
@@ -307,26 +305,38 @@ export async function attendanceRoutes(app: FastifyInstance) {
             )
           }
 
-          await tx`
+          const reason = entry.reason
+          changes.push(() => tx`
             insert into attendance_correction (tenant_id, attendance_record_id, previous_status,
                                                new_status, reason, corrected_by)
             values (app_current_tenant(), ${prior.id}, ${prior.status}, ${entry.status},
-                    ${entry.reason}, ${principal.user.userId})
-          `
+                    ${reason}, ${principal.user.userId})
+          `.execute())
           corrected += 1
         } else {
           updated += 1
         }
 
-        await tx`
+        changes.push(() => tx`
           update attendance_record
              set status = ${entry.status},
                  remarks = ${entry.remarks ?? null},
                  marked_by = ${principal.user.userId},
                  marked_at = clock_timestamp()
            where id = ${prior.id}
-        `
+        `.execute())
       }
+
+      if (fresh.length) {
+        changes.push(() => tx`
+          insert into attendance_record (tenant_id, session_id, enrolment_id, date,
+                                         period_id, status, remarks, marked_by)
+          select app_current_tenant(), ${section.session_id}, r.enrolment_id,
+                 ${body.date}, ${body.periodId ?? null}, r.status, r.remarks, ${principal.user.userId}
+            from jsonb_to_recordset(${tx.json(fresh)}::jsonb) as r(enrolment_id uuid, status text, remarks text)
+        `.execute())
+      }
+      await Promise.all(changes.map((write) => write()))
 
       // Parents hear about today only, never about an old register being tidied.
       if (body.date === today && !body.periodId) {

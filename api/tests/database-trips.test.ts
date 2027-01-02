@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { closeDb, db } from '../src/db/client.js'
 import { env, resetEnvCache } from '../src/env.js'
-import { createUser, login, makeApp, resetSchool } from './helpers.js'
+import { createStudentWithEnrolment, createUser, login, makeApp, resetSchool, type Fixture } from './helpers.js'
 
 /**
  * The database can be a long way from the server, so what makes a page slow is
@@ -15,9 +15,10 @@ let relay: Server
 let trips = 0
 const direct = process.env.DATABASE_URL
 let cookie: string
+let fixture: Fixture
 
 beforeAll(async () => {
-  const fixture = await resetSchool()
+  fixture = await resetSchool()
   await createUser({ tenantId: fixture.tenantId, email: 'admin@test.school', role: 'admin' })
 
   const target = new URL(env().DATABASE_URL)
@@ -75,6 +76,28 @@ it('checks who is asking in one question, inside one transaction', async () => {
 it('opens a simple page, and the dashboard, in six', async () => {
   expect(await tripsFor('/students')).toBeLessThanOrEqual(6)
   expect(await tripsFor('/dashboard/summary')).toBeLessThanOrEqual(6)
+})
+
+it('saves a whole class in as many as one child', async () => {
+  const pupils: { enrolmentId: string }[] = []
+  for (let n = 1; n <= 12; n += 1) {
+    pupils.push(await createStudentWithEnrolment({ fixture, admissionNo: `T-${n}`, firstName: `Pupil ${n}`, sectionId: fixture.sectionA }))
+  }
+  const save = async (date: string, count: number, status: string) => {
+    trips = 0
+    const res = await app.inject({
+      method: 'POST', url: '/attendance/register', headers: { cookie },
+      payload: { sectionId: fixture.sectionA, date, entries: pupils.slice(0, count).map((p) => ({ enrolmentId: p.enrolmentId, status })) },
+    })
+    expect(res.statusCode).toBe(200)
+    return trips
+  }
+  // Each shape once first, as above.
+  for (const count of [1, 12]) await save(`2026-07-0${count === 1 ? 1 : 2}`, count, 'present')
+  const one = await save('2026-07-06', 1, 'present')
+  expect(await save('2026-07-07', 12, 'present')).toBeLessThanOrEqual(one)
+  await save('2026-07-07', 12, 'late')
+  expect(await save('2026-07-07', 12, 'absent')).toBeLessThanOrEqual(one + 1)
 })
 
 it('still asks every time, so losing a role or the account counts at once', async () => {

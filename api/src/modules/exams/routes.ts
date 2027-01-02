@@ -400,26 +400,29 @@ export async function examRoutes(app: FastifyInstance) {
             'absent_with_marks',
           )
         }
-
-        // The validate_mark trigger enforces the maxima; this writes and lets
-        // the database be the authority.
-        await tx`
-          insert into mark (tenant_id, exam_subject_id, enrolment_id, is_absent,
-                            theory_marks, practical_marks, objective_marks, status, entered_by)
-          values (app_current_tenant(), ${examSubjectId}, ${entry.enrolmentId}, ${entry.isAbsent},
-                  ${entry.isAbsent ? null : entry.theoryMarks ?? null},
-                  ${entry.isAbsent ? null : entry.practicalMarks ?? null},
-                  ${entry.isAbsent ? null : entry.objectiveMarks ?? null},
-                  'draft', ${principal.user.userId})
-          on conflict (exam_subject_id, enrolment_id) do update
-             set is_absent = excluded.is_absent,
-                 theory_marks = excluded.theory_marks,
-                 practical_marks = excluded.practical_marks,
-                 objective_marks = excluded.objective_marks,
-                 entered_by = excluded.entered_by,
-                 entered_at = now()
-        `
       }
+
+      // The validate_mark trigger enforces the maxima; this writes and lets
+      // the database be the authority. The whole class goes in one trip.
+      const sheet = body.entries.map((e) => ({
+        enrolment_id: e.enrolmentId, is_absent: e.isAbsent,
+        theory: e.theoryMarks ?? null, practical: e.practicalMarks ?? null, objective: e.objectiveMarks ?? null,
+      }))
+      await tx`
+        insert into mark (tenant_id, exam_subject_id, enrolment_id, is_absent,
+                          theory_marks, practical_marks, objective_marks, status, entered_by)
+        select app_current_tenant(), ${examSubjectId}, r.enrolment_id, r.is_absent,
+               r.theory, r.practical, r.objective, 'draft', ${principal.user.userId}
+          from jsonb_to_recordset(${tx.json(sheet)}::jsonb)
+            as r(enrolment_id uuid, is_absent boolean, theory numeric, practical numeric, objective numeric)
+        on conflict (exam_subject_id, enrolment_id) do update
+           set is_absent = excluded.is_absent,
+               theory_marks = excluded.theory_marks,
+               practical_marks = excluded.practical_marks,
+               objective_marks = excluded.objective_marks,
+               entered_by = excluded.entered_by,
+               entered_at = now()
+      `
 
       return { saved: body.entries.length }
     })
