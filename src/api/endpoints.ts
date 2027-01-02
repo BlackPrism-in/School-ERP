@@ -44,6 +44,10 @@ import type {
   Certificate,
   CertificateInput,
   CertificateKind,
+  GovernmentClass,
+  GovernmentField,
+  GovernmentSaved,
+  GovernmentStudent,
   CertificatePaper,
   CertificateStart,
   StudentCard,
@@ -140,6 +144,16 @@ export const certificates = {
   issue: (studentId: string, input: CertificateInput) => api.post<{ id: string; number: string }>(`/students/${studentId}/certificates`, input),
   cancel: (id: string, reason: string) => api.post<{ id: string }>(`/certificates/${id}/cancel`, { reason }),
   idCards: (query: { sectionId?: string; studentId?: string }) => api.get<{ school: SchoolProfile; data: StudentCard[] }>('/id-cards', query),
+}
+
+export const government = {
+  classes: () => api.get<{ form: string; fields: GovernmentField[]; school: SchoolProfile; data: GovernmentClass[] }>('/government'),
+  /** [file] when it is for a copy to keep, which the school's records note. */
+  students: (sectionId?: string, file = false) =>
+    api.get<{ form: string; fields: GovernmentField[]; data: GovernmentStudent[] }>('/government/students', { sectionId, file: file ? '1' : undefined }),
+  cbse: (sectionId: string) => api.get<{ columns: string[]; rows: string[][] }>('/government/cbse', { sectionId, file: '1' }),
+  yearEnd: (sessionId: string) => api.get<{ session: string; columns: string[]; rows: string[][]; waiting: number }>('/government/year-end', { sessionId }),
+  save: (rows: Record<string, unknown>[], how: { dryRun: boolean; blank: 'keep' | 'clear' }) => api.put<GovernmentSaved>('/government/students', { rows, ...how }),
 }
 
 export const dashboard = {

@@ -148,13 +148,22 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - The principal also sees which classes have no plan for the week. Drafts stay private to the teachers of that subject.
   - On the website and in the app. Parents and students don't see plans.
   - Not yet: files on a plan, and marking what was really taught.
-- [x] **D8 Certificates and ID cards** (R2-4). Transfer and bonafide certificates with their own numbers, a register, and student ID cards with a photo. Built 2 Jan 2027. Needs migration 0025 before the server is deployed.
+- [x] **D8 Certificates and ID cards** (R2-4). Transfer and bonafide certificates with their own numbers, a register, and student ID cards with a photo. Live since 2 Jan 2027, with migration 0025.
   - Only the principal's office can issue one. It can't be edited afterwards, only cancelled with a reason, and the number is not used again.
   - Unpaid fees are shown before issuing but never stop a transfer certificate and are not printed on it (RTE Act 2009, section 5).
   - The school should compare the printout with its own form: the CBSE and West Bengal layouts could not be confirmed from official pages. Extra lines can be added for anything missing.
   - The school fills in its board, affiliation number and UDISE code once, in School setup.
   - Later: staff ID cards, parents asking for a certificate from the app.
-- [ ] **Government exports** (R2-5).
+- [x] **Government records** (R2-5). UDISE+, APAAR and CBSE. Built 2 Jan 2027. Needs migration 0026 before the server is deployed.
+  - None of the three takes a file made by other software, so EduNova gives the answers in the form's order with its codes. UDISE+ is typed on its own pages (its "import" moves one student at a time). CBSE takes only the Excel file a school downloads after signing in, for Classes 9 and 11; Classes 10 and 12 are typed.
+  - The office sees which students have gaps, class by class, and fills them in one by one or all at once in Excel, with lists to pick from in the cells. The file is checked first and saved whole or not at all.
+  - An end-of-year list with each student's result, marks and days attended, for the "Progression" page of UDISE+.
+  - A CBSE list for Classes 9 to 12 that points out short forms, titles and repeated names before they are printed on a certificate.
+  - Aadhaar numbers are not stored. Disability details are for the office only, and each time they are read or downloaded is recorded.
+  - It follows the official 2025-26 form, the newest found. Compare it with the 2026-27 form when a school has it. The list is in `api/src/modules/government/fields.ts`.
+  - [ ] Banglar Shiksha: no official format could be found. Needs a sample from a school's own sign-in.
+  - [ ] Ask a school for CBSE's Class 9 and 11 Excel file, so EduNova can fill that exact file.
+  - Left out: the parts for government and aided schools (4.3) and vocational courses (4.4).
 - [ ] **D9 A screen showing who changed what.** The records exist; the principal can't see them.
 
 ## Phase 2: Pilot school

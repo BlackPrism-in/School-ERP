@@ -207,7 +207,7 @@ export async function guardianRoutes(app: FastifyInstance) {
                 ${body.isGranted}, ${body.noticeVersion},
                 ${body.isGranted ? new Date().toISOString() : null},
                 ${body.isGranted ? null : new Date().toISOString()},
-                ${body.evidence ? JSON.stringify(body.evidence) : null}::jsonb,
+                ${body.evidence ? tx.json(body.evidence as never) : null},
                 ${principal.user.userId})
         returning id
       `

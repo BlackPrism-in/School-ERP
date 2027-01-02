@@ -637,7 +637,7 @@ export type CertificatePaper = Certificate & {
 }
 export type CertificateStart = FamilyNames & {
   today: string
-  student: { id: string; name: string; admissionNo: string; dateOfBirth: string | null; admissionDate: string | null; status: string; category: string | null; nationality: string | null }
+  student: { id: string; name: string; admissionNo: string; dateOfBirth: string | null; admissionDate: string | null; status: string; category: string | null; nationality: string | null; /** Missing from an older server. */ pen?: string | null }
   place: { className: string; sectionName: string; sessionName: string; isCurrent: boolean } | null
   subjects: string[]
   lastExam: { name: string; outcome: string } | null
@@ -732,4 +732,40 @@ export type StaffMonth = MonthHead & {
 export type MyStaffMonth = MonthHead & StaffCount & {
   onStaff: boolean
   data: { date: string; status: StaffStatus; checkIn: string | null; checkOut: string | null; note: string | null }[]
+}
+
+// ---------------------------------------------------- government records
+
+export type GovernmentField = {
+  key: string
+  label: string
+  /** The question's number on the UDISE+ form. */
+  ref?: string
+  group: 'student' | 'family' | 'school'
+  choices?: [code: number, label: string][]
+  date?: true
+  help?: string
+  editable: boolean
+}
+export type GovernmentStudent = {
+  id: string
+  name: string
+  className: string
+  sectionName: string
+  cells: Record<string, string>
+  /** Fields UDISE+ would still be waiting for. */
+  missing: string[]
+  /** Answered by another record, so not typed here. */
+  locked: string[]
+}
+export type GovernmentClass = { sectionId: string; className: string; sectionName: string; students: number; ready: number; withoutPen: number; cbse: boolean }
+export type GovernmentSaved = {
+  dryRun: boolean
+  saved: number
+  students: number
+  answers: number
+  problemRows: number
+  problems: { row: number; field: string; message: string }[]
+  truncatedProblems: number
+  warnings: { row: number; message: string }[]
 }

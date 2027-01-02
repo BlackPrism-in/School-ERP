@@ -130,6 +130,18 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'student.write', title: 'Certificates and ID cards · EduNova' },
       },
       {
+        path: 'government',
+        name: 'government',
+        component: () => import('../views/government/GovernmentView.vue'),
+        meta: { permission: 'student.write', title: 'Government records · EduNova' },
+      },
+      {
+        path: 'government/:sectionId',
+        name: 'government-class',
+        component: () => import('../views/government/GovernmentClassView.vue'),
+        meta: { permission: 'student.write', title: 'Government records · EduNova' },
+      },
+      {
         path: 'attendance',
         name: 'attendance',
         component: () => import('../views/attendance/AttendanceRegisterView.vue'),

@@ -342,7 +342,8 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 - [x] R2-2 Homework/diary with attachments and parent acknowledgement
 - [x] R2-3 Timetable + substitutions with conflict checks
 - [x] R2-4 TC, bonafide, ID cards with approval and audit
-- [ ] R2-5 UDISE+, APAAR, CBSE LOC, **Banglar Shiksha** exports (from current official specs + school samples)
+- [x] R2-5 UDISE+, APAAR and CBSE records (from the official forms)
+- [ ] R2-5b **Banglar Shiksha** (needs a sample from a school)
 - [ ] R2-6 Principal analytics
 
 ### Release 3: operations (Jul → Sep 2027)

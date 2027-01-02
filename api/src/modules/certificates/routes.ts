@@ -48,14 +48,15 @@ const PARENT = { father: 'fatherName', mother: 'motherName', guardian: 'guardian
 
 type Person = {
   id: string; name: string; admissionNo: string; dateOfBirth: string | null; admissionDate: string | null
-  status: string; category: string | null; nationality: string | null
+  status: string; category: string | null; nationality: string | null; pen: string | null
+  motherName: string | null; fatherName: string | null; guardianName: string | null
 }
 
 async function loadStudent(tx: Tx, id: string): Promise<Person> {
   const [student] = await tx<Person[]>`
     select id, concat_ws(' ', first_name, last_name) as name, admission_no as "admissionNo",
            to_char(date_of_birth, 'YYYY-MM-DD') as "dateOfBirth", to_char(admission_date, 'YYYY-MM-DD') as "admissionDate",
-           status, category, nationality
+           status, category, nationality, pen, mother_name as "motherName", father_name as "fatherName", guardian_name as "guardianName"
       from student where id = ${id} and deleted_at is null
   `
   if (!student) throw notFound('No such student.')
@@ -150,7 +151,8 @@ export async function certificateRoutes(app: FastifyInstance) {
           from student_guardian sg join guardian g on g.id = sg.guardian_id and g.deleted_at is null
          where sg.student_id = ${id} order by sg.is_primary_contact desc, sg.created_at
       `
-      const names = { fatherName: '', motherName: '', guardianName: '' }
+      // The admission register's spelling, when the school has given it.
+      const names = { fatherName: student.fatherName ?? '', motherName: student.motherName ?? '', guardianName: student.guardianName ?? '' }
       for (const p of parents) names[PARENT[p.relation]] ||= p.name
 
       const [subjects, [exam], [days], [due]] = await Promise.all([

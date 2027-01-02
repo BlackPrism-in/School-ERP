@@ -70,6 +70,7 @@ test.describe('signed-in pages', () => {
     ['student import', '/app/students/import'],
     ['certificates', '/app/certificates'],
     ['ID cards', '/app/id-cards'],
+    ['government records', '/app/government'],
     ['account security', '/app/security'],
   ]
 

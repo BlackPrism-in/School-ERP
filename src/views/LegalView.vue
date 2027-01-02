@@ -33,6 +33,7 @@ const pages: Record<string, Page> = {
         title: 'What is stored',
         list: [
           'Students: name, admission number, date of birth, class, address, attendance, marks, fees, and blood group or medical notes if the school records them.',
+          'For government forms (UDISE+, APAAR and the exam board), if the school fills them in: social category, minority group, mother tongue, nationality, whether the family is below the poverty line, any disability, and the student’s PEN and APAAR ID. Aadhaar numbers are not stored.',
           'Parents and guardians: name, mobile number, relationship to the child, and email if given.',
           'Staff: name, mobile number, role, classes taught, and email if given.',
           'Sign-ins and changes: time, internet address, browser or app, and which records were changed by whom.',
@@ -44,7 +45,7 @@ const pages: Record<string, Page> = {
       },
       {
         title: 'Who can see it',
-        body: ['Teachers see their own classes. Parents see their own children. The school office and accounts staff see what their work needs. Each school’s records are kept apart from every other school’s.'],
+        body: ['Teachers see their own classes. Parents see their own children. The school office and accounts staff see what their work needs. Details kept for government forms are seen by the school office only, and it is the school that gives them to the government. Each school’s records are kept apart from every other school’s.'],
       },
       {
         title: 'Companies that help us run EduNova',

@@ -180,7 +180,10 @@ function formatDate(value: string | null | undefined) {
     <template v-if="!editing">
       <StudentPhoto :student-id="id" :student-name="fullName" :photo-id="data.photoId" />
       <article class="panel">
-        <div class="panel-head"><div><h3>Personal details</h3></div></div>
+        <div class="panel-head">
+          <div><h3>Personal details</h3></div>
+          <RouterLink v-if="can('student.write') && currentEnrolment" class="text-action" :to="`/app/government/${currentEnrolment.sectionId}?student=${id}`">Government details</RouterLink>
+        </div>
         <dl class="detail-grid">
           <div><dt>Date of birth</dt><dd>{{ formatDate(data.dateOfBirth) }}</dd></div>
           <div><dt>Gender</dt><dd class="cap">{{ data.gender ?? '—' }}</dd></div>
@@ -373,6 +376,8 @@ function formatDate(value: string | null | undefined) {
   font-size: 0.83rem;
   font-weight: 600;
   cursor: pointer;
+  color: inherit;
+  text-decoration: none;
 }
 .history { list-style: none; margin: 14px 0 0; padding: 12px 0 0; border-top: 1px solid rgba(148,163,184,0.16); font-size: 0.84rem; opacity: 0.8; }
 .history li { padding: 3px 0; }

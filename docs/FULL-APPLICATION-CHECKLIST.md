@@ -111,7 +111,7 @@ The gateway, school bank account, guardian identity rules and sample Tally file 
 - [ ] Add homework/diary with attachments, teacher publishing, parent acknowledgement and search.
 - [ ] Add timetable, substitutions, teacher/class conflict checks and mobile views.
 - [ ] Add TC, bonafide and ID-card generation with templates, approval and audit trail.
-- [ ] Build UDISE+, APAAR, CBSE and Banglar Shiksha exports only from current official specifications and school-validated samples; version each export format.
+- [ ] Build UDISE+, APAAR, CBSE and Banglar Shiksha exports only from current official specifications and school-validated samples; version each export format. (UDISE+, APAAR and CBSE done from the official forms; Banglar Shiksha waits for a school's sample.)
 - [ ] Add principal analytics: collection trend, dues, attendance, academic outcomes and exportable drill-down, scoped by school/branch.
 
 ## Release 3 — admissions and operations

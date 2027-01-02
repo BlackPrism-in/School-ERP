@@ -52,12 +52,17 @@ export const readRelation = (text: string | undefined) => (text ? RELATIONS[text
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii']
 
 /** "Class VI", "Std. 6", "6th" and "6" are all the same class. */
-function classKey(name: string): string {
+export function classKey(name: string): string {
   const lower = latinDigits(name.trim().toLowerCase())
   const bare = lower.replace(/^(class|grade|standard|std|cl)(?![a-z])[\s.\-–:]*/, '') || lower
   const [first = '', ...rest] = bare.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
   const roman = ROMAN.indexOf(first)
   return [roman >= 0 ? String(roman + 1) : first.replace(/^0*(\d+)(st|nd|rd|th)?$/, '$1'), ...rest].join(' ')
+}
+/** 1 to 12, or nothing for nursery and the like. */
+export function classNumber(name: string): number | null {
+  const n = Number(/^\d+/.exec(classKey(name))?.[0])
+  return n >= 1 && n <= 12 ? n : null
 }
 const sectionKey = (name: string) => name.trim().toLowerCase().replace(/^(section|sec)(?![a-z])[\s.\-–:]*/, '')
 

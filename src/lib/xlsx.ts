@@ -162,6 +162,8 @@ export type NewSheet = {
   widths?: number[]
   /** The empty cells are for numbers, so Excel can add them up. */
   numbers?: boolean
+  /** Answers to pick from, by column counted from 0. Anything else can still be typed. */
+  lists?: Record<number, string[]>
 }
 
 /**
@@ -182,13 +184,22 @@ export function writeWorkbook(sheet: NewSheet): Uint8Array {
   const width = (i: number) => sheet.widths?.[i] ?? 18
   const top = sheet.header ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${sheet.header}" topLeftCell="A${sheet.header + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : ''
   const file = (body: string) => strToU8(HEAD + body)
+  // Each list is a column of a second sheet: Excel takes only short ones written in place.
+  const lists = Object.entries(sheet.lists ?? {})
+  const longest = Math.max(0, ...lists.map(([, l]) => l.length))
+  const answers = Array.from({ length: longest }, (_, r) => `<row r="${r + 1}">${lists.map(([, l], c) => (l[r] ? `<c r="${letter(c)}${r + 1}" t="inlineStr"><is><t>${esc(l[r])}</t></is></c>` : '')).join('')}</row>`).join('')
+  const first = (sheet.header ?? 0) + 1
+  const last = Math.max(first, sheet.rows.length)
+  const picks = lists.map(([c, l], i) => `<dataValidation type="list" allowBlank="1" sqref="${letter(Number(c))}${first}:${letter(Number(c))}${last}"><formula1>Answers!$${letter(i)}$1:$${letter(i)}$${l.length}</formula1></dataValidation>`).join('')
+  const second = lists.length > 0
   return zipSync({
-    '[Content_Types].xml': file('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+    '[Content_Types].xml': file('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + (second ? '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' : '') + '</Types>'),
     '_rels/.rels': file(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
-    'xl/workbook.xml': file(`<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="${esc(sheet.name.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`),
-    'xl/_rels/workbook.xml.rels': file(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`),
+    'xl/workbook.xml': file(`<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="${esc(sheet.name.replace(/[[\]:*?/\\]/g, ' ').slice(0, 31))}" sheetId="1" r:id="rId1"/>${second ? '<sheet name="Answers" sheetId="2" r:id="rId3"/>' : ''}</sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': file(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/>${second ? `<Relationship Id="rId3" Type="${REL}/worksheet" Target="worksheets/sheet2.xml"/>` : ''}</Relationships>`),
     'xl/styles.xml': file(`<styleSheet xmlns="${MAIN}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`),
-    'xl/worksheets/sheet1.xml': file(`<worksheet xmlns="${MAIN}">${top}<cols>${Array.from({ length: cols }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i)}" customWidth="1"${sheet.numbers ? '' : ' style="2"'}/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData></worksheet>`),
+    'xl/worksheets/sheet1.xml': file(`<worksheet xmlns="${MAIN}">${top}<cols>${Array.from({ length: cols }, (_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i)}" customWidth="1"${sheet.numbers ? '' : ' style="2"'}/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData>${second ? `<dataValidations count="${lists.length}">${picks}</dataValidations>` : ''}</worksheet>`),
+    ...(second ? { 'xl/worksheets/sheet2.xml': file(`<worksheet xmlns="${MAIN}"><sheetData>${answers}</sheetData></worksheet>`) } : {}),
   })
 }
 

@@ -38,7 +38,7 @@ watch(data, (d) => {
   if (!d) return
   Object.assign(form.value, {
     fatherName: d.fatherName, motherName: d.motherName, guardianName: d.guardianName,
-    nationality: d.student.nationality ?? 'Indian', category: d.student.category ?? '',
+    nationality: d.student.nationality ?? 'Indian', category: d.student.category ?? '', penNo: d.student.pen ?? '',
     subjects: d.subjects.join(', '),
     lastResult: d.lastExam ? `${d.lastExam.name}: ${OUTCOME[d.lastExam.outcome] ?? d.lastExam.outcome}` : '',
     attendance: d.attendance ? `${d.attendance.attended} of ${d.attendance.days} days` : '',

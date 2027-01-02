@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { dialog, excelFile, nav, scan, signIn, waitForLoaded } from './helpers'
 
@@ -617,6 +618,63 @@ test('the office gives a student a photo, a bonafide and a transfer certificate,
   await expect(page.getByRole('link', { name: 'Transfer certificate' })).toBeVisible()
 })
 
+test('the office fills the gaps in the government records, in Excel and by hand', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await nav(page, 'government').click()
+  await expect(page.getByRole('heading', { name: 'Government records' })).toBeVisible()
+
+  // The sheet sent straight back must change nothing.
+  const saved = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Get the sheet' }).click()
+  const sheet = await saved
+  expect(sheet.suggestedFilename()).toBe('Government records.xlsx')
+  const file = page.getByLabel('Filled-in sheet')
+  await file.setInputFiles({ name: 'back.xlsx', mimeType: 'application/octet-stream', buffer: await readFile(await sheet.path()) })
+  await expect(page.getByText('This file has nothing new.')).toBeVisible()
+
+  await page.getByRole('link', { name: /^Open Class 10 A$/ }).click()
+  const aarav = page.getByRole('listitem').filter({ hasText: 'Aarav Mehta' })
+  await expect(aarav).toContainText('Missing:')
+  const number = (await aarav.locator('small').first().innerText()).split(',')[0]!
+  expect(await scan(page)).toEqual([])
+  await page.getByRole('link', { name: 'Government records' }).first().click()
+
+  const filled = (pen: string) => excelFile('Filled', [
+    ['Admission number (4.2.1)', 'PEN', 'Mother tongue (4.1.12)', 'Social category (4.1.13)', 'PIN code (4.1.9 b)'],
+    [number, pen, '4-Hindi', 'General', '734001'],
+  ])
+  await file.setInputFiles(filled('123'))
+  await expect(page.getByRole('row', { name: '2 PEN A PEN has 11 digits.' })).toBeVisible()
+  expect(await scan(page)).toEqual([])
+  await file.setInputFiles(filled('10020030040'))
+  await expect(page.getByRole('heading', { name: '4 new answers for 1 student' })).toBeVisible()
+  await page.getByRole('button', { name: 'Save 4 answers' }).click()
+  await expect(page.getByText('4 answers saved for 1 student.')).toBeVisible()
+
+  await page.getByRole('link', { name: /^Open Class 10 A$/ }).click()
+  await expect(aarav).toContainText('PEN 10020030040')
+  await aarav.getByRole('button', { name: 'Fill in Aarav Mehta' }).click()
+  const form = dialog(page)
+  await expect(form.getByLabel('Mother tongue')).toHaveValue('4-Hindi')
+  await expect(form.getByLabel('Type of impairment')).toHaveCount(0)
+  await form.getByLabel('Child with special needs (CWSN)').selectOption('Yes')
+  await form.getByLabel('Type of impairment').selectOption('Low vision')
+  await form.getByLabel('APAAR ID', { exact: false }).first().fill('12')
+  expect(await scan(page)).toEqual([])
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form.getByText('An APAAR ID has 12 digits.')).toBeVisible()
+  await form.getByLabel('APAAR ID', { exact: false }).first().fill('1111 2222 3333')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  await aarav.getByRole('button', { name: /Aarav Mehta/ }).click()
+  await expect(form.getByLabel('APAAR ID', { exact: false }).first()).toHaveValue('111122223333')
+  await form.getByRole('button', { name: 'Cancel' }).click()
+
+  const cbse = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'CBSE list' }).click()
+  expect((await cbse).suggestedFilename()).toBe('CBSE list Class 10 A.xlsx')
+})
+
 test('the office adds next year, moves a class up and switches over', async ({ page }) => {
   await signIn(page, 'admin@e2e.school')
   await page.goto('/app/setup')
@@ -635,4 +693,10 @@ test('the office adds next year, moves a class up and switches over', async ({ p
   await page.getByRole('button', { name: 'Switch to 2027-28' }).click()
   await dialog(page).getByRole('button', { name: 'Switch to 2027-28' }).click()
   await expect(page.getByRole('listitem').filter({ hasText: '2027-28' })).toContainText('Current year')
+
+  await page.goto('/app/government')
+  await page.getByRole('combobox', { name: 'School year' }).selectOption({ label: '2026-27' })
+  const list = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Get the list' }).click()
+  expect((await list).suggestedFilename()).toBe('Results and attendance 2026-27.xlsx')
 })

@@ -40,7 +40,7 @@ export async function writeAudit(tx: Tx, event: AuditEvent): Promise<void> {
                            entity_id, after_data, ip, user_agent, request_id)
     values (app_current_tenant(), ${event.actorUserId ?? null}, ${event.actorLabel ?? null},
             ${event.action}, ${event.entityType}, ${event.entityId ?? null},
-            ${event.detail ? JSON.stringify(event.detail) : null}::jsonb,
+            ${event.detail ? tx.json(event.detail as never) : null},
             ${event.ip ?? null}, ${event.userAgent ?? null}, ${event.requestId ?? null})
   `
 }

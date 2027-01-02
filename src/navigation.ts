@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   FileText,
   Heart,
+  Landmark,
   LayoutDashboard,
   Megaphone,
   NotebookPen,
@@ -109,6 +110,7 @@ const items: NavItem[] = [
     permission: 'student.import',
   },
   { id: 'certificates', label: 'Certificates & ID cards', icon: Award, to: '/app/certificates', permission: 'student.write' },
+  { id: 'government', label: 'Government records', icon: Landmark, to: '/app/government', permission: 'student.write' },
   { id: 'setup', label: 'School setup', icon: Settings, to: '/app/setup', permission: 'settings.manage' },
 ]
 
