@@ -99,8 +99,8 @@ export async function parentRoutes(app: FastifyInstance) {
   app.get('/parent/children', async (request) => {
     const { user } = request.requirePrincipal()
     return request.tx(async (tx) => {
-      const school = await schoolProfile(tx)
-      return { school: school.name, officePhone: school.phone, children: await myChildren(tx, user.userId) }
+      const [school, children] = await Promise.all([schoolProfile(tx), myChildren(tx, user.userId)])
+      return { school: school.name, officePhone: school.phone, children }
     })
   })
 
@@ -169,10 +169,12 @@ export async function parentRoutes(app: FastifyInstance) {
     const { user } = request.requirePrincipal()
     const { studentId } = idParam.parse(request.params)
     return request.tx(async (tx) => {
-      const child = await childOf(tx, user.userId, studentId)
+      // Asked together; a child who is not theirs refuses the lot.
       // Every year the child has been here: a fee left over from last year
       // is still owed, and its receipts still matter.
-      const open = await tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; payNow: boolean; balance: string; fine: string }[]>`
+      const [child, open, receipts, offer] = await Promise.all([
+        childOf(tx, user.userId, studentId),
+        tx<{ invoiceId: string; invoiceNo: string; title: string | null; dueDate: string; late: boolean; payNow: boolean; balance: string; fine: string }[]>`
         select b.invoice_id as "invoiceId", b.invoice_no as "invoiceNo",
                ${billTitle(tx)} as title,
                to_char(b.due_date, 'YYYY-MM-DD') as "dueDate",
@@ -186,14 +188,15 @@ export async function parentRoutes(app: FastifyInstance) {
           join tenant t on t.id = b.tenant_id
          where b.balance_amount > 0
          order by b.due_date
-      `
-      const receipts = await tx<{ receiptNo: string; paidOn: string; amount: string; method: string }[]>`
+        `,
+        tx<{ receiptNo: string; paidOn: string; amount: string; method: string }[]>`
         select receipt_no as "receiptNo", to_char(paid_on, 'YYYY-MM-DD') as "paidOn", amount, method
           from payment
          where enrolment_id in (select id from enrolment where student_id = ${studentId}) and status = 'completed'
          order by paid_on desc, created_at desc
-      `
-      const offer = await onlinePaymentOffer(tx)
+        `,
+        onlinePaymentOffer(tx),
+      ])
       const shape = (r: (typeof open)[number]) => ({
         invoiceId: r.invoiceId,
         invoiceNo: r.invoiceNo,

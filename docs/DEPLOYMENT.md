@@ -211,7 +211,9 @@ Environment:
 | `SMTP_HOST/PORT/USER/PASSWORD` | provider values | |
 | `MAIL_FROM` | `EduNova <no-reply@school.edu>` | |
 | `DB_APP_ROLE` | `erp_app` | Leave as-is; this is what enforces RLS |
-| `DB_POOL_MAX` | `10` | Raise only if the load test says so |
+| `DB_POOL_MAX` | `10` | Keep below 15, the free database's pool. More did not help much; distance to the database is the limit |
+| `RATE_LIMIT_MAX` | `300` | Requests a minute for one signed-in person |
+| `RATE_LIMIT_ADDRESS_MAX` | `3000` | The same for everyone behind one address |
 
 Everything else has a sensible default. Two guards will stop a bad deploy at
 boot rather than in front of users: an insecure cookie, and a mail driver that

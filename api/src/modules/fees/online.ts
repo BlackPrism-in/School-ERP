@@ -9,7 +9,7 @@ import {
 import { env } from '../../env.js'
 import { assertSchoolWide } from '../../rbac/scope.js'
 import { alertFamilies } from '../alerts/alerts.js'
-import { allYearsOf, recordPayment } from './receipts.js'
+import { recordPayment } from './receipts.js'
 
 /**
  * Paying fees online with Razorpay.
@@ -95,13 +95,15 @@ async function settle(tx: Tx, orderId: string, paid: GatewayPayment, log: Fastif
     first: order.invoice_ids,
     acceptExcess: true,
   })
-  await tx`
-    update online_payment
-       set status = 'paid', gateway_payment_id = ${paid.id}, payment_id = ${taken.paymentId},
-           unallocated_amount = ${taken.unallocated}::numeric, paid_at = now(), last_error = null
-     where id = ${order.id}
-  `
-  await alertFamilies(tx, [order.enrolment_id], 'fee_received', { amount: order.amount, receiptNo: taken.receiptNo }, `receipt:${taken.paymentId}`)
+  await Promise.all([
+    tx`
+      update online_payment
+         set status = 'paid', gateway_payment_id = ${paid.id}, payment_id = ${taken.paymentId},
+             unallocated_amount = ${taken.unallocated}::numeric, paid_at = now(), last_error = null
+       where id = ${order.id}
+    `,
+    alertFamilies(tx, [order.enrolment_id], 'fee_received', { amount: order.amount, receiptNo: taken.receiptNo }, `receipt:${taken.paymentId}`),
+  ])
 }
 
 /** Asks the gateway what became of an order: covers a lost or late webhook. */
@@ -156,7 +158,8 @@ export async function onlinePaymentRoutes(app: FastifyInstance) {
     const wanted = [...new Set(invoiceIds)].sort()
 
     const plan = await request.tx(async (tx) => {
-      const [child] = await tx<{ enrolment_id: string; session_id: string }[]>`
+      const [[child], setting, [sum]] = await Promise.all([
+        tx<{ enrolment_id: string; session_id: string }[]>`
         select e.id as enrolment_id, e.session_id
           from guardian g
           join student_guardian sg on sg.guardian_id = g.id and sg.student_id = ${studentId}
@@ -165,18 +168,19 @@ export async function onlinePaymentRoutes(app: FastifyInstance) {
           join academic_session s on s.id = e.session_id
          where g.user_id = ${principal.user.userId} and g.deleted_at is null
          order by s.is_current desc, s.start_date desc limit 1
-      `
-      if (!child) throw notFound('No such child on your account.')
-      const setting = await loadSetting(tx)
-      if (!usable(setting)) throw conflict('Online payment is not switched on. Please pay at the school office.', 'online_payment_off')
-
-      const [sum] = await tx<{ n: string; amount: string; fee_paise: string; total_paise: string }[]>`
+        `,
+        loadSetting(tx),
+        tx<{ n: string; amount: string; fee_paise: string; total_paise: string }[]>`
         select count(*) as n, coalesce(sum(balance_amount), 0)::text as amount,
                (coalesce(sum(balance_amount), 0) * 100)::bigint::text as fee_paise,
-               ((coalesce(sum(balance_amount), 0) + ${setting.convenienceFee}::numeric) * 100)::bigint::text as total_paise
+               ((coalesce(sum(balance_amount), 0) + coalesce((select convenience_fee from online_payment_setting), 0)) * 100)::bigint::text as total_paise
           from invoice_balance
-         where enrolment_id in ${allYearsOf(tx, child.enrolment_id)} and balance_amount > 0 and invoice_id in ${tx(wanted)}
-      `
+         where enrolment_id in (select id from enrolment where student_id = ${studentId}) and balance_amount > 0 and invoice_id in ${tx(wanted)}
+        `,
+      ])
+      // Nothing above is told to anyone before this check.
+      if (!child) throw notFound('No such child on your account.')
+      if (!usable(setting)) throw conflict('Online payment is not switched on. Please pay at the school office.', 'online_payment_off')
       if (Number(sum!.n) !== wanted.length) {
         throw conflict('One of those fees is already paid. Refresh to see what is left.', 'fees_changed')
       }

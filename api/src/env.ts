@@ -43,8 +43,15 @@ const schema = z.object({
   COOKIE_DOMAIN: z.string().optional(),
 
   /** Failed logins before the account locks. */
-  /** Per-IP requests a minute, across the whole API. */
+  /** Requests a minute for one signed-in person, or for one address when nobody is signed in. */
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(300),
+  /**
+   * The same for everyone behind one address. Much higher: a whole staff shares
+   * the school's Wi-Fi, and a phone company puts many homes behind one address.
+   */
+  RATE_LIMIT_ADDRESS_MAX: z.coerce.number().int().positive().default(3000),
+  /** Only the limiter's own tests turn this on. */
+  RATE_LIMIT_IN_TESTS: bool.default(false),
   /** Per-IP login attempts allowed in LOGIN_RATE_WINDOW_MINUTES, before the throttle. */
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   /**

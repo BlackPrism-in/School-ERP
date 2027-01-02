@@ -6,7 +6,8 @@ import rateLimit from '@fastify/rate-limit'
 import { ZodError } from 'zod'
 import postgres from 'postgres'
 import { env } from './env.js'
-import { contextPlugin } from './plugins/context.js'
+import { hashToken } from './auth/session.js'
+import { contextPlugin, sessionToken } from './plugins/context.js'
 import { authRoutes } from './auth/routes.js'
 import { otpRoutes } from './auth/otp.js'
 import { parentRoutes } from './modules/parent/routes.js'
@@ -64,11 +65,30 @@ export async function buildApp(): Promise<FastifyInstance> {
    * Global ceiling. Login gets its own much tighter limit below — credential
    * stuffing is the attack that matters against a school portal.
    */
+  const isGateway = (request: FastifyRequest) => request.url.startsWith('/webhooks/razorpay')
   await app.register(rateLimit, {
-    max: env().RATE_LIMIT_MAX,
+    // Razorpay reports every school's payments from a few addresses, and each
+    // report is checked by its signature before it costs anything.
+    max: (request) => (isGateway(request) ? env().RATE_LIMIT_ADDRESS_MAX : env().RATE_LIMIT_MAX),
     timeWindow: '1 minute',
+    keyGenerator: (request) => {
+      const token = isGateway(request) ? null : sessionToken(request)
+      return token ? `person:${hashToken(token)}` : isGateway(request) ? `gateway:${request.ip}` : request.ip
+    },
     // Tests would otherwise trip the limiter and fail intermittently.
-    global: env().NODE_ENV !== 'test',
+    global: env().NODE_ENV !== 'test' || env().RATE_LIMIT_IN_TESTS,
+  })
+  // A made-up session would dodge the limit above, so the address has one too.
+  const addressLimit = app.createRateLimit({
+    max: env().RATE_LIMIT_ADDRESS_MAX,
+    timeWindow: '1 minute',
+    keyGenerator: (request) => `address:${request.ip}`,
+    allowList: (request) => isGateway(request) || request.url === '/health',
+  })
+  app.addHook('onRequest', async (request) => {
+    if (env().NODE_ENV === 'test' && !env().RATE_LIMIT_IN_TESTS) return
+    const limit = await addressLimit(request)
+    if (!limit.isAllowed && limit.isExceeded) throw tooManyRequests('Too many requests. Please slow down.')
   })
 
   await app.register(contextPlugin)

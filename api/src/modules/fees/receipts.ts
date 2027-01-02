@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Tx } from '../../db/client.js'
 import { badRequest } from '../../lib/errors.js'
 
@@ -9,13 +10,13 @@ const PREFIX: Record<Series, string> = { receipt: 'RCT', invoice: 'INV', reversa
  * (RCT/2026-27/00001): each year counts from one again, and a number must
  * never come round twice. A counter that already exists keeps its own style.
  */
-export async function startSeries(tx: Tx, scope: Series, sessionId: string): Promise<void> {
-  await tx`
+export function startSeries(tx: Tx, scope: Series, sessionId: string) {
+  return tx`
     insert into document_sequence (tenant_id, scope, scope_key, prefix, padding)
     select app_current_tenant(), ${scope}, s.id::text, ${PREFIX[scope]} || '/' || s.name || '/', 5
       from academic_session s where s.id = ${sessionId}
     on conflict (tenant_id, scope, scope_key) do nothing
-  `
+  `.execute()
 }
 
 /** Gapless numbering, per migration 0001. */
@@ -43,6 +44,7 @@ export const lockStudentFees = (tx: Tx, enrolmentId: string) => tx`
  */
 export async function refreshInvoiceStatuses(tx: Tx, which: { enrolmentId: string } | { invoiceIds: string[] }) {
   if ('invoiceIds' in which && !which.invoiceIds.length) return
+  // Sent at once, so it keeps its place among queries sent together.
   await tx`
     update invoice i
        set status = b.status
@@ -53,7 +55,7 @@ export async function refreshInvoiceStatuses(tx: Tx, which: { enrolmentId: strin
          where ${'enrolmentId' in which ? tx`enrolment_id in ${allYearsOf(tx, which.enrolmentId)}` : tx`invoice_id in ${tx(which.invoiceIds)}`}
       ) b
      where b.invoice_id = i.id and i.status <> b.status and i.status <> 'cancelled'
-  `
+  `.execute()
 }
 
 /**
@@ -82,21 +84,14 @@ export async function recordPayment(
 ): Promise<{ paymentId: string; receiptNo: string; allocations: { invoiceId: string; amount: string }[]; unallocated: string }> {
   await lockStudentFees(tx, input.enrolmentId)
 
-  const outstanding = await tx<{ invoice_id: string; balance_amount: string }[]>`
-    select invoice_id, balance_amount::text
-      from invoice_balance
-     where enrolment_id in ${allYearsOf(tx, input.enrolmentId)} and balance_amount > 0
-     order by (invoice_id = any(${input.first ?? []}::uuid[])) desc, due_date, invoice_no
-  `
-
   if (!input.acceptExcess) {
-    if (!outstanding.length) throw badRequest('That student has nothing outstanding.', 'nothing_due')
     // Comparison in SQL, not JavaScript — floats must never touch money.
-    const [check] = await tx<{ total: string; over: boolean }[]>`
-      select coalesce(sum(balance_amount), 0)::text as total,
+    const [check] = await tx<{ open: number; total: string; over: boolean }[]>`
+      select count(*) filter (where balance_amount > 0)::int as open, coalesce(sum(balance_amount), 0)::text as total,
              ${input.amount}::numeric > coalesce(sum(balance_amount), 0) as over
         from invoice_balance where enrolment_id in ${allYearsOf(tx, input.enrolmentId)}
     `
+    if (!check!.open) throw badRequest('That student has nothing outstanding.', 'nothing_due')
     if (check!.over) {
       throw badRequest(
         `That is more than the ₹${check!.total} outstanding. Collect the exact amount or less.`,
@@ -105,32 +100,46 @@ export async function recordPayment(
     }
   }
 
-  const receiptNo = await nextNumber(tx, 'receipt', input.sessionId)
-  const [payment] = await tx<{ id: string }[]>`
-    insert into payment (tenant_id, session_id, enrolment_id, receipt_no, paid_on,
-                         amount, method, reference_no, notes, collected_by)
-    values (app_current_tenant(), ${input.sessionId}, ${input.enrolmentId}, ${receiptNo},
-            ${input.paidOn}, ${input.amount}::numeric, ${input.method},
-            ${input.referenceNo}, ${input.notes}, ${input.collectedBy})
-    returning id
-  `
-
-  let remaining = input.amount
-  const allocations: { invoiceId: string; amount: string }[] = []
-  for (const invoice of outstanding) {
-    const [step] = await tx<{ apply: string; left: string }[]>`
-      select least(${remaining}::numeric, ${invoice.balance_amount}::numeric)::text as apply,
-             greatest(${remaining}::numeric - ${invoice.balance_amount}::numeric, 0)::text as left
-    `
-    if (Number(step!.apply) <= 0) break
-    await tx`
+  /*
+   * Sent together, run in this order. From the moment a number is taken until
+   * the commit, every other receipt in the school waits, so nothing here may
+   * stop for an answer: the database can be 60 ms away. Each one needs its
+   * .execute(): without it a query is only sent once something waits for it,
+   * and the order is lost.
+   */
+  const paymentId = randomUUID()
+  const [, [payment], allocations, , [rest]] = await Promise.all([
+    startSeries(tx, 'receipt', input.sessionId),
+    tx<{ receipt_no: string }[]>`
+      insert into payment (id, tenant_id, session_id, enrolment_id, receipt_no, paid_on,
+                           amount, method, reference_no, notes, collected_by)
+      values (${paymentId}, app_current_tenant(), ${input.sessionId}, ${input.enrolmentId},
+              next_document_number(app_current_tenant(), 'receipt', ${input.sessionId}),
+              ${input.paidOn}, ${input.amount}::numeric, ${input.method},
+              ${input.referenceNo}, ${input.notes}, ${input.collectedBy})
+      returning receipt_no
+    `.execute(),
+    tx<{ invoiceId: string; amount: string }[]>`
       insert into payment_allocation (tenant_id, payment_id, invoice_id, amount)
-      values (app_current_tenant(), ${payment!.id}, ${invoice.invoice_id}, ${step!.apply}::numeric)
-    `
-    allocations.push({ invoiceId: invoice.invoice_id, amount: step!.apply })
-    remaining = step!.left
-  }
-
-  await refreshInvoiceStatuses(tx, { enrolmentId: input.enrolmentId })
-  return { paymentId: payment!.id, receiptNo, allocations, unallocated: remaining }
+      select app_current_tenant(), ${paymentId}, invoice_id, least(balance_amount, ${input.amount}::numeric - before)
+        from (
+          select invoice_id, balance_amount, turn, sum(balance_amount) over (order by turn) - balance_amount as before
+            from (
+              select invoice_id, balance_amount,
+                     row_number() over (order by (invoice_id = any(${input.first ?? []}::uuid[])) desc, due_date, invoice_no) as turn
+                from invoice_balance
+               where enrolment_id in ${allYearsOf(tx, input.enrolmentId)} and balance_amount > 0
+            ) owed
+        ) in_turn
+       where before < ${input.amount}::numeric
+       order by turn
+      returning invoice_id as "invoiceId", amount::text
+    `.execute(),
+    refreshInvoiceStatuses(tx, { enrolmentId: input.enrolmentId }),
+    tx<{ unallocated: string }[]>`
+      select (p.amount - coalesce((select sum(a.amount) from payment_allocation a where a.payment_id = p.id), 0))::text as unallocated
+        from payment p where p.id = ${paymentId}
+    `.execute(),
+  ])
+  return { paymentId, receiptNo: payment!.receipt_no, allocations: [...allocations], unallocated: rest!.unallocated }
 }

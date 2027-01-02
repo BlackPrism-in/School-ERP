@@ -228,10 +228,15 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 - [ ] Google Play: developer account, signed release, listing, data-safety form.
 - [ ] Apple: organisation enrolment with the D-U-N-S number, TestFlight, App Store review.
 - [ ] Razorpay live mode after a real ₹1 payment and refund test.
-- [ ] Load test: about 1,000 parents paying in the same hour.
+- [x] Load test: about 1,000 parents paying in the same hour. Done 2 Jan 2027 on a copy, with a stand-in for Razorpay and the real 60 ms between server and database. In every run that finished, each payment had one receipt, with no gaps and no wrong balances.
+  - 1,000 spread over an hour: works, about 7 s of waiting per parent on the free server.
+  - 100 in one minute: works but slow, about 6 s of waiting, and up to 30 s on the free server's small processor.
+  - 1,000 in one minute: fails as hosted today. With the server beside the database: about 1 s each. So B1 comes before the first big fee day.
+  - Fixed on the way: fewer trips to the database per payment, and the request limit now counts each person, not everyone on one Wi-Fi or phone network. Needs the server update, no database change.
+- [ ] Sign-in limit: 10 sign-in requests in 5 minutes for one address is about 5 people. Too few when many parents sign in on the school's Wi-Fi or one phone network. Decide the new limit.
 
 ## Phase 4: Grow
 
 - [ ] Onboard a second school with no code changes.
-- [x] Principal reports: fee collection and attendance trends. Built 2 Jan 2027, needs the server update, no database change. Open Trends in the menu. The accountant sees the fees half.
+- [x] Principal reports: fee collection and attendance trends. Live since 2 Jan 2027. Open Trends in the menu. The accountant sees the fees half.
 - [ ] Student sign-in for older classes, if schools want it.

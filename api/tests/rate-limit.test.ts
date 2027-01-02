@@ -32,7 +32,6 @@ describe('login rate limiting', () => {
     delete process.env.LOGIN_RATE_LIMIT_CALLER_MAX
     resetEnvCache()
     await app.close()
-    await closeDb()
   })
 
   it('throttles repeated attempts from one IP', async () => {
@@ -72,5 +71,46 @@ describe('login rate limiting', () => {
       const me = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } })
       expect(me.statusCode).toBe(200)
     }
+  })
+})
+
+describe('the limit on everything else', () => {
+  let app: Awaited<ReturnType<typeof import('../src/app.js').buildApp>>
+  const cookies: string[] = []
+  const limits = { RATE_LIMIT_IN_TESTS: 'true', RATE_LIMIT_MAX: '5', RATE_LIMIT_ADDRESS_MAX: '12', LOGIN_RATE_LIMIT_MAX: '100' }
+
+  beforeAll(async () => {
+    Object.assign(process.env, limits)
+    resetEnvCache()
+    const { buildApp } = await import('../src/app.js')
+    app = await buildApp()
+    await app.ready()
+    for (let i = 0; i < 2; i += 1) cookies.push(await login(app, 'throttle@test.school'))
+  })
+  afterAll(async () => {
+    for (const key of Object.keys(limits)) delete process.env[key]
+    resetEnvCache()
+    await app.close()
+    await closeDb()
+  })
+  const ask = async (address: string, headers: Record<string, string>, url = '/auth/me') =>
+    (await app.inject({ method: url.startsWith('/webhooks') ? 'POST' : 'GET', url, headers, remoteAddress: address })).statusCode
+  const many = async (n: number, run: (i: number) => Promise<number>) => {
+    const all: number[] = []
+    for (let i = 0; i < n; i += 1) all.push(await run(i))
+    return all
+  }
+
+  it('counts each person, not everyone on the same Wi-Fi', async () => {
+    expect(await many(6, () => ask('203.0.113.60', { cookie: cookies[0]! }))).toEqual([200, 200, 200, 200, 200, 429])
+    expect(await many(5, () => ask('203.0.113.60', { cookie: cookies[1]! }))).toEqual([200, 200, 200, 200, 200])
+  })
+  it('cannot be got round by making up a new session each time', async () => {
+    const made = await many(14, (i) => ask('203.0.113.61', { authorization: `Bearer made-up-session-number-${i}` }))
+    expect(made.filter((s) => s === 401)).toHaveLength(12)
+    expect(made.slice(12)).toEqual([429, 429])
+  })
+  it('lets the payment gateway report more than one person could ask', async () => {
+    expect(await many(13, () => ask('203.0.113.62', {}, '/webhooks/razorpay'))).toEqual([...Array<number>(12).fill(400), 429])
   })
 })
