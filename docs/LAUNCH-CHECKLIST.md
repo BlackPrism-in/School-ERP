@@ -145,7 +145,7 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - Students: an `.xlsx` or CSV file as the school keeps it, with its columns matched on screen. Every mistake is listed with its row, and the file can be downloaded with the mistakes marked.
   - Brothers and sisters share one parent. A mobile number that belongs to someone with another name is pointed out before anything is saved.
   - The file is read on the person's own computer and is not stored.
-  - Old dues and fee plans from Excel: built 2 Jan 2027, needs the server update, no database change. Open Fees, Fee setup.
+  - Old dues and fee plans from Excel: live since 2 Jan 2027. Open Fees, Fee setup.
     - Old dues: one row for each student with the admission number and the amount. Each becomes an ordinary bill, so it is collected, reminded about and shown to the parent. Concessions and late fines leave it alone.
     - Fee plans: the school's own chart, one row for each class and one column for each fee. A class that pays in parts has a row for each payment. Nobody is billed until the office bills the class.
     - Every mistake is listed with its row, the total is shown to compare with the school's own, and all of it is saved or none. The same dues or plan cannot come in twice. A file of old dues can be taken back, except what families have started paying.
@@ -233,5 +233,5 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 ## Phase 4: Grow
 
 - [ ] Onboard a second school with no code changes.
-- [ ] Principal reports: fee collection and attendance trends.
+- [x] Principal reports: fee collection and attendance trends. Built 2 Jan 2027, needs the server update, no database change. Open Trends in the menu. The accountant sees the fees half.
 - [ ] Student sign-in for older classes, if schools want it.

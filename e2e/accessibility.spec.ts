@@ -73,6 +73,7 @@ test.describe('signed-in pages', () => {
     ['certificates', '/app/certificates'],
     ['ID cards', '/app/id-cards'],
     ['government records', '/app/government'],
+    ['trends', '/app/trends'],
     ['change history', '/app/history'],
     ['account security', '/app/security'],
   ]

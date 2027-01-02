@@ -14,6 +14,7 @@ import {
   Megaphone,
   NotebookPen,
   Settings,
+  TrendingUp,
   Upload,
   UserCheck,
   UserCog,
@@ -103,6 +104,8 @@ const items: NavItem[] = [
     roles: ['superadmin', 'admin', 'teacher'],
     section: 'Admin',
   },
+  // The accountant sees the fees half.
+  { id: 'trends', label: 'Trends', icon: TrendingUp, to: '/app/trends', permission: 'fee.read', roles: ['superadmin', 'admin', 'accountant'] },
   {
     id: 'student-import',
     label: 'Import students',

@@ -73,6 +73,7 @@ import type {
   OldDuesResult,
   PlansResult,
   TakenBack,
+  Trends,
   Subject,
   TimetableEntry,
   MyPlans,
@@ -387,6 +388,10 @@ export const exams = {
 }
 
 // ----------------------------------------------------------------- fees
+
+export const reports = {
+  trends: (sessionId?: string) => api.get<Trends>('/reports/trends', { sessionId }),
+}
 
 export const fees = {
   heads: () => api.get<{ data: FeeHead[] }>('/fees/heads'),

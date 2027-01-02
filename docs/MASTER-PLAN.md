@@ -52,7 +52,7 @@ and MVP plan* (Dec 2026). ✅ = has it · — = not seen. EduNova columns: **Tod
 | 4 | Parent app with sibling switcher | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Built (app and website), not yet in the stores | **P1** |
 | 5 | Notices: push/WhatsApp/SMS, read receipts, search | ✅ | ✅ | ✅ | — | — | 🟡 In-app notices with targeting + read receipts; phone alerts built, need the Firebase key | P1: push/WA/SMS, delivery status, search, attachments |
 | 6 | Student attendance, teacher app, absence alerts | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Web register, corrections, reports, teacher app with offline register, absence alerts built | P1: teacher app (offline), parent alerts |
-| 7 | Admin dashboard & reports | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Dashboard, daybook, outstanding, attendance report | P1: collections/dues trends, exports |
+| 7 | Admin dashboard & reports | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ Dashboard, daybook, outstanding, attendance report, fee and attendance trends with Excel | |
 | 8 | Tally export | — | — | — | — | ✅ | ⚪ | **P1** |
 | 9 | Exams, grading, report cards (CBSE/ICSE/WBBSE) | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 Exams, bounded marks, moderation, publish, result snapshots; no PDFs | P2: report-card PDFs, admit cards |
 | 10 | Homework & diary | ✅ | — | ✅ | — | — | ✅ Built (files, seen by families) | P2 |
@@ -322,7 +322,7 @@ Legend: `[x]` done and verified · `[ ]` open · **🔒** security · **⚡** pe
 **Accounts & onboarding**
 - [ ] R1-TAL-1 Tally XML export of receipts and reversals + export ledger (no double export). **Needs a pilot accountant's sample file**
 - [x] R1-IMP-1 `.xlsx` import (students, guardians, marks, fee structures, opening dues): mapping, dry run, error workbook (2 Jan)
-- [ ] R1-DASH-1 Dashboard: collection trend, dues, attendance summary, exports
+- [x] R1-DASH-1 Dashboard: collection trend, dues, attendance summary, exports
 
 **Privacy (DPDP)**
 - [ ] 🔒 R1-DPDP-1 Guardian consent capture + withdrawal in app/portal (uses `consent_record`)

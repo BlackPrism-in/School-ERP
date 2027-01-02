@@ -318,6 +318,36 @@ test('the office brings in old dues and a fee chart from Excel, and takes the du
   await expect(page.getByRole('listitem').filter({ hasText: `Chart ${stamp}` })).toContainText('Nobody billed')
 })
 
+test('the principal reads the year in trends, by keyboard and in Excel', async ({ page }) => {
+  await signIn(page, 'admin@e2e.school')
+  await nav(page, 'trends').click()
+  await expect(page.getByRole('heading', { name: 'Trends' })).toBeVisible()
+  await expect(page.getByText('Owed today')).toBeVisible()
+
+  // A month is read by arrow key, and the same numbers are in a table.
+  const chart = page.getByRole('group', { name: /^Fees due each month/ })
+  await chart.focus()
+  await page.keyboard.press('End')
+  await expect(chart.getByText('Fell due in March 2027')).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(chart.getByText('Fell due in February 2027')).toBeVisible()
+  await page.getByText('See the months as a table').first().click()
+  await expect(page.getByRole('region', { name: 'Fees by month' }).getByRole('row')).toHaveCount(13)
+  expect(await scan(page)).toEqual([])
+
+  // On a phone the chart stays inside its card.
+  await page.setViewportSize({ width: 375, height: 800 })
+  expect(await chart.evaluate((el) => [...el.querySelectorAll('.plot, .months')].every((part) => part.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1))).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  await page.setViewportSize({ width: 1280, height: 720 })
+
+  const saving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download the fees for Excel' }).click()
+  expect((await saving).suggestedFilename()).toBe('Fees by month 2026-27.xlsx')
+  await page.getByRole('link', { name: 'See who hasn’t paid' }).click()
+  await expect(page).toHaveURL(/\/app\/fees\/dues/)
+})
+
 test('the office adds a parent to a student', async ({ page }) => {
   await signIn(page, 'admin@e2e.school')
   await page.goto('/app/students')

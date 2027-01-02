@@ -197,6 +197,27 @@ export type ImportResult = {
 export type OldDuesResult = ImportResult & { total: string; students: number; nothingOwed: number }
 export type PlansResult = ImportResult & { plans: { name: string; className: string | null; total: string; payments: number; firstDue: string }[]; newFees: string[] }
 export type OldDuesFile = { at: string; on: string; by: string | null; bills: number; total: string; paid: string; open: number }
+/** A school year month by month. Each half only for those who may see it. */
+export type Trends = {
+  today: string
+  year: { id: string; name: string; current: boolean }
+  years: { id: string; name: string; current: boolean }[]
+  fees: {
+    collected: string
+    months: { month: string; collected: string; payments: number; due: string; paid: string; unpaid: string }[]
+    /** The same stretch of the year before, once there is one. */
+    before: { name: string; collected: string; difference: string } | null
+    /** As of today, every year's. Not for a year that is over. */
+    unpaid: { total: string; late: string; parts: { late: 'not_due' | 'to_30' | 'to_90' | 'over_90'; amount: string; students: number }[] } | null
+  } | null
+  attendance: {
+    percentage: number | null
+    recent: number | null
+    low: { below: number; students: number; of: number }
+    months: { month: string; percentage: number | null; days: number }[]
+    classes: { sectionId: string; name: string; percentage: number | null; recent: number | null; low: number; students: number }[]
+  } | null
+}
 export type TakenBack = { students: number; bills: number; amount: string; kept: string[] }
 export type StudentFees = {
   /** Missing from a server that has not been updated yet. */

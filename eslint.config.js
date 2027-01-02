@@ -29,7 +29,7 @@ export default tseslint.config(
         File: 'readonly',
         FileReader: 'readonly',
         Event: 'readonly',
-        HTMLElement: 'readonly',
+        HTMLElement: 'readonly', KeyboardEvent: 'readonly',
         HTMLInputElement: 'readonly',
         HTMLSelectElement: 'readonly',
         HTMLDialogElement: 'readonly',
