@@ -107,6 +107,28 @@ describe('parent API', () => {
     expect(body.onlinePayment).toBe(false)
   })
 
+  it('opens the receipts on my own list, and no others', async () => {
+    const { id } = (await get(`/parent/children/${mine.studentId}/fees`)).json().receipts[0]
+    const res = await get(`/parent/children/${mine.studentId}/receipt/${id}`)
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ receiptNo: 'RCT-P-1', amount: '4200.00', student: { name: expect.stringContaining('Aarav'), guardianName: expect.stringContaining('Priya') } })
+
+    // Not through a brother or sister, not through another family, not through the office's address.
+    expect((await get(`/parent/children/${sibling.studentId}/receipt/${id}`)).statusCode).toBe(404)
+    expect((await get(`/parent/children/${other.studentId}/receipt/${id}`)).statusCode).toBe(404)
+    expect((await get(`/parent/children/${mine.studentId}/receipt/${other.studentId}`)).statusCode).toBe(404)
+    expect((await get(`/parent/children/${mine.studentId}/receipt/${id}`, teacherCookie)).statusCode).toBeGreaterThanOrEqual(403)
+
+    // Another child's payment cannot be opened through my child either.
+    const [theirs] = await db()<{ id: string }[]>`
+      insert into payment (tenant_id, session_id, enrolment_id, receipt_no, amount, method, collected_by)
+      select tenant_id, session_id, ${other.enrolmentId}, 'RCT-P-9', 100, 'cash', collected_by from payment where id = ${id} returning id
+    `
+    expect((await get(`/parent/children/${mine.studentId}/receipt/${theirs!.id}`)).statusCode).toBe(404)
+    expect((await get(`/parent/children/${other.studentId}/receipt/${theirs!.id}`)).statusCode).toBe(404)
+    expect((await get(`/fees/payments/${theirs!.id}/receipt`)).statusCode).toBeGreaterThanOrEqual(403)
+  })
+
   it("answers 404 for another family's child, the same as a missing one", async () => {
     expect((await get(`/parent/children/${other.studentId}/today`)).statusCode).toBe(404)
     expect((await get(`/parent/children/${other.studentId}/fees`)).statusCode).toBe(404)

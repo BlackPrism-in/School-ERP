@@ -71,3 +71,7 @@ export async function scan(page: Page) {
     nodes: v.nodes.slice(0, 3).map((n) => n.html.slice(0, 120)),
   }))
 }
+
+/** How many sheets of paper the page would take. */
+export const pagesPrinted = async (page: Page) =>
+  (await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type \/Page\b/g)?.length

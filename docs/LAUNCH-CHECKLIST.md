@@ -210,11 +210,12 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - [ ] The school's linked account (`acc_…`) entered under Fee setup. Only needed for live payments.
   - [x] Pay once in test mode on the website: ₹10 on 2 Jan 2027, one receipt, and the server accepted Razorpay's message.
   - [ ] Pay once in test mode on a phone.
-  - [ ] A fee receipt that can be printed or saved as a PDF, for the office and for parents. Today only the receipt number, date and amount are shown.
+  - [x] A fee receipt that can be printed or saved as a PDF, for the office (two copies on one A4 sheet) and for parents on the website. Needs the next API deploy.
+  - [ ] The same receipt in the phone app, which still shows only the number, date and amount.
 - [ ] Decide how long people stay signed in at real schools, and make it a per-school setting if it differs from the demo.
 - [x] Supabase's own web API can no longer reach any table (database change 0019).
 - [ ] **Phone alerts with Firebase** (built: absence, homework, notices, results, fees, leave, cover):
-  - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render.
+  - [ ] `FIREBASE_SERVICE_ACCOUNT` in Render. Google's rule "Disable service account key creation" (`iam.managed.disableServiceAccountKeyCreation`) blocks making the key; the company's Google administrator must turn it off for the EduNova project, make the key, then turn it back on.
   - [x] `google-services.json` in `mobile/android/app/` and a new Android build installed. The file is not kept in this public repository.
   - [ ] See an absence alert arrive on a real phone.
   - [ ] iPhone alerts need an Apple developer account.

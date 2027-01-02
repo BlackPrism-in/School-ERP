@@ -2,13 +2,13 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
 import { assertSchoolWide, assertStudentInScope } from '../../rbac/scope.js'
-import type { Tx } from '../../db/client.js'
 import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { alertFamilies } from '../alerts/alerts.js'
-import { billJoins, billTitle, isOldDue, latestEnrolment, OLD_DUES } from './bills.js'
+import { billJoins, billTitle, collectedBy, isOldDue, latestEnrolment, OLD_DUES } from './bills.js'
 import { concessionsOf } from './concessions.js'
 import { lockPlan, money } from './plans.js'
 import { rebuildBills } from './rebuild.js'
+import { receiptPaper } from './receipt-paper.js'
 import { nextNumber, recordPayment, refreshInvoiceStatuses, startSeries } from './receipts.js'
 
 /**
@@ -23,11 +23,6 @@ import { nextNumber, recordPayment, refreshInvoiceStatuses, startSeries } from '
  * are gapless, payments are immutable, and the outstanding balance is a view
  * derived from allocations rather than a stored number that can drift.
  */
-
-/** An online payment was collected by nobody: the parent paid it themselves. */
-const collectedBy = (tx: Tx) => tx`
-  case when exists (select 1 from online_payment op where op.payment_id = p.id) then 'Paid online'
-       else u.display_name end`
 
 export async function feeRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ fee heads
@@ -296,6 +291,18 @@ export async function feeRoutes(app: FastifyInstance) {
     })
   })
 
+  /** One receipt, to print. A reversed one still opens, marked as cancelled. */
+  app.get('/fees/payments/:id/receipt', async (request) => {
+    const principal = request.require('fee.read')
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params)
+    return request.tx(async (tx) => {
+      const paper = await receiptPaper(tx, tx`p.id = ${id}`)
+      if (!paper) throw notFound('No such payment.')
+      await assertStudentInScope(tx, principal.scope, paper.student.id)
+      return paper
+    })
+  })
+
   /** The office's end-of-day cash-up. */
   app.get('/fees/daybook', async (request) => {
     assertSchoolWide(request.require('fee.read').scope)
@@ -307,7 +314,7 @@ export async function feeRoutes(app: FastifyInstance) {
       const date = query.date ?? (await schoolToday(tx))
       const [rows, byMethod, [total]] = await Promise.all([
         tx<Record<string, unknown>[]>`
-        select p.receipt_no as "receiptNo", p.amount::text as amount, p.method, p.status,
+        select p.id, p.receipt_no as "receiptNo", p.amount::text as amount, p.method, p.status,
                trim(st.first_name || ' ' || coalesce(st.last_name, '')) as "studentName",
                st.admission_no as "admissionNo", ${collectedBy(tx)} as "collectedBy"
           from payment p

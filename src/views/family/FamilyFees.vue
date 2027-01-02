@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { Printer } from 'lucide-vue-next'
 import { family } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { openCheckout } from '../../lib/checkout'
+import { paidBy } from '../../lib/fees'
 import { fullDay, problemText, rupees } from '../../lib/format'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
@@ -113,10 +116,17 @@ const checkAgain = useMutation({
       <div class="ui-card-head"><h2 id="receipts">Receipts</h2></div>
       <ul class="ui-rows">
         <li v-for="r in fees.data.value.receipts" :key="r.receiptNo">
-          <div><strong>{{ r.receiptNo }}</strong><small>{{ fullDay(r.paidOn) }}, {{ r.method === 'upi' ? 'UPI' : r.method === 'online' ? 'paid online' : r.method.replace('_', ' ') }}</small></div>
-          <strong>{{ rupees(r.amount) }}</strong>
+          <div><strong>{{ r.receiptNo }}</strong><small>{{ fullDay(r.paidOn) }}, {{ r.method === 'online' ? 'paid online' : paidBy(r.method) }}</small></div>
+          <span class="paid">
+            <strong>{{ rupees(r.amount) }}</strong>
+            <RouterLink v-if="r.id" class="ui-btn ui-btn--quiet ui-btn--small" :to="{ name: 'family-receipt', params: { studentId, paymentId: r.id } }" :aria-label="`Receipt ${r.receiptNo}, to print`"><Printer :size="15" /> Receipt</RouterLink>
+          </span>
         </li>
       </ul>
     </section>
   </div>
 </template>
+
+<style scoped>
+.paid { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+</style>

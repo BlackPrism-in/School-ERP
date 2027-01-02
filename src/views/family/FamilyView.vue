@@ -31,6 +31,8 @@ const childId = computed(() => child.value?.studentId ?? '')
 const tab = computed<Tab>(() => (String(route.query.tab) in TABS ? (route.query.tab as Tab) : 'today'))
 const go = (to: { child?: string; tab?: Tab }) => router.replace({ query: { child: to.child ?? childId.value, tab: to.tab ?? tab.value } })
 const nameOf = (c: Child) => [c.firstName, c.lastName].filter(Boolean).join(' ')
+/** Short on the button, unless two children share a first name. */
+const shortName = (c: Child) => (children.value.filter((o) => o.firstName === c.firstName).length > 1 ? nameOf(c) : c.firstName)
 const classOf = (c: Child) => (c.className ? `${c.className} ${c.sectionName ?? ''}`.trim() : 'No class this year')
 
 const on = (...tabs: Tab[]) => computed(() => Boolean(childId.value) && tabs.includes(tab.value))
@@ -60,7 +62,7 @@ const seen = useMutation({
   </template>
   <template v-else>
     <div v-if="children.length > 1" class="ui-tabs" role="group" aria-label="Choose a child">
-      <button v-for="c in children" :key="c.studentId" type="button" :aria-pressed="c.studentId === childId" @click="go({ child: c.studentId })">{{ c.firstName }}</button>
+      <button v-for="c in children" :key="c.studentId" type="button" :aria-pressed="c.studentId === childId" @click="go({ child: c.studentId })">{{ shortName(c) }}</button>
     </div>
     <div class="ui-head">
       <div>

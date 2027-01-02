@@ -7,6 +7,7 @@ import { examCards } from '../exams/cards.js'
 import { attachments } from '../files/routes.js'
 import { billJoins, billTitle } from '../fees/bills.js'
 import { onlinePaymentOffer } from '../fees/online.js'
+import { receiptPaper } from '../fees/receipt-paper.js'
 import { timetableOf } from '../timetable/routes.js'
 import { schoolDate, schoolToday } from '../../lib/school-day.js'
 
@@ -189,8 +190,8 @@ export async function parentRoutes(app: FastifyInstance) {
          where b.balance_amount > 0
          order by b.due_date
         `,
-        tx<{ receiptNo: string; paidOn: string; amount: string; method: string }[]>`
-        select receipt_no as "receiptNo", to_char(paid_on, 'YYYY-MM-DD') as "paidOn", amount, method
+        tx<{ id: string; receiptNo: string; paidOn: string; amount: string; method: string }[]>`
+        select id, receipt_no as "receiptNo", to_char(paid_on, 'YYYY-MM-DD') as "paidOn", amount, method
           from payment
          where enrolment_id in (select id from enrolment where student_id = ${studentId}) and status = 'completed'
          order by paid_on desc, created_at desc
@@ -305,6 +306,20 @@ export async function parentRoutes(app: FastifyInstance) {
           percentage: r.percentage === null ? null : Number(r.percentage),
         })),
       }
+    })
+  })
+
+  /** GET /parent/children/:id/receipt/:paymentId — one receipt, to print. A reversed payment has no paper here, as it is not in their list. */
+  app.get('/parent/children/:studentId/receipt/:paymentId', async (request) => {
+    const { user } = request.requirePrincipal()
+    const { studentId, paymentId } = idParam.extend({ paymentId: z.string().uuid() }).parse(request.params)
+    return request.tx(async (tx) => {
+      const [, paper] = await Promise.all([
+        childOf(tx, user.userId, studentId),
+        receiptPaper(tx, tx`p.id = ${paymentId} and p.status = 'completed' and e.student_id = ${studentId}`),
+      ])
+      if (!paper) throw notFound('No such receipt.')
+      return paper
     })
   })
 

@@ -84,6 +84,7 @@ export type MarksToEnter = {
 export type Daybook = {
   date: string
   payments: {
+    id?: string
     receiptNo: string
     amount: string
     method: string
@@ -608,10 +609,28 @@ export type ChildBill = { invoiceId: string; invoiceNo: string; title: string | 
 export type ChildFees = {
   dueNow: ChildBill[]
   upcoming: ChildBill[]
-  receipts: { receiptNo: string; paidOn: string; amount: number; method: string }[]
+  /** `id` opens the printable receipt; an older server does not send it. */
+  receipts: { id?: string; receiptNo: string; paidOn: string; amount: number; method: string }[]
   onlinePayment?: boolean
   convenienceFee?: number
   testMode?: boolean
+}
+export type ReceiptPaper = {
+  school: { name: string; phone: string | null; address: string | null; board: string | null; affiliationNo: string | null; udiseCode: string | null }
+  receiptNo: string
+  paidOn: string
+  sessionName: string
+  amount: string
+  method: string
+  referenceNo: string | null
+  receivedBy: string | null
+  online: boolean
+  convenienceFee: string | null
+  test: boolean
+  student: { id: string; name: string; admissionNo: string; rollNo: string | null; className: string; sectionName: string; guardianName: string | null }
+  lines: { title: string | null; invoiceNo: string; amount: string }[]
+  unallocated: string | null
+  cancelled: { number: string; on: string; reason: string } | null
 }
 export type ChildResult = {
   examId: string

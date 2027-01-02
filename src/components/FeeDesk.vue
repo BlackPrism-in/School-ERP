@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { Printer } from 'lucide-vue-next'
 import { fees } from '../api/endpoints'
+import { paidBy } from '../lib/fees'
 import ErrorPanel from './ErrorPanel.vue'
 
 /** The accountant's day: the daybook to cash up against, and who still owes. */
@@ -26,7 +27,6 @@ const shown = computed(() => (showAll.value ? owing.value : owing.value.slice(0,
 const rupees = (v: string) =>
   '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-const methodLabel = (m: string) => (m === 'upi' ? 'UPI' : m.charAt(0).toUpperCase() + m.slice(1).replace(/_/g, ' '))
 const print = () => window.print()
 </script>
 
@@ -44,16 +44,16 @@ const print = () => window.print()
       <template v-else>
         <p class="totals">
           <strong>{{ rupees(daybook.data.value.totals.collected) }}</strong> collected
-          <span v-for="m in daybook.data.value.byMethod" :key="m.method">{{ methodLabel(m.method) }} {{ rupees(m.total) }} ({{ m.count }})</span>
+          <span v-for="m in daybook.data.value.byMethod" :key="m.method">{{ paidBy(m.method) }} {{ rupees(m.total) }} ({{ m.count }})</span>
         </p>
         <div class="scroll" tabindex="0" role="region" aria-label="Payments on this day">
           <table>
             <thead><tr><th>Receipt</th><th>Student</th><th>Paid by</th><th>Collected by</th><th class="num">Amount</th></tr></thead>
             <tbody>
               <tr v-for="p in daybook.data.value.payments" :key="p.receiptNo">
-                <td>{{ p.receiptNo }}</td>
+                <td><RouterLink v-if="p.id" class="number" :to="{ name: 'receipt', params: { paymentId: p.id } }">{{ p.receiptNo }}</RouterLink><template v-else>{{ p.receiptNo }}</template></td>
                 <td>{{ p.studentName }} <small>{{ p.admissionNo }}</small></td>
-                <td>{{ methodLabel(p.method) }}</td>
+                <td>{{ paidBy(p.method) }}</td>
                 <td>{{ p.collectedBy ?? '—' }}</td>
                 <td class="num">{{ rupees(p.amount) }}<small v-if="p.status !== 'completed'"> {{ p.status }}</small></td>
               </tr>
@@ -112,5 +112,5 @@ td small { color: var(--slate); }
 .late { color: #9f1239; font-weight: 600; }
 td a { color: var(--indigo); font-weight: 700; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media print { button, .all, .head label, td a { display: none; } .scroll { overflow: visible; } }
+@media print { button, .all, .head label, td a:not(.number) { display: none; } .scroll { overflow: visible; } }
 </style>

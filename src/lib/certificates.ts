@@ -8,7 +8,7 @@ const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 
 const DAYS = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-const under100 = (n: number) => (n < 20 ? SMALL[n]! : TENS[Math.floor(n / 10)]! + (n % 10 ? `-${SMALL[n % 10]}` : ''))
+export const under100 = (n: number) => (n < 20 ? SMALL[n]! : TENS[Math.floor(n / 10)]! + (n % 10 ? `-${SMALL[n % 10]}` : ''))
 const dayWord = (d: number) => (d <= 20 ? DAYS[d]! : d === 30 ? 'thirtieth' : `${TENS[Math.floor(d / 10)]}-${DAYS[d % 10]}`)
 const yearWords = (y: number) =>
   [y >= 2000 ? 'two thousand' : `${under100(Math.floor(y / 100))} hundred`, under100(y % 100)].filter(Boolean).join(' ')

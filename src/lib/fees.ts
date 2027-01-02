@@ -1,4 +1,5 @@
 import type { BillEffect } from '../api/types'
+import { under100 } from './certificates'
 import { plural, rupees } from './format'
 
 /** Helpers for the fee pages. Money that counts is worked out on the server. */
@@ -32,4 +33,24 @@ export function effectText(e: BillEffect): string {
   const kept = e.paidBills ? ` ${plural(e.paidBills, 'bill')} with money paid on ${e.paidBills === 1 ? 'it stays as it is' : 'them stay as they are'}.` : ''
   if (!e.bills) return `No bill changes.${kept}`
   return `${plural(e.bills, 'unpaid bill')} will change${e.before === e.after ? '. The total stays the same' : `: ${rupees(e.before)} in all becomes ${rupees(e.after)}`}.${kept}`
+}
+
+const METHOD: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', cheque: 'Cheque', bank_transfer: 'Bank transfer', online: 'Online' }
+export const paidBy = (method: string) => METHOD[method] ?? method
+
+/** "One lakh twenty thousand rupees and fifty paise only", so a figure on paper can't be altered unseen. */
+export function amountInWords(amount: string | number): string {
+  const all = paise(amount)
+  const whole = (n: number): string =>
+    [
+      n >= 1e7 && `${whole(Math.floor(n / 1e7))} crore`,
+      n % 1e7 >= 1e5 && `${under100(Math.floor((n % 1e7) / 1e5))} lakh`,
+      n % 1e5 >= 1000 && `${under100(Math.floor((n % 1e5) / 1000))} thousand`,
+      n % 1000 >= 100 && `${under100(Math.floor((n % 1000) / 100))} hundred`,
+      under100(n % 100),
+    ].filter(Boolean).join(' ')
+  const r = Math.floor(all / 100)
+  const p = all % 100
+  const words = `${[r && `${whole(r)} ${r === 1 ? 'rupee' : 'rupees'}`, p && `${under100(p)} paise`].filter(Boolean).join(' and ') || 'zero rupees'} only`
+  return words[0]!.toUpperCase() + words.slice(1)
 }

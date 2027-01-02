@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { dialog, excelFile, nav, scan, signIn, waitForLoaded } from './helpers'
+import { dialog, excelFile, nav, pagesPrinted, scan, signIn, waitForLoaded } from './helpers'
 
 /**
  * The teacher's and the parent's side of a school week, end to end: the office
@@ -557,6 +557,18 @@ test('a parent pays a fee online and gets one receipt', async ({ page, browser }
   await expect(bill.getByRole('checkbox')).toHaveCount(0)
   await expect(page.getByText(/paid online/)).toHaveCount(1)
 
+  // The receipt, to print: one page, and plainly a test.
+  await page.getByRole('listitem').filter({ hasText: 'paid online' }).getByRole('link', { name: /^Receipt RCT/ }).click()
+  const paper = page.getByRole('article', { name: 'Fee receipt' })
+  await expect(paper).toContainText('One thousand two hundred fifty rupees and fifty paise only')
+  await expect(paper).toContainText(`Science lab ${stamp}`)
+  await expect(paper).toContainText('Test, no real money')
+  await expect(paper).toContainText('Paid online, so no signature is needed.')
+  expect(await scan(page)).toEqual([])
+  expect(await pagesPrinted(page)).toBe(1)
+  await page.getByRole('link', { name: 'Fees' }).click()
+  await expect(page.getByRole('button', { name: 'Fees', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
   const counter = await (await browser.newContext()).newPage()
   await signIn(counter, 'accountant@e2e.school')
   await nav(counter, 'fees').click()
@@ -694,8 +706,6 @@ test('the office imports its own list from Excel, mistakes first', async ({ page
 })
 
 test('the office gives a student a photo, a bonafide and a transfer certificate, and takes it back', async ({ page }) => {
-  /** How many sheets of paper the page would take. */
-  const sheets = async () => (await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type \/Page\b/g)?.length
   await signIn(page, 'admin@e2e.school')
   await page.goto('/app/setup')
   await page.getByLabel('Board', { exact: true }).fill('WBBSE')
@@ -718,7 +728,7 @@ test('the office gives a student a photo, a bonafide and a transfer certificate,
   await expect(page.getByRole('article', { name: 'Rina Pal' })).toContainText('Tapan Pal')
   await expect(page.getByRole('img', { name: 'Photo of Rina Pal' })).toBeVisible()
   expect(await scan(page)).toEqual([])
-  expect(await sheets()).toBe(1)
+  expect(await pagesPrinted(page)).toBe(1)
   await page.getByRole('link', { name: 'Back to the student' }).click()
 
   await page.getByRole('link', { name: 'Bonafide' }).click()
@@ -730,7 +740,7 @@ test('the office gives a student a photo, a bonafide and a transfer certificate,
   await expect(page.getByRole('article')).toContainText('Fifteenth July two thousand eleven')
   await expect(page.getByRole('article')).toContainText('Opening a bank account')
   expect(await scan(page)).toEqual([])
-  expect(await sheets()).toBe(1)
+  expect(await pagesPrinted(page)).toBe(1)
 
   // From the register this time.
   await page.getByRole('link', { name: 'All certificates' }).click()
@@ -762,7 +772,7 @@ test('the office gives a student a photo, a bonafide and a transfer certificate,
   await expect(paper.getByRole('heading', { name: 'Playwright High School' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cancel certificate' })).toBeHidden()
   await page.emulateMedia({ media: null })
-  expect(await sheets()).toBe(1)
+  expect(await pagesPrinted(page)).toBe(1)
 
   await page.goto(student)
   await expect(page.getByRole('heading', { name: 'Rina Pal' })).toBeVisible()

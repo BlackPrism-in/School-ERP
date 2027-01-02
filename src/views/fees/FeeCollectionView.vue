@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { AlertTriangle, Receipt, Search, Undo2, WalletCards } from 'lucide-vue-next'
+import { AlertTriangle, Printer, Receipt, Search, Undo2, WalletCards } from 'lucide-vue-next'
 import { fees, students } from '../../api/endpoints'
 import { ApiError } from '../../api/client'
 import { can } from '../../session'
@@ -54,7 +54,7 @@ const amount = ref('')
 const method = ref('cash')
 const referenceNo = ref('')
 const collectError = ref('')
-const lastReceipt = ref('')
+const lastReceipt = ref<{ paymentId: string; receiptNo: string } | null>(null)
 
 const outstanding = computed(() => data.value?.totals.outstanding ?? '0.00')
 
@@ -74,7 +74,7 @@ const collect = useMutation({
       ...(referenceNo.value.trim() ? { referenceNo: referenceNo.value.trim() } : {}),
     }),
   onSuccess: async (result) => {
-    lastReceipt.value = result.receiptNo
+    lastReceipt.value = result
     amount.value = ''
     referenceNo.value = ''
     collectError.value = ''
@@ -142,7 +142,7 @@ const STATUS: Record<string, string> = { issued: 'Not paid', partly_paid: 'Partl
 
 function select(id: string) {
   selectedId.value = id
-  lastReceipt.value = ''
+  lastReceipt.value = null
   collectError.value = ''
 }
 </script>
@@ -209,7 +209,8 @@ function select(id: string) {
 
       <div v-if="lastReceipt" class="receipt-banner">
         <Receipt :size="19" />
-        <div><strong>Payment recorded</strong><p>Receipt {{ lastReceipt }}</p></div>
+        <div><strong>Payment recorded</strong><p>Receipt {{ lastReceipt.receiptNo }}</p></div>
+        <RouterLink class="ui-btn ui-btn--small print" :to="{ name: 'receipt', params: { paymentId: lastReceipt.paymentId } }"><Printer :size="15" /> Print receipt</RouterLink>
       </div>
 
       <article v-if="can('fee.collect') && Number(outstanding) > 0" class="panel">
@@ -283,8 +284,8 @@ function select(id: string) {
           </thead>
           <tbody>
             <tr v-for="p in data.payments" :key="p.id" :class="{ reversed: p.status === 'reversed' }">
-              <td class="mono">{{ p.receiptNo }}</td>
-              <td>{{ new Date(p.paidOn).toLocaleDateString('en-IN') }}</td>
+              <td class="mono"><RouterLink class="number" :to="{ name: 'receipt', params: { paymentId: p.id } }">{{ p.receiptNo }}</RouterLink></td>
+              <td>{{ fullDay(p.paidOn) }}</td>
               <td class="cap">{{ String(p.method).replace('_', ' ') }}</td>
               <td class="num">{{ money(p.amount) }}</td>
               <td>
@@ -396,6 +397,8 @@ function select(id: string) {
   background: rgba(22, 163, 74, 0.08); border: 1px solid rgba(22, 163, 74, 0.26); color: #15803d;
 }
 .receipt-banner strong { display: block; }
+.receipt-banner .print { margin-left: auto; }
+.number { color: var(--indigo); font-weight: 600; }
 .receipt-banner p { margin: 2px 0 0; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
 
 .panel + .panel { margin-top: 18px; }

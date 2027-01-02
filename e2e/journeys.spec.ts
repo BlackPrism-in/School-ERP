@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { generateCode } from '../api/src/auth/totp.js'
-import { PASSWORD, RESET_TOKEN, dialog, excelFile, enterAdminCode, nav, openPasswordForm, scan, signIn, signOut, waitForLoaded } from './helpers'
+import { PASSWORD, RESET_TOKEN, dialog, excelFile, enterAdminCode, nav, openPasswordForm, pagesPrinted, scan, signIn, signOut, waitForLoaded } from './helpers'
 
 /**
  * The six journeys from PRODUCTION-PLAN.md §Phase 4, run against a real API
@@ -144,6 +144,17 @@ test.describe('3 · Collect a fee', () => {
     await expect(page.getByText(/Receipt RCT\//)).toBeVisible()
     // Exact decimal arithmetic, not floating point.
     await expect(page.getByText('₹7,499.50').first()).toBeVisible()
+
+    // One copy for the parent and one for the school, on one sheet.
+    await page.getByRole('link', { name: 'Print receipt' }).click()
+    await expect(page.getByRole('article')).toHaveCount(2)
+    await expect(page.getByRole('article', { name: 'Parent’s copy' })).toContainText('Two thousand five hundred rupees and fifty paise only')
+    expect(await scan(page)).toEqual([])
+    expect(await pagesPrinted(page)).toBe(1)
+    await page.getByRole('checkbox', { name: /second copy for the school/ }).uncheck()
+    await expect(page.getByRole('article')).toHaveCount(1)
+    await page.getByRole('link', { name: 'Back to the student’s fees' }).click()
+    await expect(page.getByRole('heading', { name: 'Aarav Mehta' })).toBeVisible()
   })
 
   test('overpayment is refused before it can be submitted', async ({ page }) => {

@@ -30,3 +30,8 @@ export const latestEnrolment = (tx: Tx, studentId: ReturnType<Tx>) => tx`
    where en.student_id = ${studentId}
    order by ses.is_current desc, ses.start_date desc limit 1
 `
+
+/** An online payment was collected by nobody: the parent paid it themselves. The payment is `p`, its collector `u`. */
+export const collectedBy = (tx: Tx) => tx`
+  case when exists (select 1 from online_payment op where op.payment_id = p.id) then 'Paid online'
+       else u.display_name end`

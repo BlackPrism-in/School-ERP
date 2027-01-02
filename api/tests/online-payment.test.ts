@@ -195,6 +195,12 @@ describe('paying', () => {
     expect(after.dueNow).toHaveLength(1)
     expect(after.upcoming).toEqual([])
     expect((await call('GET', `/fees/student/${kid.studentId}`, bursar)).json().payments[0]).toMatchObject({ method: 'online', collectedBy: 'Paid online' })
+    // Its paper: nobody at the counter took it, and test money says so.
+    const { id: paymentId } = after.receipts[0]
+    expect((await call('GET', `/parent/children/${kid.studentId}/receipt/${paymentId}`, parent)).json()).toMatchObject({
+      amount: '2000.00', convenienceFee: '15.00', online: true, test: true, receivedBy: null, referenceNo: p.id, unallocated: null,
+      lines: [{ amount: '2000.00' }],
+    })
   })
 
   it('never believes an unsigned or wrongly signed message', async () => {
@@ -256,6 +262,8 @@ describe('paying', () => {
     expect((await receipts()).map((r) => r.amount)).toEqual(['2500.50', '2000.00'])
     const [row] = (await call('GET', '/fees/online', bursar)).json().data
     expect(row).toMatchObject({ unallocatedAmount: '1500.00', needsAttention: true })
+    const online = (await due()).receipts.find((r: { method: string }) => r.method === 'online')
+    expect((await call('GET', `/parent/children/${kid.studentId}/receipt/${online.id}`, parent)).json()).toMatchObject({ unallocated: '1500.00', lines: [{ amount: '500.00' }] })
     const [b] = await db()<{ n: string }[]>`select coalesce(sum(balance_amount), 0)::text as n from invoice_balance where enrolment_id = ${kid.enrolmentId}`
     expect(Number(b!.n)).toBe(0)
   })

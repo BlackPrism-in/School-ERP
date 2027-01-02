@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { toCsv } from './csv'
-import { addMonths, effectText, localPhone, offText, monthsApart, paise } from './fees'
+import { addMonths, effectText, localPhone, offText, monthsApart, paise, amountInWords } from './fees'
 
 describe('fee helpers', () => {
   it('spaces payments by calendar month, minding short ones', () => {
@@ -28,4 +28,17 @@ describe('fee helpers', () => {
 it('a name can never be a formula in Excel', () => {
   const csv = toCsv([['=HYPERLINK("x")', '+91 1', '-5.50', 'অমল "Babu"', null]])
   expect(csv).toBe('\uFEFF"\'=HYPERLINK(""x"")","\'+91 1","-5.50","অমল ""Babu""",""')
+})
+
+describe('amountInWords', () => {
+  it('counts in lakh and crore, with paise', () => {
+    expect(amountInWords('10.00')).toBe('Ten rupees only')
+    expect(amountInWords('1')).toBe('One rupee only')
+    expect(amountInWords('1250.50')).toBe('One thousand two hundred fifty rupees and fifty paise only')
+    expect(amountInWords('0.05')).toBe('Five paise only')
+    expect(amountInWords('120000')).toBe('One lakh twenty thousand rupees only')
+    expect(amountInWords('9999999999.99')).toBe(
+      'Nine hundred ninety-nine crore ninety-nine lakh ninety-nine thousand nine hundred ninety-nine rupees and ninety-nine paise only',
+    )
+  })
 })

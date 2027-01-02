@@ -89,6 +89,18 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'student.write', title: 'ID cards · EduNova' },
   },
   {
+    path: '/app/fees/receipt/:paymentId',
+    name: 'receipt',
+    component: () => import('../views/fees/PrintReceiptView.vue'),
+    meta: { requiresAuth: true, permission: 'fee.read', title: 'Fee receipt · EduNova' },
+  },
+  {
+    path: '/app/family/:studentId/receipt/:paymentId',
+    name: 'family-receipt',
+    component: () => import('../views/fees/PrintReceiptView.vue'),
+    meta: { requiresAuth: true, title: 'Fee receipt · EduNova' },
+  },
+  {
     path: '/app/family/:studentId/report-card/:examId',
     name: 'family-report-card',
     component: () => import('../views/exams/PrintCardsView.vue'),

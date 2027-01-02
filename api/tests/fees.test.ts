@@ -377,6 +377,56 @@ describe('reversal', () => {
   })
 })
 
+describe('a receipt to print', () => {
+  const paper = (id: string, cookie = bursarCookie) =>
+    app.inject({ method: 'GET', url: `/fees/payments/${id}/receipt`, headers: { cookie } })
+
+  it('says who paid, for which bills and who took the money, and shows a reversal', async () => {
+    const student = await newStudentInSection('PAPER-1', fixture.sectionB)
+    for (const [name, amount] of [['Paper A', '1000.50'], ['Paper B', '500.00']] as const) {
+      const structureId = await makeStructure([{ feeHeadId: tuitionId, amount }], name)
+      await app.inject({
+        method: 'POST', url: '/fees/assign', headers: { cookie: adminCookie },
+        payload: { sectionId: fixture.sectionB, feeStructureId: structureId },
+      })
+    }
+    const paid = await app.inject({
+      method: 'POST', url: '/fees/collect', headers: { cookie: bursarCookie },
+      payload: { studentId: student.studentId, amount: '1200.75', method: 'cheque', referenceNo: '004512' },
+    })
+    const { paymentId, receiptNo } = paid.json()
+
+    const res = await paper(paymentId)
+    expect(res.statusCode).toBe(200)
+    const body = res.json()
+    expect(body).toMatchObject({
+      receiptNo, amount: '1200.75', method: 'cheque', referenceNo: '004512', paidOn: schoolDay(), sessionName: '2026-27',
+      online: false, test: false, convenienceFee: null, unallocated: null, cancelled: null,
+      student: { id: student.studentId, admissionNo: 'PAPER-1', name: expect.stringContaining('SPAPER-1') },
+      school: { name: expect.any(String) },
+    })
+    expect(body.receivedBy).toEqual(expect.any(String))
+    expect(body.lines.map((l: { title: string; amount: string }) => [l.title, l.amount])).toEqual([['Paper A', '1000.50'], ['Paper B', '200.25']])
+
+    await app.inject({
+      method: 'POST', url: `/fees/payments/${paymentId}/reverse`, headers: { cookie: adminCookie },
+      payload: { reason: 'Cheque bounced' },
+    })
+    const after = (await paper(paymentId)).json()
+    expect(after.cancelled).toEqual({ number: expect.stringMatching(/^REV\//), on: schoolDay(), reason: 'Cheque bounced' })
+    expect(after.lines).toEqual(body.lines)
+
+    const day = await app.inject({ method: 'GET', url: '/fees/daybook', headers: { cookie: bursarCookie } })
+    expect(day.json().payments).toContainEqual(expect.objectContaining({ id: paymentId, receiptNo }))
+  })
+
+  it('is not for a teacher, and a wrong number is not found', async () => {
+    const teacher = await login(app, 'teacher@test.school')
+    expect((await paper('00000000-0000-4000-8000-000000000000', teacher)).statusCode).toBe(403)
+    expect((await paper('00000000-0000-4000-8000-000000000000')).statusCode).toBe(404)
+  })
+})
+
 describe('permissions and reporting', () => {
   it('refuses a teacher any access to fees', async () => {
     const cookie = await login(app, 'teacher@test.school')

@@ -13,6 +13,7 @@ import type {
   ConcessionInput,
   ChildHomework,
   ChildResult,
+  ReceiptPaper,
   ChildToday,
   ClassLevel,
   CoverDay,
@@ -266,6 +267,7 @@ export const family = {
   results: (id: string) => api.get<{ data: ChildResult[] }>(`/parent/children/${id}/results`),
   reportCard: (id: string, examId: string) => api.get<ExamCards>(`/parent/children/${id}/report-card/${examId}`),
   fees: (id: string) => api.get<ChildFees>(`/parent/children/${id}/fees`),
+  receipt: (id: string, paymentId: string) => api.get<ReceiptPaper>(`/parent/children/${id}/receipt/${paymentId}`),
   pay: (id: string, invoiceIds: string[]) => api.post<PaymentOrder>(`/parent/children/${id}/pay`, { invoiceIds }),
   confirmPayment: (paymentId: string, input: { paymentId: string; signature: string }) =>
     api.post<PaymentState>(`/parent/payments/${paymentId}/confirm`, input),
@@ -428,6 +430,7 @@ export const fees = {
     api.post<{ paymentId: string; receiptNo: string }>('/fees/collect', input),
   reverse: (paymentId: string, reason: string) =>
     api.post<{ reversalReceiptNo: string }>(`/fees/payments/${paymentId}/reverse`, { reason }),
+  receipt: (paymentId: string) => api.get<ReceiptPaper>(`/fees/payments/${paymentId}/receipt`),
   daybook: (date?: string) => api.get<Daybook>('/fees/daybook', { date }),
   outstanding: () => api.get<{ data: FeeDue[] }>('/fees/outstanding'),
   remindPreview: (studentIds: string[]) => api.post<ReminderPreview>('/fees/remind/preview', { studentIds }),
