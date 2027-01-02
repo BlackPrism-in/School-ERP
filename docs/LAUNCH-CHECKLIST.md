@@ -43,6 +43,8 @@ Live at https://schooldemo.blackprism.in. Last updated 2 Jan 2027.
 - [ ] Owner has the recovery codes saved (the Security page can download them or make new ones).
 - [x] Demo school set up: principal, accountant, teacher, one parent, Class 1 A and B, two test students, a timetable lesson and a ₹10 test bill.
 - [ ] Each of those people signs in once with their own WhatsApp code, then every role is tested on the website and the phone.
+  - [x] Accountant and parent looked at on the live website, 2 Jan 2027: every page in their menu opens, office pages are refused, and the fee totals agree on both sides.
+  - [ ] Parent and accountant on a phone.
 - [x] Store recovery codes scrambled (hashed) instead of as readable text in the database (A7).
 - [ ] Owner sets a password through "Forgot password" (email), as the way in when WhatsApp is down.
 - [x] Two-factor is required for super admin and admin: the API refuses everything else until it is on.
@@ -202,10 +204,13 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
 - [ ] **Online fee payment with Razorpay** (built: the server makes the order, Razorpay's message confirms it, one receipt for each payment):
   - [x] Tested against a stand-in for Razorpay; the real payment window opens under the site's security rules.
   - [x] Database changes 0017 and 0018 applied and the API deployed.
-  - [ ] `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in Render, test keys first.
-  - [ ] Webhook in Razorpay to `https://edunova-api-5sio.onrender.com/webhooks/razorpay` for `payment.captured`, `payment.failed` and `order.paid`.
-  - [ ] The school's linked account (`acc_…`) entered under Fee setup, and online payment switched on.
-  - [ ] Pay once in test mode on the website and once on a phone.
+  - [x] `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in Render: test keys, 2 Jan 2027. Live keys come with Phase 3.
+  - [x] Webhook in Razorpay (test mode) to `https://edunova-api-5sio.onrender.com/webhooks/razorpay` for `payment.captured`, `payment.failed` and `order.paid`.
+  - [x] Online payment switched on under Fee setup, in test mode.
+  - [ ] The school's linked account (`acc_…`) entered under Fee setup. Only needed for live payments.
+  - [x] Pay once in test mode on the website: ₹10 on 2 Jan 2027, one receipt, and the server accepted Razorpay's message.
+  - [ ] Pay once in test mode on a phone.
+  - [ ] A fee receipt that can be printed or saved as a PDF, for the office and for parents. Today only the receipt number, date and amount are shown.
 - [ ] Decide how long people stay signed in at real schools, and make it a per-school setting if it differs from the demo.
 - [x] Supabase's own web API can no longer reach any table (database change 0019).
 - [ ] **Phone alerts with Firebase** (built: absence, homework, notices, results, fees, leave, cover):
