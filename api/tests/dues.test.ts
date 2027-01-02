@@ -86,8 +86,8 @@ describe('instalments', () => {
     expect(listed.totalAmount).toBe('9750.50')
     expect(listed.items).toEqual([{ name: 'Tuition', amount: '9000.00' }, { name: 'Bus', amount: '750.50' }])
     expect(listed.instalments).toEqual([
-      { name: 'Term 1', dueDate: schoolDay(10), amount: '5750.50' },
-      { name: 'Term 2', dueDate: schoolDay(100), amount: '4000.00' },
+      { name: 'Term 1', dueDate: schoolDay(10), amount: '5750.50', items: [{ feeHeadId: tuition, amount: '5000.00' }, { feeHeadId: bus, amount: '750.50' }] },
+      { name: 'Term 2', dueDate: schoolDay(100), amount: '4000.00', items: [{ feeHeadId: tuition, amount: '4000.00' }] },
     ])
   })
 

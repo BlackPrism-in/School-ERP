@@ -6,6 +6,9 @@ import type { Tx } from '../../db/client.js'
 import { schoolDate, schoolToday } from '../../lib/school-day.js'
 import { alertFamilies } from '../alerts/alerts.js'
 import { billJoins, billTitle, latestEnrolment } from './bills.js'
+import { concessionsOf } from './concessions.js'
+import { lockPlan, money } from './plans.js'
+import { rebuildBills } from './rebuild.js'
 import { nextNumber, recordPayment, refreshInvoiceStatuses, startSeries } from './receipts.js'
 
 /**
@@ -20,28 +23,6 @@ import { nextNumber, recordPayment, refreshInvoiceStatuses, startSeries } from '
  * are gapless, payments are immutable, and the outstanding balance is a view
  * derived from allocations rather than a stored number that can drift.
  */
-
-const money = z
-  .union([z.number(), z.string()])
-  .transform((v) => String(v))
-  .refine((v) => /^\d+(\.\d{1,2})?$/.test(v), 'Must be an amount with at most two decimal places')
-
-const planItems = z.array(z.object({ feeHeadId: z.string().uuid(), amount: money })).min(1).max(50)
-  .refine((items) => new Set(items.map((i) => i.feeHeadId)).size === items.length, 'The same fee is there twice')
-const planName = { name: z.string().trim().min(1).max(120), classLevelId: z.string().uuid().optional() }
-
-/** One payment, or up to twelve, each with its own due date and amounts. */
-const planBody = z.union([
-  z.object({
-    ...planName,
-    instalments: z
-      .array(z.object({ name: z.string().trim().min(1).max(60), dueDate: z.string().date(), items: planItems }))
-      .min(1)
-      .max(12)
-      .refine((list) => list.every((p, n) => n === 0 || p.dueDate > list[n - 1]!.dueDate), 'Each payment must be due after the one before it'),
-  }),
-  z.object({ ...planName, items: planItems, dueDate: z.string().date() }),
-])
 
 /** An online payment was collected by nobody: the parent paid it themselves. */
 const collectedBy = (tx: Tx) => tx`
@@ -86,82 +67,6 @@ export async function feeRoutes(app: FastifyInstance) {
     })
   })
 
-  // ------------------------------------------------------- fee structures
-
-  app.get('/fees/structures', async (request) => {
-    assertSchoolWide(request.require('fee.read').scope)
-    return request.tx(async (tx) => {
-      const rows = await tx<Record<string, unknown>[]>`
-        select fs.id, fs.name, fs.status, fs.class_level_id as "classLevelId",
-               cl.name as "className",
-               -- Separate subqueries: joining items and students together
-               -- would count every fee once per student billed.
-               (select to_char(min(fi.due_date), 'YYYY-MM-DD') from fee_instalment fi
-                 where fi.fee_structure_id = fs.id) as "dueDate",
-               coalesce((select sum(i.amount) from fee_structure_item i
-                          where i.fee_structure_id = fs.id), 0)::text as "totalAmount",
-               (select count(*) from fee_assignment fa
-                 where fa.fee_structure_id = fs.id) as "assignedCount",
-               coalesce((select json_agg(json_build_object('name', h.name, 'amount', h.amount::text)
-                                         order by h.amount desc, h.name)
-                           from (select fh.name, sum(i.amount) as amount
-                                   from fee_structure_item i join fee_head fh on fh.id = i.fee_head_id
-                                  where i.fee_structure_id = fs.id group by fh.id, fh.name) h), '[]'::json) as items,
-               coalesce((select json_agg(json_build_object(
-                                  'name', fi.name, 'dueDate', to_char(fi.due_date, 'YYYY-MM-DD'),
-                                  'amount', (select coalesce(sum(i.amount), 0)::text from fee_structure_item i
-                                              where i.fee_instalment_id = fi.id)) order by fi.sequence)
-                           from fee_instalment fi where fi.fee_structure_id = fs.id), '[]'::json) as instalments
-          from fee_structure fs
-          left join class_level cl on cl.id = fs.class_level_id
-          join academic_session s on s.id = fs.session_id and s.is_current
-         order by cl.sort_order nulls first, fs.name
-      `
-      return { data: rows.map((r) => ({ ...r, assignedCount: Number(r.assignedCount) })) }
-    })
-  })
-
-  app.post('/fees/structures', async (request, reply) => {
-    request.require('fee.configure')
-    const body = planBody.parse(request.body)
-    const instalments = 'instalments' in body
-      ? body.instalments
-      : [{ name: 'Full payment', dueDate: body.dueDate, items: body.items }]
-
-    return request.tx(async (tx) => {
-      const [session] = await tx<{ id: string }[]>`
-        select id from academic_session where is_current limit 1
-      `
-      if (!session) throw badRequest('No current academic session.')
-
-      const taken = await tx`select 1 from fee_structure where session_id = ${session.id} and name = ${body.name}`
-      if (taken.length) throw conflict(`There is already a plan called “${body.name}” this year.`)
-
-      const [structure] = await tx<{ id: string }[]>`
-        insert into fee_structure (tenant_id, session_id, class_level_id, name, status)
-        values (app_current_tenant(), ${session.id}, ${body.classLevelId ?? null}, ${body.name}, 'published')
-        returning id
-      `
-
-      for (const [n, part] of instalments.entries()) {
-        const [instalment] = await tx<{ id: string }[]>`
-          insert into fee_instalment (tenant_id, fee_structure_id, name, due_date, sequence)
-          values (app_current_tenant(), ${structure!.id}, ${part.name}, ${part.dueDate}, ${n + 1})
-          returning id
-        `
-        await Promise.all(part.items.map((item) => tx`
-          insert into fee_structure_item (tenant_id, fee_structure_id, fee_instalment_id,
-                                          fee_head_id, amount)
-          values (app_current_tenant(), ${structure!.id}, ${instalment!.id},
-                  ${item.feeHeadId}, ${item.amount}::numeric)
-        `))
-      }
-
-      reply.code(201)
-      return { id: structure!.id }
-    })
-  })
-
   /**
    * Billing a class: one invoice per student for each instalment, each with
    * its own due date. Concessions are applied now and recorded per line, so a
@@ -175,10 +80,7 @@ export async function feeRoutes(app: FastifyInstance) {
       .parse(request.body)
 
     return request.tx(async (tx) => {
-      const [structure] = await tx<{ id: string; session_id: string; class_level_id: string | null }[]>`
-        select id, session_id, class_level_id from fee_structure where id = ${body.feeStructureId}
-      `
-      if (!structure) throw notFound('No such fee structure.')
+      const structure = await lockPlan(tx, body.feeStructureId)
 
       const [section] = await tx<{ session_id: string; class_level_id: string }[]>`
         select session_id, class_level_id from section
@@ -192,10 +94,12 @@ export async function feeRoutes(app: FastifyInstance) {
         throw badRequest('That fee plan is for a different school year.')
       }
 
-      const [count] = await tx<{ n: number }[]>`
-        select count(*)::int as n from enrolment where section_id = ${body.sectionId} and status = 'enrolled'
+      // Locked before anything refers to them, so two people billing the same
+      // class for different plans wait for each other instead of colliding.
+      const enrolled = await tx<{ id: string }[]>`
+        select id from enrolment where section_id = ${body.sectionId} and status = 'enrolled' order by id for update
       `
-      const students = count!.n
+      const students = enrolled.length
       if (!students) throw badRequest('That section has no enrolled students.')
 
       // Whoever already has this plan is left out, even if two people press
@@ -203,14 +107,14 @@ export async function feeRoutes(app: FastifyInstance) {
       const billed = (await tx<{ id: string }[]>`
         insert into fee_assignment (tenant_id, enrolment_id, fee_structure_id, assigned_by)
         select app_current_tenant(), e.id, ${structure.id}::uuid, ${principal.user.userId}::uuid
-          from enrolment e where e.section_id = ${body.sectionId} and e.status = 'enrolled'
+          from enrolment e where e.id = any(${enrolled.map((e) => e.id)}::uuid[])
         on conflict (enrolment_id, fee_structure_id) do nothing
         returning enrolment_id as id
       `).map((r) => r.id)
 
       if (billed.length) {
         await startSeries(tx, 'invoice', structure.session_id)
-        const invoices = (await tx<{ id: string }[]>`
+        await tx`
           insert into invoice (tenant_id, session_id, enrolment_id, fee_instalment_id, invoice_no,
                                issue_date, due_date, status, created_by,
                                fine_type, fine_value, fine_max, fine_grace_days)
@@ -224,53 +128,9 @@ export async function feeRoutes(app: FastifyInstance) {
                    where e.id in ${tx(billed)}
                    order by e.roll_no, e.id, fi.sequence) x
             left join fine_rule r on r.fee_head_id is null and r.is_active
-          returning id
-        `).map((r) => r.id)
+        `
 
-        // Lines first, then the header totals are summed from them, so a
-        // header can never disagree with its own lines. A fixed concession is
-        // one amount for the year: it comes off the first instalments until
-        // it is used up, not off every one of them.
-        await tx`
-          with item as (
-            select i.id as invoice_id, i.enrolment_id, fsi.fee_head_id, fh.name, fsi.amount,
-                   sum(fsi.amount) over (partition by i.enrolment_id, fsi.fee_head_id order by fi.sequence) as so_far
-              from invoice i
-              join fee_instalment fi on fi.id = i.fee_instalment_id
-              join fee_structure_item fsi on fsi.fee_instalment_id = fi.id
-              join fee_head fh on fh.id = fsi.fee_head_id
-             where i.id in ${tx(invoices)}
-          )
-          insert into invoice_line (tenant_id, invoice_id, fee_head_id, description,
-                                    gross_amount, concession_amount, fine_amount)
-          select app_current_tenant(), item.invoice_id, item.fee_head_id, item.name, item.amount,
-                 -- No "else" for the fixed kind: least() skips nulls, so a
-                 -- student with no concession would be let off the whole fee.
-                 case c.discount_type
-                   when 'percent' then round(item.amount * least(c.value, 100) / 100, 2)
-                   when 'fixed' then least(c.value, item.so_far) - least(c.value, item.so_far - item.amount)
-                   else 0 end,
-                 0
-            from item
-            left join lateral (
-              select c.discount_type, c.value
-                from student_concession sc
-                join concession c on c.id = sc.concession_id and c.is_active
-               where sc.enrolment_id = item.enrolment_id
-                 and (sc.fee_head_id is null or sc.fee_head_id = item.fee_head_id)
-               order by sc.fee_head_id nulls last
-               limit 1
-            ) c on true
-        `
-        await tx`
-          update invoice i
-             set gross_amount = t.gross, concession_amount = t.concession
-            from (select invoice_id, sum(gross_amount) as gross, sum(concession_amount) as concession
-                    from invoice_line where invoice_id in ${tx(invoices)} group by invoice_id) t
-           where i.id = t.invoice_id
-        `
-        // A full concession leaves nothing to pay.
-        await refreshInvoiceStatuses(tx, { invoiceIds: invoices })
+        await rebuildBills(tx, billed)
       }
       await alertFamilies(tx, billed, 'fee_due', {}, `bill:${structure.id}`)
 
@@ -300,7 +160,7 @@ export async function feeRoutes(app: FastifyInstance) {
       `
 
       const invoices = await tx<Record<string, unknown>[]>`
-        select i.id, i.invoice_no as "invoiceNo", ${billTitle(tx)} as title,
+        select i.id, i.invoice_no as "invoiceNo", ${billTitle(tx)} as title, fs.id as "planId", fs.name as "planName",
                to_char(i.issue_date, 'YYYY-MM-DD') as "issueDate",
                to_char(i.due_date, 'YYYY-MM-DD') as "dueDate", i.status,
                b.balance_amount > 0 and i.due_date < ${schoolDate(tx)} as late,
@@ -348,7 +208,7 @@ export async function feeRoutes(app: FastifyInstance) {
          where e.student_id = ${studentId}
       `
 
-      return { student, invoices, payments, totals }
+      return { student, concessions: await concessionsOf(tx, studentId), invoices, payments, totals }
     })
   })
 

@@ -1,6 +1,6 @@
 # EduNova launch checklist
 
-Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
+Live at https://schooldemo.blackprism.in. Last updated 2 Jan 2027.
 `[x]` done and checked · `[ ]` open. The engineering plan stays in [MASTER-PLAN.md](MASTER-PLAN.md).
 
 ## How people sign in
@@ -43,7 +43,7 @@ Live at https://schooldemo.blackprism.in. Last updated 1 Jan 2027.
 - [ ] Owner has the recovery codes saved (the Security page can download them or make new ones).
 - [x] Demo school set up: principal, accountant, teacher, one parent, Class 1 A and B, two test students, a timetable lesson and a ₹10 test bill.
 - [ ] Each of those people signs in once with their own WhatsApp code, then every role is tested on the website and the phone.
-- [ ] Store recovery codes scrambled (hashed) instead of as readable text in the database.
+- [x] Store recovery codes scrambled (hashed) instead of as readable text in the database (A7).
 - [ ] Owner sets a password through "Forgot password" (email), as the way in when WhatsApp is down.
 - [x] Two-factor is required for super admin and admin: the API refuses everything else until it is on.
 - [x] Recovery codes work with WhatsApp sign-in, and wrong authenticator codes are limited to five.
@@ -109,7 +109,12 @@ Built and tested on 1 Jan 2027. Live since 2 Jan 2027: server `31486db` and migr
   - "Who hasn't paid": by class, to print, open in Excel or remind. The reminder is shown before it is sent, families can be left out, and the list shows which ones arrived. Reminders only go out once `FIREBASE_SERVICE_ACCOUNT` is in Render.
   - Last year's dues can now be collected, and parents see them, after a student moves up.
   - Fixed: the first bill and the first receipt of a school's second year would have failed, because numbering started again from 00001. New numbers carry the year, like `RCT/2027-28/00001`. A school that already has receipts keeps its old style until its next year.
-  - Still on the to-do list: no screen yet to give a student a concession, or to correct a plan after it is saved.
+  - Concessions and corrections: built 2 Jan 2027, needs the server update, no database change.
+    - The school names its concessions: a percentage of each bill, or a fixed amount for the year. The office gives one to a student, on all fees or one, with a reason. Fee setup lists everyone who has one.
+    - A fee plan can be corrected after it is saved, and bills sent by mistake can be taken back from a class or a student, with a reason.
+    - The effect on bills is shown before anything is saved. A bill with any money paid on it never changes.
+    - Fixed: a fixed concession on all fees came off every kind of fee and every plan. Now it comes off once for the year.
+    - Concessions are for one school year and are given again after students move up. Parents are not alerted when a bill changes.
 - [x] **D4 Alerts that arrive** (R1-MSG-1 to 3, R1-NOT-1). Live since 2 Jan 2027, with migration 0023.
   - "Alerts sent" in the menu: for any day, who was not reached and their phone number, absences first. It also names absent children whose parents have no sign-in. Each notice has its own "Who got it", for teachers too.
   - Quiet hours, 9 pm to 7 am unless the school changes them. Absences, payments, leave, cover and urgent notices still go at once.

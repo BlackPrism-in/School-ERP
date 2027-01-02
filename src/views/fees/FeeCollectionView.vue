@@ -10,6 +10,8 @@ import { isAmount } from '../../lib/fees'
 import { fullDay, problemText, rupees } from '../../lib/format'
 import type { StudentFees } from '../../api/types'
 import AppDialog from '../../components/AppDialog.vue'
+import StudentConcessions from '../../components/StudentConcessions.vue'
+import TakeBackDialog from '../../components/TakeBackDialog.vue'
 import OnlinePayments from '../../components/OnlinePayments.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
@@ -114,6 +116,15 @@ const waive = useMutation({
     await queryClient.invalidateQueries({ queryKey: ['fees'] })
   },
   onError: (caught) => (waiveError.value = problemText(caught)),
+})
+
+// ------------------------------------------------------ a bill by mistake
+
+const takingBack = ref(false)
+/** The plans this student has bills for, once the server can take one back. */
+const billedPlans = computed(() => {
+  const plans = new Map((data.value?.invoices ?? []).filter((i) => i.planId).map((i) => [i.planId!, i.planName ?? i.invoiceNo]))
+  return [...plans].map(([id, name]) => ({ id, name }))
 })
 
 const setReminders = useMutation({
@@ -231,8 +242,13 @@ function select(id: string) {
         <p v-if="collectError" class="login-error">{{ collectError }}</p>
       </article>
 
+      <StudentConcessions v-if="data.concessions" :key="selectedId" :student-id="selectedId" :given="data.concessions" />
+
       <article class="panel">
-        <div class="panel-head"><div><h3>Bills</h3></div></div>
+        <div class="panel-head">
+          <div><h3>Bills</h3></div>
+          <button v-if="billedPlans.length && can('fee.configure')" type="button" class="ui-btn ui-btn--quiet ui-btn--small" @click="takingBack = true">Take a bill back</button>
+        </div>
         <div class="ui-scroll" tabindex="0" role="region" aria-label="Bills">
         <table class="data-table">
           <thead>
@@ -290,6 +306,8 @@ function select(id: string) {
       </article>
     </template>
   </template>
+
+  <TakeBackDialog v-if="takingBack" :plans="billedPlans" :student="{ id: selectedId, name: student?.name ?? 'this student' }" @close="takingBack = false" />
 
   <AppDialog v-if="waiving" title="Waive the late fine" @close="waiving = null">
     <form class="ui-form" @submit.prevent="waive.mutate()">

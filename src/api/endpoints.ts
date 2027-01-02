@@ -6,7 +6,11 @@ import type {
   Attachment,
   AttendanceReport,
   Child,
+  BillEffect,
   ChildFees,
+  Concession,
+  ConcessionGiven,
+  ConcessionInput,
   ChildHomework,
   ChildResult,
   ChildToday,
@@ -64,6 +68,7 @@ import type {
   Student,
   StudentDetail,
   StudentFees,
+  TakenBack,
   Subject,
   TimetableEntry,
   MyPlans,
@@ -384,6 +389,19 @@ export const fees = {
   createHead: (input: { name: string }) => api.post<{ id: string }>('/fees/heads', input),
   structures: () => api.get<{ data: FeePlan[] }>('/fees/structures'),
   createStructure: (input: Record<string, unknown>) => api.post<{ id: string }>('/fees/structures', input),
+  changeStructure: (id: string, input: Record<string, unknown>, preview: boolean) =>
+    api.put<BillEffect>(`/fees/structures/${id}?preview=${preview}`, input),
+  removeStructure: (id: string) => api.delete<{ ok: true }>(`/fees/structures/${id}`),
+  takeBack: (id: string, input: { sectionId?: string; studentId?: string; reason?: string }, preview: boolean) =>
+    api.post<TakenBack>(`/fees/structures/${id}/take-back?preview=${preview}`, input),
+  concessions: () => api.get<{ data: Concession[] }>('/fees/concessions'),
+  addConcession: (input: ConcessionInput) => api.post<{ id: string }>('/fees/concessions', input),
+  saveConcession: (id: string, input: ConcessionInput) => api.put<{ ok: true }>(`/fees/concessions/${id}`, input),
+  concessionsGiven: () => api.get<{ data: ConcessionGiven[] }>('/fees/concessions/given'),
+  giveConcession: (studentId: string, input: { concessionId: string; feeHeadId?: string; reason?: string }, preview: boolean) =>
+    api.post<BillEffect>(`/fees/student/${studentId}/concessions?preview=${preview}`, input),
+  removeConcession: (studentId: string, id: string, preview: boolean) =>
+    api.post<BillEffect>(`/fees/student/${studentId}/concessions/${id}/remove?preview=${preview}`),
   assign: (input: { sectionId: string; feeStructureId: string }) =>
     api.post<{ created: number; skipped: number }>('/fees/assign', input),
   forStudent: (studentId: string) => api.get<StudentFees>(`/fees/student/${studentId}`),

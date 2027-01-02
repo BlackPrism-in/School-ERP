@@ -171,12 +171,30 @@ export type ReminderPreview = {
   remindedToday: string[]
   off: string[]
 }
+/** What changing a concession or a plan does to bills already sent. */
+export type BillEffect = { bills: number; before: string; after: string; paidBills: number }
+export type Concession = { id: string; name: string; type: 'percent' | 'fixed'; value: string; offered: boolean; students: number }
+export type ConcessionInput = { name: string; type: 'percent' | 'fixed'; value: string; offered: boolean }
+export type ConcessionGiven = {
+  studentId: string
+  name: string
+  admissionNo: string
+  className: string
+  sectionName: string
+  takenOff: string
+  concessions: { name: string; type: 'percent' | 'fixed'; value: string; feeName: string | null; reason: string | null }[]
+}
+export type TakenBack = { students: number; bills: number; amount: string; kept: string[] }
 export type StudentFees = {
+  /** Missing from a server that has not been updated yet. */
+  concessions?: { id: string; name: string; type: 'percent' | 'fixed'; value: string; feeName: string | null; reason: string | null; by: string | null; givenAt: string }[]
   student?: { name: string; admissionNo: string; className: string | null; sectionName: string | null; reminders: boolean }
   invoices: {
     id: string
     invoiceNo: string
     title?: string | null
+    planId?: string | null
+    planName?: string | null
     dueDate: string
     late?: boolean
     status: string
@@ -493,7 +511,8 @@ export type FeePlan = {
   totalAmount: string
   assignedCount: number
   items: { name: string; amount: string }[]
-  instalments?: { name: string; dueDate: string; amount: string }[]
+  /** `items` is missing from a server that has not been updated yet. */
+  instalments?: { name: string; dueDate: string; amount: string; items?: { feeHeadId: string; amount: string }[] }[]
 }
 export type OnlineFee = {
   id: string

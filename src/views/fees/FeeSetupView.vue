@@ -4,13 +4,15 @@ import { RouterLink } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { ArrowLeft, Plus } from 'lucide-vue-next'
 import { fees, school } from '../../api/endpoints'
-import { addMonths, isAmount, monthsApart, paise } from '../../lib/fees'
+import { addMonths, effectText, isAmount, monthsApart, paise } from '../../lib/fees'
 import { fullDay, plural, problemText, rupees } from '../../lib/format'
 import AppDialog from '../../components/AppDialog.vue'
+import ConcessionCard from '../../components/ConcessionCard.vue'
 import FineRuleCard from '../../components/FineRuleCard.vue'
+import TakeBackDialog from '../../components/TakeBackDialog.vue'
 import ErrorPanel from '../../components/ErrorPanel.vue'
 import LoadingPanel from '../../components/LoadingPanel.vue'
-import type { FeePlan } from '../../api/types'
+import type { BillEffect, FeePlan } from '../../api/types'
 
 const queryClient = useQueryClient()
 const refresh = () => queryClient.invalidateQueries({ queryKey: ['fees'] })
@@ -40,6 +42,11 @@ const payments = ref<Payment[]>([])
 const planError = ref('')
 // Offered once the server knows about fines and instalments.
 const inParts = useQuery({ queryKey: ['fees', 'fine-rule'], queryFn: fees.fineRule })
+// The plan being corrected, or none for a new one.
+const editing = ref<FeePlan | null>(null)
+const sent = computed(() => Boolean(editing.value?.assignedCount))
+/** What saving would do to bills already sent. Shown first, then saved. */
+const effect = ref<BillEffect | null>(null)
 
 const blank = (n: number): Payment => ({ name: `Payment ${n}`, dueDate: '', amounts: {} })
 const itemsOf = (p: Payment) =>
@@ -52,10 +59,14 @@ const planOk = computed(() =>
   payments.value.every((p) => p.name.trim() && p.dueDate && itemsOf(p).length > 0 && itemsOf(p).every((i) => isAmount(i.amount))))
 const yearTotal = computed(() => payments.value.reduce((n, p) => n + itemsOf(p).reduce((m, i) => m + (isAmount(i.amount) ? paise(i.amount) : 0), 0), 0) / 100)
 
-function startPlan() {
-  plan.value = { name: '', classLevelId: '' }
-  payments.value = [blank(1)]
+function startPlan(p?: FeePlan) {
+  editing.value = p ?? null
+  plan.value = { name: p?.name ?? '', classLevelId: p?.classLevelId ?? '' }
+  payments.value = p?.instalments?.length
+    ? p.instalments.map((i) => ({ name: i.name, dueDate: i.dueDate, amounts: Object.fromEntries((i.items ?? []).map((x) => [x.feeHeadId, String(Number(x.amount))])) }))
+    : [blank(1)]
   planError.value = ''
+  effect.value = null
   adding.value = true
 }
 const count = computed({
@@ -69,17 +80,39 @@ function fillRest() {
     ...p, amounts: { ...first.amounts }, dueDate: first.dueDate ? addMonths(first.dueDate, n * monthsApart(payments.value.length)) : p.dueDate,
   })
 }
-const addPlan = useMutation({
-  mutationFn: () => fees.createStructure({
-    name: plan.value.name.trim(),
-    ...(payments.value.length === 1
-      ? { dueDate: payments.value[0]!.dueDate, items: itemsOf(payments.value[0]!) }
-      : { instalments: payments.value.map((p) => ({ name: p.name.trim(), dueDate: p.dueDate, items: itemsOf(p) })) }),
-    ...(plan.value.classLevelId ? { classLevelId: plan.value.classLevelId } : {}),
-  }),
-  onSuccess: async () => { adding.value = false; await refresh() },
+const planInput = () => ({
+  name: plan.value.name.trim(),
+  ...(payments.value.length === 1
+    ? { dueDate: payments.value[0]!.dueDate, items: itemsOf(payments.value[0]!) }
+    : { instalments: payments.value.map((p) => ({ name: p.name.trim(), dueDate: p.dueDate, items: itemsOf(p) })) }),
+  ...(plan.value.classLevelId ? { classLevelId: plan.value.classLevelId } : {}),
+})
+const savePlan = useMutation({
+  mutationFn: async () => {
+    planError.value = ''
+    if (!editing.value) { await fees.createStructure(planInput()); return null }
+    const look = sent.value && !effect.value
+    const result = await fees.changeStructure(editing.value.id, planInput(), look)
+    return look ? result : null
+  },
+  onSuccess: async (look) => {
+    effect.value = look
+    if (!look) { adding.value = false; await refresh() }
+  },
   onError: (e) => (planError.value = problemText(e)),
 })
+
+const takingBack = ref<FeePlan | null>(null)
+const removing = ref<FeePlan | null>(null)
+const removeError = ref('')
+const removePlan = useMutation({
+  mutationFn: () => fees.removeStructure(removing.value!.id),
+  onSuccess: async () => { removing.value = null; await refresh() },
+  onError: (e) => (removeError.value = problemText(e)),
+})
+// Offered once the server can do it.
+const concessions = useQuery({ queryKey: ['fees', 'concessions'], queryFn: fees.concessions })
+const canChange = computed(() => concessions.isSuccess.value)
 
 // ---------------------------------------------------------- bill a class
 
@@ -184,10 +217,12 @@ const onlineState = computed(() => {
 
     <FineRuleCard />
 
+    <ConcessionCard />
+
     <section class="ui-card" aria-labelledby="plans">
       <div class="ui-card-head">
         <h2 id="plans">Fee plans this year</h2>
-        <button type="button" class="ui-btn ui-btn--small" :disabled="!heads.data.value?.data.length" @click="startPlan"><Plus :size="16" /> New plan</button>
+        <button type="button" class="ui-btn ui-btn--small" :disabled="!heads.data.value?.data.length" @click="startPlan()"><Plus :size="16" /> New plan</button>
       </div>
       <LoadingPanel v-if="plans.isPending.value" :rows="3" />
       <ErrorPanel v-else-if="plans.isError.value" :error="plans.error.value" @retry="plans.refetch()" />
@@ -201,22 +236,28 @@ const onlineState = computed(() => {
           </div>
           <span class="ui-chip" :class="{ 'ui-chip--good': p.assignedCount }">{{ p.assignedCount ? `${plural(p.assignedCount, 'student')} billed` : 'Nobody billed' }}</span>
           <button type="button" class="ui-btn ui-btn--quiet ui-btn--small" :aria-label="`Bill a class for ${p.name}`" @click="startBill(p)">Bill a class</button>
+          <template v-if="canChange">
+            <button type="button" class="ui-btn ui-btn--quiet ui-btn--small" :aria-label="`Change ${p.name}`" @click="startPlan(p)">Change</button>
+            <button v-if="p.assignedCount" type="button" class="ui-btn ui-btn--quiet ui-btn--small" :aria-label="`Take back bills for ${p.name}`" @click="takingBack = p">Take back</button>
+            <button v-else type="button" class="ui-btn ui-btn--danger ui-btn--small" :aria-label="`Remove ${p.name}`" @click="removing = p; removeError = ''">Remove</button>
+          </template>
         </li>
       </ul>
     </section>
   </div>
 
-  <AppDialog v-if="adding" title="New fee plan" @close="adding = false">
-    <form class="ui-form" @submit.prevent="addPlan.mutate()">
+  <AppDialog v-if="adding" :title="editing ? 'Change fee plan' : 'New fee plan'" @close="adding = false">
+    <form class="ui-form" @submit.prevent="savePlan.mutate()" @input="effect = null">
+      <p v-if="sent" class="ui-note">{{ plural(editing!.assignedCount, 'student') }} already billed. Bills with nothing paid on them follow this plan. To change the class or the number of payments, take the bills back first.</p>
       <label class="ui-field wide">Plan name<input v-model="plan.name" required maxlength="120" placeholder="Term 1 fees" /></label>
       <label class="ui-field">For class
-        <select v-model="plan.classLevelId">
+        <select v-model="plan.classLevelId" :disabled="sent">
           <option value="">Any class</option>
           <option v-for="c in classes.data.value?.data ?? []" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
       </label>
       <label v-if="inParts.isSuccess.value" class="ui-field">Paid in
-        <select v-model.number="count">
+        <select v-model.number="count" :disabled="sent">
           <option v-for="n in MAX_PAYMENTS" :key="n" :value="n">{{ n === 1 ? 'One payment' : `${n} payments` }}</option>
         </select>
       </label>
@@ -229,19 +270,31 @@ const onlineState = computed(() => {
             <input v-model="p.amounts[h.id]" inputmode="decimal" placeholder="0" />
           </label>
         </div>
-        <button v-if="count > 1 && n === 0" type="button" class="ui-btn ui-btn--quiet ui-btn--small fill" :disabled="!p.dueDate && !itemsOf(p).length" @click="fillRest">
+        <button v-if="count > 1 && n === 0" type="button" class="ui-btn ui-btn--quiet ui-btn--small fill" :disabled="!p.dueDate && !itemsOf(p).length" @click="fillRest(); effect = null">
           Fill the other payments from this one
         </button>
       </component>
       <p v-if="count > 1 && yearTotal" class="ui-note"><strong>{{ rupees(yearTotal) }}</strong> in all, over {{ count }} payments.</p>
       <p v-if="!inOrder" class="ui-problem" role="alert">Each payment must be due after the one before it.</p>
-      <p class="ui-note">Leave out any fee that is not in this plan. A plan cannot be changed after it is saved.</p>
+      <p class="ui-note">Leave out any fee that is not in this plan.</p>
+      <p v-if="effect" class="ui-done" role="status">{{ effectText(effect) }} Parents are not alerted about the change.</p>
       <p v-if="planError" class="ui-problem" role="alert">{{ planError }}</p>
       <div class="ui-actions">
         <button type="button" class="ui-btn ui-btn--quiet" @click="adding = false">Cancel</button>
-        <button class="ui-btn" :disabled="!planOk || addPlan.isPending.value">Save plan</button>
+        <button class="ui-btn" :disabled="!planOk || savePlan.isPending.value">{{ !sent ? 'Save plan' : effect ? 'Save the change' : 'See what changes' }}</button>
       </div>
     </form>
+  </AppDialog>
+
+  <TakeBackDialog v-if="takingBack" :plans="[takingBack]" @close="takingBack = null" />
+
+  <AppDialog v-if="removing" :title="`Remove ${removing.name}?`" @close="removing = null">
+    <p class="ui-note">Nobody is billed for it. The plan goes; the change history keeps what it said.</p>
+    <p v-if="removeError" class="ui-problem" role="alert">{{ removeError }}</p>
+    <div class="ui-actions">
+      <button type="button" class="ui-btn ui-btn--quiet" @click="removing = null">Keep it</button>
+      <button type="button" class="ui-btn ui-btn--danger" :disabled="removePlan.isPending.value" @click="removePlan.mutate()">Remove plan</button>
+    </div>
   </AppDialog>
 
   <AppDialog v-if="billing" :title="`Bill a class for ${billing.name}`" @close="billing = null">
